@@ -221,3 +221,46 @@ def test_1hz_eftp_breakthrough_and_goal_aligned_workout_focus():
     assert focus is not None
     assert focus["zone"] == "sweet_spot"
     assert focus["limiter_key"] == "20m"
+
+
+def test_pdc_5s_sprint_populated_in_summary_deltas():
+    import datetime
+    from app.services.power_profile_service import get_power_spiderweb_profile
+
+    uid = "usr_test_pdc_5s"
+    _ensure_user(uid)
+    conn = get_db_connection()
+    c = conn.cursor()
+    c.execute("DELETE FROM strava_activities WHERE user_id = ?", (uid,))
+    c.execute("DELETE FROM strava_activity_mmp_peaks WHERE user_id = ?", (uid,))
+    conn.commit()
+    conn.close()
+
+    today = datetime.date.today()
+    cur_date = (today - datetime.timedelta(days=3)).isoformat() + "T10:00:00Z"
+    prev_date = (today - datetime.timedelta(days=40)).isoformat() + "T10:00:00Z"
+
+    _insert_activity(uid, "99101", cur_date, avg_w=220.0)
+    save_activity_mmp_peaks(uid, "99101", {"5s": 780, "15s": 650, "1m": 410, "5m": 300, "20m": 250, "60m": 215})
+
+    _insert_activity(uid, "99102", prev_date, avg_w=205.0)
+    save_activity_mmp_peaks(uid, "99102", {"5s": 720, "15s": 600, "1m": 390, "5m": 285, "20m": 240, "60m": 205})
+
+    set_setting("spiderweb_goal", {
+        "goal_type": "duration",
+        "target_key": "5s",
+        "target_watts": 850,
+        "target_title": "5s @ 850W",
+        "target_envelope": {"5s": 850, "1m": 430, "5m": 320, "20m": 270, "60m": 235},
+    }, user_id=uid)
+
+    profile = get_power_spiderweb_profile(user_id=uid, timeframe="30d")
+    s5 = profile["summary_deltas"]["sprint_5s"]
+    assert s5["key"] == "5s"
+    assert s5["name"] == "Sprint (5s)"
+    assert s5["current_watts"] == 780
+    assert s5["previous_watts"] == 720
+    assert s5["all_time_pr_watts"] == 780
+    assert s5["delta_watts"] == 60
+    assert s5["target_watts"] == 850
+

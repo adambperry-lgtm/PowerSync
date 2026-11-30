@@ -8275,7 +8275,7 @@ function renderPowerSpiderweb(data) {
   const c5m = document.getElementById("collapsedSpiderweb5m");
   const c20m = document.getElementById("collapsedSpiderweb20m");
 
-  const s5 = data.axes.find(a => a.key === "5s");
+  const s5 = data.axes.find(a => a.key === "5s") || data.summary_deltas?.sprint_5s;
   const s5m = data.axes.find(a => a.key === "5m");
   const s20m = data.axes.find(a => a.key === "20m");
   const isAllTime = data.timeframe === "all_time";
@@ -8303,7 +8303,7 @@ function renderPowerSpiderweb(data) {
   renderSpiderwebDurationsGrid(data.axes);
 
   // 3-Line Power Duration Curve Chart (Current, Previous, All-Time / Target)
-  renderPowerCurveTimelineChart(data.axes, data.active_goal);
+  renderPowerCurveTimelineChart(data.axes, data.active_goal, data.summary_deltas);
 
   // Historical Timeline (with Mini-Spiderwebs)
   renderSpiderwebTimeline(data.progression_timeline, data.axes);
@@ -8735,7 +8735,7 @@ function renderSpiderwebDurationsGrid(axes) {
   }).join("");
 }
 
-function renderPowerCurveTimelineChart(axes, activeGoal) {
+function renderPowerCurveTimelineChart(axes, activeGoal, summaryDeltas) {
   const svg = document.getElementById("powerCurveTimelineSvg");
   if (!svg || !axes || axes.length === 0) return;
 
@@ -8749,7 +8749,12 @@ function renderPowerCurveTimelineChart(axes, activeGoal) {
   const chartH = h - padTop - padBottom;
 
   const orderKeys = ["5s", "1m", "5m", "20m", "60m"];
-  const sortedAxes = orderKeys.map(k => axes.find(a => a.key === k) || { key: k, current_watts: 0, previous_watts: 0, all_time_pr_watts: 0, target_watts: 0, name: k });
+  const sortedAxes = orderKeys.map(k => {
+    const found = axes.find(a => a.key === k);
+    if (found) return found;
+    if (k === "5s" && summaryDeltas?.sprint_5s) return summaryDeltas.sprint_5s;
+    return { key: k, current_watts: 0, previous_watts: 0, all_time_pr_watts: 0, target_watts: 0, name: k === "5s" ? "Sprint (5s)" : k };
+  });
 
   const curWatts = sortedAxes.map(a => a.current_watts || 0);
   const prevWatts = sortedAxes.map(a => a.previous_watts || Math.round(a.current_watts * 0.95) || 0);

@@ -3,6 +3,12 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.2] - 2026-11-29
+### Fixed
+- **Power Duration Curve (PDC) `5s` Sprint `0W` Drop-off**:
+  - Fixed a regression from the 12-axis Spiderweb expansion (`15s`–`60m`) where `renderPowerCurveTimelineChart()` and the collapsed `#collapsedSpiderweb5s` chip in [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) (`v=173`) looked up `"5s"` strictly inside `data.axes` (which excludes `5s`), causing **Current Period**, **Previous Period**, and **All-Time PR** (when no goal was active) to plot `0W` at `5s` with a duplicate `5s` subtitle.
+  - Enriched `summary_deltas["sprint_5s"]` in [`get_power_spiderweb_profile()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/power_profile_service.py) with `all_time_pr_watts`, `target_watts`, and `name: "Sprint (5s)"`, wired it into `renderPowerCurveTimelineChart()` and `renderPowerSpiderweb()`, and added regression coverage in [`test_stream_mmp_spiderweb.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_stream_mmp_spiderweb.py).
+
 ## [2.29.1] - 2026-11-26
 ### Enhanced
 - **Explicit All-Time Power PR Callouts & Coverage in Daily Debrief**:

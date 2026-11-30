@@ -147,9 +147,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.1",
-        "release_name": "Explicit All-Time Power PR Debrief Callouts",
-        "build_date": "2026-11-26",
+        "version": "2.29.2",
+        "release_name": "Power Duration Curve 5s Sprint Fix",
+        "build_date": "2026-11-29",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -160,6 +160,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.2",
+                "date": "2026-11-29",
+                "title": "Power Duration Curve 5s Sprint Fix",
+                "items": [
+                    "5s Sprint on Power Duration Curve: Fixed the 0W drop-off at 5s on the Power Duration Curve Progression chart and collapsed 5s header chip by wiring 5s current, previous, All-Time PR, and target watts from summary_deltas.sprint_5s."
+                ]
+            },
             {
                 "version": "v2.29.1",
                 "date": "2026-11-26",

@@ -917,10 +917,13 @@ def get_power_spiderweb_profile(
         "summary_deltas": {
             "sprint_5s": next((a for a in axes_data if a["key"] == "5s"), {
                 "key": "5s",
-                "label": "5s Sprint",
+                "label": "5s",
+                "name": "Sprint (5s)",
                 "current_watts": cur_envelope.get("5s", 0),
                 "previous_watts": prev_envelope.get("5s", 0),
+                "all_time_pr_watts": all_time_envelope.get("5s", cur_envelope.get("5s", 0)),
                 "delta_watts": cur_envelope.get("5s", 0) - prev_envelope.get("5s", 0),
+                "target_watts": int(goal_envelope["5s"]) if (active_goal and goal_envelope.get("5s", 0) > 0) else None,
             }),
             "sprint_15s": next((a for a in axes_data if a["key"] == "15s"), {}),
             "anaerobic_1m": next((a for a in axes_data if a["key"] == "1m"), {}),
