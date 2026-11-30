@@ -216,3 +216,35 @@ def test_fallback_analyze_week_uses_live_stats_and_no_unsolicited_workout():
     assert "45-Min Threshold Over-Unders" in reply
     assert "Grease the Gears" not in reply
     assert "push" not in reply.lower()
+
+
+def test_whoop_biometrics_timeline_labels_today_and_yesterday():
+    uid = _setup_test_user()
+    today_dt = get_athlete_date(uid)
+    today_iso = today_dt.isoformat()
+    yesterday_iso = (today_dt - datetime.timedelta(days=1)).isoformat()
+
+    conn = get_db_connection()
+    c = conn.cursor()
+    c.execute(
+        "INSERT INTO whoop_metrics (user_id, date, recovery_score, hrv_rmssd, resting_heart_rate, sleep_performance, sleep_duration_hours, day_strain) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (uid, yesterday_iso, 29, 32.0, 58, 65, 5.8, 15.4),
+    )
+    c.execute(
+        "INSERT INTO whoop_metrics (user_id, date, recovery_score, hrv_rmssd, resting_heart_rate, sleep_performance, sleep_duration_hours, day_strain) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (uid, today_iso, 68, 61.5, 50, 88, 7.8, 3.1),
+    )
+    conn.commit()
+    conn.close()
+
+    from app.services.coach_tools import tool_get_whoop_biometrics_timeline
+    res = tool_get_whoop_biometrics_timeline(days=7, user_id=uid)
+    assert res["today_date"] == today_iso
+    assert "ONE Whoop recovery score per calendar day" in res["timeline_semantics"]
+    assert res["timeline"][0]["date"] == today_iso
+    assert res["timeline"][0]["relative_day"] == "TODAY (this morning)"
+    assert res["timeline"][0]["recovery_score_pct"] == 68
+    assert res["timeline"][1]["date"] == yesterday_iso
+    assert res["timeline"][1]["relative_day"] == "YESTERDAY (yesterday morning)"
+    assert res["timeline"][1]["recovery_score_pct"] == 29
+

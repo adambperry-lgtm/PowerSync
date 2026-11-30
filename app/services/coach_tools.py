@@ -616,6 +616,10 @@ def tool_search_strava_activities(
 def tool_get_whoop_biometrics_timeline(days: int = 7, user_id: Optional[str] = None) -> Dict[str, Any]:
     """Retrieves Whoop recovery, HRV, sleep, and strain timeline."""
     uid = user_id or get_current_user_id()
+    today_dt = get_athlete_date(uid)
+    today_iso = today_dt.isoformat()
+    yesterday_iso = (today_dt - datetime.timedelta(days=1)).isoformat()
+
     conn = get_db_connection()
     c = conn.cursor()
 
@@ -632,10 +636,18 @@ def tool_get_whoop_biometrics_timeline(days: int = 7, user_id: Optional[str] = N
 
     timeline = []
     for r in rows:
+        d_str = str(r["date"] or "")[:10]
+        if d_str == today_iso:
+            rel_day = "TODAY (this morning)"
+        elif d_str == yesterday_iso:
+            rel_day = "YESTERDAY (yesterday morning)"
+        else:
+            rel_day = d_str
         rec = int(r["recovery_score"] or 50)
         zone = "Green" if rec >= 67 else ("Red" if rec < 34 else "Yellow")
         timeline.append({
-            "date": r["date"],
+            "date": d_str,
+            "relative_day": rel_day,
             "recovery_score_pct": rec,
             "recovery_zone": zone,
             "hrv_rmssd_ms": round(float(r["hrv_rmssd"] or 0.0), 1),
@@ -646,7 +658,13 @@ def tool_get_whoop_biometrics_timeline(days: int = 7, user_id: Optional[str] = N
         })
 
     return {
+        "today_date": today_iso,
         "count": len(timeline),
+        "timeline_semantics": (
+            "There is strictly ONE Whoop recovery score per calendar day, measured once upon waking that morning. "
+            "YESTERDAY's recovery was measured yesterday morning (before yesterday's ride). "
+            "TODAY's recovery was measured this morning (reflecting yesterday's strain and last night's sleep)."
+        ),
         "timeline": timeline,
         "tool_summary": f"Retrieved {len(timeline)} days of Whoop biometric recovery history"
     }

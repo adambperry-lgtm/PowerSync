@@ -147,8 +147,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.6",
-        "release_name": "Ride History 30D Weekly Window Fix",
+        "version": "2.29.7",
+        "release_name": "Whoop Recovery Timeline Clarity",
         "build_date": "2026-11-30",
         "services": {
             "whoop": "v2 REST API",
@@ -160,6 +160,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.7",
+                "date": "2026-11-30",
+                "title": "Whoop Recovery Timeline Clarity",
+                "items": [
+                    "One Recovery Per Calendar Day: Labeled Whoop timeline entries with TODAY (this morning) vs. YESTERDAY (yesterday morning) and added an explicit timeline rule in Coach Chat so yesterday's recovery is never confused with this morning's score."
+                ]
+            },
             {
                 "version": "v2.29.6",
                 "date": "2026-11-30",

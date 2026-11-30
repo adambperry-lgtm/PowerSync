@@ -3,6 +3,13 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.7] - 2026-11-30
+### Fixed
+- **Whoop One-Recovery-Per-Day Timeline Clarity in Coach Chat**:
+  - Updated [`tool_get_whoop_biometrics_timeline()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_tools.py#L616-L666) to tag each biometric row with `relative_day` (`"TODAY (this morning)"`, `"YESTERDAY (yesterday morning)"`) and an explicit `timeline_semantics` note explaining that Whoop produces strictly one morning recovery score per calendar day.
+  - Added the **WHOOP RECOVERY TIMELINE RULE** to [`build_system_prompt()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py#L365-L367) so Coach Chat never mistakes yesterday morning's recovery score for "this morning" or claims recovery "bounced back" mid-day.
+  - Added regression coverage in [`test_coach_chat_integration.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_coach_chat_integration.py).
+
 ## [2.29.6] - 2026-11-30
 ### Fixed
 - **30D Weekly Volume Chart Leading Week Boundary**:
