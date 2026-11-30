@@ -3,6 +3,13 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.3] - 2026-11-29
+### Changed
+- **Weekly Compliance Measured Against XSS (Not TSS)**:
+  - Updated [`get_current_program()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/program_service.py#L314) so `weekly_compliance_pct` is calculated from `strava_weekly_xss / weekly_xss_target` (while still exposing `weekly_tss_compliance_pct` for reference).
+  - Updated the Macrocycle Program **Weekly Compliance** card in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html#L1740-L1756) and [`renderProgram()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L1306-L1343) (`v=174`) so the headline readout (`actual / target XSS`), progress bar, and collapsed header pill reflect **XSS compliance**, with TSS load shown below as a secondary reference.
+  - Added regression coverage in [`test_stream_mmp_spiderweb.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_stream_mmp_spiderweb.py).
+
 ## [2.29.2] - 2026-11-29
 ### Fixed
 - **Power Duration Curve (PDC) `5s` Sprint `0W` Drop-off**:

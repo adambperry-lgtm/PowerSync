@@ -147,8 +147,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.2",
-        "release_name": "Power Duration Curve 5s Sprint Fix",
+        "version": "2.29.3",
+        "release_name": "XSS-Based Weekly Compliance",
         "build_date": "2026-11-29",
         "services": {
             "whoop": "v2 REST API",
@@ -160,6 +160,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.3",
+                "date": "2026-11-29",
+                "title": "XSS-Based Weekly Compliance",
+                "items": [
+                    "Weekly Compliance on XSS: Switched Macrocycle Weekly Compliance, progress meter, headline readout (actual / target XSS), and collapsed compliance chip to measure against XSS instead of TSS, with TSS load retained as a secondary reference."
+                ]
+            },
             {
                 "version": "v2.29.2",
                 "date": "2026-11-29",

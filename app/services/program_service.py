@@ -311,9 +311,10 @@ def get_current_program(
             target_focus_duration = "Envelope Benchmark Testing"
             target_strain_distribution = {"low_pct": 70, "high_pct": 20, "peak_pct": 10}
 
-    # Weekly TSS & XSS compliance
-    weekly_pct = min(100, int((strava_weekly_tss / float(weekly_tss_target)) * 100)) if weekly_tss_target > 0 else 0
+    # Weekly XSS & TSS compliance (Weekly Compliance is measured against XSS)
     weekly_xss_pct = min(100, int((strava_weekly_xss / float(weekly_xss_target)) * 100)) if weekly_xss_target > 0 else 0
+    weekly_tss_pct = min(100, int((strava_weekly_tss / float(weekly_tss_target)) * 100)) if weekly_tss_target > 0 else 0
+    weekly_pct = weekly_xss_pct
     days_left = max(0, (target_date - today).days)
 
     # Goal title & description
@@ -361,6 +362,7 @@ def get_current_program(
         "weekly_tss_target": weekly_tss_target,
         "weekly_tss_actual": strava_weekly_tss,
         "weekly_compliance_pct": weekly_pct,
+        "weekly_tss_compliance_pct": weekly_tss_pct,
         "weekly_xss_target": weekly_xss_target,
         "weekly_xss_actual": strava_weekly_xss,
         "weekly_xss_compliance_pct": weekly_xss_pct,

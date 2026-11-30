@@ -1740,18 +1740,18 @@
           <div class="program-stat-box">
             <div class="program-stat-label">
               <span>Weekly Compliance</span>
-              <span id="programCompliancePct" style="color:var(--accent-emerald);font-weight:700;">85%</span>
+              <span id="programCompliancePct" style="color:var(--accent-emerald);font-weight:700;">87%</span>
             </div>
             <div class="program-stat-value">
-              <span id="programWeeklyTssActual">305</span>
-              <span style="font-size:0.85rem;color:var(--text-secondary);font-weight:600;">/ <span id="programWeeklyTssTarget">360</span> TSS</span>
+              <span id="programWeeklyXssActual">312</span>
+              <span style="font-size:0.85rem;color:var(--text-secondary);font-weight:600;">/ <span id="programWeeklyXssTarget">360</span> XSS</span>
             </div>
             <div class="mini-meter-track">
-              <div class="mini-meter-fill" id="programTssMeterFill" style="width: 85%;"></div>
+              <div class="mini-meter-fill" id="programTssMeterFill" style="width: 87%;"></div>
             </div>
             <div class="program-stat-sub" style="margin-top:0.35rem;display:flex;justify-content:space-between;align-items:center;">
-              <span>⚡ Strain: <b id="programWeeklyXssActual" style="color:#0052FF;">312</b> / <span id="programWeeklyXssTarget">360</span> XSS</span>
-              <span id="programXssCompliancePct" style="color:#0052FF;font-weight:600;">87%</span>
+              <span>📊 Load: <b id="programWeeklyTssActual" style="color:var(--text-primary);">305</b> / <span id="programWeeklyTssTarget">360</span> TSS</span>
+              <span id="programTssCompliancePct" style="color:var(--text-secondary);font-weight:600;">85%</span>
             </div>
           </div>
 
@@ -3713,6 +3713,6 @@
 
   <!-- Leaflet Interactive Map -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="/static/js/app.js?v=173"></script>
+  <script src="/static/js/app.js?v=174"></script>
 </body>
 </html>

@@ -264,3 +264,23 @@ def test_pdc_5s_sprint_populated_in_summary_deltas():
     assert s5["delta_watts"] == 60
     assert s5["target_watts"] == 850
 
+
+def test_weekly_compliance_measured_against_xss():
+    from app.services.program_service import get_current_program
+
+    uid = "usr_test_xss_compliance"
+    _ensure_user(uid)
+    set_setting("program_weekly_tss_target", 400, user_id=uid)
+    set_setting("program_weekly_xss_target", 300, user_id=uid)
+
+    # 200 TSS (50%) vs 270 XSS (90%) -> weekly_compliance_pct must be 90, not 50
+    prog = get_current_program(
+        strava_weekly_tss=200,
+        strava_weekly_xss=270,
+        user_id=uid,
+    )
+    assert prog["weekly_compliance_pct"] == 90
+    assert prog["weekly_xss_compliance_pct"] == 90
+    assert prog["weekly_tss_compliance_pct"] == 50
+
+

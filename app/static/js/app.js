@@ -153,6 +153,7 @@ const programWeeklyTssTarget = document.getElementById("programWeeklyTssTarget")
 const programWeeklyXssActual = document.getElementById("programWeeklyXssActual");
 const programWeeklyXssTarget = document.getElementById("programWeeklyXssTarget");
 const programXssCompliancePct = document.getElementById("programXssCompliancePct");
+const programTssCompliancePct = document.getElementById("programTssCompliancePct");
 const programFocusDurationBadge = document.getElementById("programFocusDurationBadge");
 const programTssMeterFill = document.getElementById("programTssMeterFill");
 const programPhaseFocus = document.getElementById("programPhaseFocus");
@@ -1302,15 +1303,21 @@ function renderProgram(p) {
   if (programTargetFtpVal) programTargetFtpVal.textContent = p.target_ftp || 265;
   if (programCurrentFtpVal) programCurrentFtpVal.textContent = `${p.current_ftp || state.ftp}W`;
 
-  if (programCompliancePct) programCompliancePct.textContent = `${p.weekly_compliance_pct || 0}%`;
+  const xssPct = p.weekly_xss_compliance_pct !== undefined ? p.weekly_xss_compliance_pct : (p.weekly_compliance_pct || 0);
+  const tssPct = p.weekly_tss_compliance_pct !== undefined
+    ? p.weekly_tss_compliance_pct
+    : (p.weekly_tss_target > 0 ? Math.min(100, Math.round(((p.weekly_tss_actual || 0) / p.weekly_tss_target) * 100)) : 0);
+
+  if (programCompliancePct) programCompliancePct.textContent = `${xssPct}%`;
   if (programWeeklyTssActual) programWeeklyTssActual.textContent = p.weekly_tss_actual || 0;
   if (programWeeklyTssTarget) programWeeklyTssTarget.textContent = p.weekly_tss_target || 360;
   if (programWeeklyXssActual) programWeeklyXssActual.textContent = p.weekly_xss_actual !== undefined ? p.weekly_xss_actual : (p.weekly_tss_actual || 0);
   if (programWeeklyXssTarget) programWeeklyXssTarget.textContent = p.weekly_xss_target || p.weekly_tss_target || 360;
-  if (programXssCompliancePct) programXssCompliancePct.textContent = `${p.weekly_xss_compliance_pct !== undefined ? p.weekly_xss_compliance_pct : (p.weekly_compliance_pct || 0)}%`;
+  if (programXssCompliancePct) programXssCompliancePct.textContent = `${xssPct}%`;
+  if (programTssCompliancePct) programTssCompliancePct.textContent = `${tssPct}%`;
   if (programFocusDurationBadge) programFocusDurationBadge.textContent = p.target_focus_duration || "Sweet Spot (45:00 Focus)";
   if (programTssMeterFill) {
-    const pct = Math.min(100, p.weekly_compliance_pct || 0);
+    const pct = Math.min(100, xssPct);
     programTssMeterFill.style.width = `${pct}%`;
     programTssMeterFill.style.backgroundColor = pct >= 80 ? "var(--accent-emerald)" : (pct >= 50 ? "var(--accent-amber)" : "var(--accent-cyan)");
   }
@@ -1341,7 +1348,7 @@ function renderProgram(p) {
   const collapsedWeek = document.getElementById("collapsedProgramWeek");
   if (collapsedWeek) collapsedWeek.textContent = `Week ${p.current_week || 1} of ${p.total_weeks || 8}`;
   const collapsedCompliance = document.getElementById("collapsedProgramCompliance");
-  if (collapsedCompliance) collapsedCompliance.textContent = `${p.weekly_compliance_pct || 0}% Compliance`;
+  if (collapsedCompliance) collapsedCompliance.textContent = `${xssPct}% Compliance`;
   const collapsedFtpDelta = document.getElementById("collapsedProgramFtpDelta");
   if (collapsedFtpDelta) {
     const delta = p.ftp_delta || 0;
