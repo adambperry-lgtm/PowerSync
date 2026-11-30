@@ -11705,7 +11705,7 @@ function initRideHistoryTab() {
   }
 }
 
-const HISTORY_CACHE_VERSION = "v2";
+const HISTORY_CACHE_VERSION = "v3";
 const HISTORY_CACHE_TTL_MS = 15 * 60 * 1000;
 
 function getHistoryCacheKey(range, env) {

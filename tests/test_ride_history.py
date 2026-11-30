@@ -314,10 +314,11 @@ class TestRideHistoryTab(unittest.TestCase):
             end_date=today,
         )
         keys_30d = [b["key"] for b in b_30d]
-        self.assertIn("2026-11-09", keys_30d)
-        self.assertIn("2026-11-23", keys_30d)
-        self.assertIn("2026-11-30", keys_30d)
-        self.assertEqual(keys_30d, sorted(keys_30d))
+        self.assertNotIn("2026-10-26", keys_30d)
+        self.assertEqual(
+            keys_30d,
+            ["2026-11-02", "2026-11-09", "2026-11-16", "2026-11-23", "2026-11-30"],
+        )
 
         # ytd -> monthly buckets from Jan through Nov
         b_ytd = _compute_volume_buckets(

@@ -3,6 +3,12 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.6] - 2026-11-30
+### Fixed
+- **30D Weekly Volume Chart Leading Week Boundary**:
+  - Updated [`_compute_volume_buckets()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ride_history_service.py) so weekly charts (`30D`, `90D`) do not pre-populate an empty partial leading week whose Monday falls before `start_date` (e.g., excluding an empty `Oct 26` week on Nov 30 so `30D` shows only weeks within the prior 30 days).
+  - Bumped `HISTORY_CACHE_VERSION` to `"v3"` in [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) (`v=176`) and updated [`test_ride_history.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_ride_history.py).
+
 ## [2.29.5] - 2026-11-30
 ### Fixed
 - **Ride History Volume Bar Graph Granularity & Most Recent Week Inclusion**:

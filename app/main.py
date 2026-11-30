@@ -147,8 +147,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.5",
-        "release_name": "Ride History Volume Chart Granularity",
+        "version": "2.29.6",
+        "release_name": "Ride History 30D Weekly Window Fix",
         "build_date": "2026-11-30",
         "services": {
             "whoop": "v2 REST API",
@@ -160,6 +160,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.6",
+                "date": "2026-11-30",
+                "title": "Ride History 30D Weekly Window Fix",
+                "items": [
+                    "30D Weekly Window Boundary: Prevented weekly Ride History bar charts from pre-populating an empty partial leading week whose Monday falls before the 30-day cutoff."
+                ]
+            },
             {
                 "version": "v2.29.5",
                 "date": "2026-11-30",

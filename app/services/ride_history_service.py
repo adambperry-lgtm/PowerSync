@@ -446,6 +446,8 @@ def _compute_volume_buckets(
                 m += 1
     else:
         cur_mon = eff_start - datetime.timedelta(days=eff_start.weekday())
+        if cur_mon < eff_start:
+            cur_mon += datetime.timedelta(days=7)
         end_mon = eff_end - datetime.timedelta(days=eff_end.weekday())
         while cur_mon <= end_mon:
             key = cur_mon.isoformat()
