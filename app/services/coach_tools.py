@@ -648,12 +648,14 @@ def tool_get_whoop_biometrics_timeline(days: int = 7, user_id: Optional[str] = N
         timeline.append({
             "date": d_str,
             "relative_day": rel_day,
+            "morning_recovery_score_pct": rec,
             "recovery_score_pct": rec,
             "recovery_zone": zone,
             "hrv_rmssd_ms": round(float(r["hrv_rmssd"] or 0.0), 1),
             "resting_heart_rate_bpm": int(r["resting_heart_rate"] or 0),
             "sleep_performance_pct": int(r["sleep_performance"] or 0),
             "sleep_duration_hours": round(float(r["sleep_duration_hours"] or 0.0), 1),
+            "daytime_strain_after_waking": round(float(r["day_strain"] or 0.0), 1),
             "day_strain": round(float(r["day_strain"] or 0.0), 1)
         })
 
@@ -661,9 +663,9 @@ def tool_get_whoop_biometrics_timeline(days: int = 7, user_id: Optional[str] = N
         "today_date": today_iso,
         "count": len(timeline),
         "timeline_semantics": (
-            "There is strictly ONE Whoop recovery score per calendar day, measured once upon waking that morning. "
-            "YESTERDAY's recovery was measured yesterday morning (before yesterday's ride). "
-            "TODAY's recovery was measured this morning (reflecting yesterday's strain and last night's sleep)."
+            "CAUSAL ORDER ON EACH DATE D: There is strictly ONE Whoop recovery score per calendar day, finalized UPON WAKING "
+            "from day D-1's activities/strain and overnight sleep. All rides and daytime_strain_after_waking on day D occur AFTER "
+            "day D's morning recovery was already set—so a ride on day D CANNOT cause day D's morning recovery; it affects day D+1's morning recovery."
         ),
         "timeline": timeline,
         "tool_summary": f"Retrieved {len(timeline)} days of Whoop biometric recovery history"

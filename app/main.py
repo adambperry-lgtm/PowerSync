@@ -147,8 +147,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.7",
-        "release_name": "Whoop Recovery Timeline Clarity",
+        "version": "2.29.8",
+        "release_name": "Whoop Causal Sequencing Fix",
         "build_date": "2026-11-30",
         "services": {
             "whoop": "v2 REST API",
@@ -160,6 +160,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.8",
+                "date": "2026-11-30",
+                "title": "Whoop Causal Sequencing Fix",
+                "items": [
+                    "Morning-Before-Activity Sequencing: Clarified in Coach Chat and Whoop timeline tools that day D's morning recovery is set upon waking from day D-1's strain and sleep, while day D's rides occur afterward off that baseline and drive day D+1's recovery."
+                ]
+            },
             {
                 "version": "v2.29.7",
                 "date": "2026-11-30",

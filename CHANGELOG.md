@@ -3,6 +3,12 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.8] - 2026-11-30
+### Fixed
+- **Whoop Morning-Recovery vs. Daytime-Activity Causal Ordering**:
+  - Updated [`tool_get_whoop_biometrics_timeline()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_tools.py#L648-L668) to expose `morning_recovery_score_pct` and `daytime_strain_after_waking` alongside explicit `CAUSAL ORDER ON EACH DATE D` semantics (day D morning recovery is set upon waking from day D-1 strain + sleep; day D rides occur after waking off that baseline and drive day D+1 recovery).
+  - Updated the `WHOOP RECOVERY TIMELINE & CAUSAL ORDER RULE` in [`build_system_prompt()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py#L365-L369) so Coach Chat never attributes day D's morning recovery to a ride that occurred later on day D.
+
 ## [2.29.7] - 2026-11-30
 ### Fixed
 - **Whoop One-Recovery-Per-Day Timeline Clarity in Coach Chat**:
