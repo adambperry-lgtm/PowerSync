@@ -11705,11 +11705,14 @@ function initRideHistoryTab() {
   }
 }
 
+const HISTORY_CACHE_VERSION = "v2";
+const HISTORY_CACHE_TTL_MS = 15 * 60 * 1000;
+
 function getHistoryCacheKey(range, env) {
   const uid = (typeof currentAthleteUser !== "undefined" && currentAthleteUser && currentAthleteUser.id)
     ? String(currentAthleteUser.id)
     : "guest";
-  return `${uid}:${range}:${env}`;
+  return `${HISTORY_CACHE_VERSION}:${uid}:${range}:${env}`;
 }
 
 function openHistoryIndexedDb() {
@@ -11730,6 +11733,19 @@ function openHistoryIndexedDb() {
   });
 }
 
+function isHistoryCacheFresh(entry) {
+  if (!entry || !entry.saved_at) return false;
+  const saved = new Date(entry.saved_at);
+  if (Number.isNaN(saved.getTime())) return false;
+  const now = new Date();
+  const sameLocalDay =
+    saved.getFullYear() === now.getFullYear() &&
+    saved.getMonth() === now.getMonth() &&
+    saved.getDate() === now.getDate();
+  if (!sameLocalDay) return false;
+  return (now.getTime() - saved.getTime()) <= HISTORY_CACHE_TTL_MS;
+}
+
 async function getCachedHistoryAnalytics(range, env) {
   try {
     const db = await openHistoryIndexedDb();
@@ -11737,7 +11753,10 @@ async function getCachedHistoryAnalytics(range, env) {
       const tx = db.transaction("analytics_cache", "readonly");
       const store = tx.objectStore("analytics_cache");
       const req = store.get(getHistoryCacheKey(range, env));
-      req.onsuccess = () => resolve(req.result || null);
+      req.onsuccess = () => {
+        const res = req.result || null;
+        resolve(isHistoryCacheFresh(res) ? res : null);
+      };
       req.onerror = () => resolve(null);
     });
   } catch (_) {
@@ -11988,13 +12007,20 @@ function renderHistoryVolumeChart(buckets) {
 
   let barsSvg = "";
   let labelsSvg = "";
-  const labelStep = Math.max(1, Math.ceil(buckets.length / 8));
+  const labelStep = buckets.length <= 12 ? 1 : Math.max(1, Math.ceil(buckets.length / 8));
 
   buckets.forEach((b, i) => {
     const x = padL + i * barSlot + (barSlot - barW) / 2;
     const total = totals[i];
 
-    if (isStrain) {
+    if (total <= 0) {
+      const stubH = 2;
+      const stubY = padT + chartH - stubH;
+      const zeroTip = isStrain
+        ? `${b.label}: 0 strain (0 rides)`
+        : `${b.label}: 0h (0 rides)`;
+      barsSvg += `<rect x="${x.toFixed(1)}" y="${stubY.toFixed(1)}" width="${barW.toFixed(1)}" height="${stubH}" rx="1" fill="var(--border-color)" opacity="0.65"><title>${zeroTip}</title></rect>`;
+    } else if (isStrain) {
       const hLow = (b.strain_low / maxVal) * chartH;
       const hHigh = (b.strain_high / maxVal) * chartH;
       const hPeak = (b.strain_peak / maxVal) * chartH;

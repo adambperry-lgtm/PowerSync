@@ -3,6 +3,14 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.5] - 2026-11-30
+### Fixed
+- **Ride History Volume Bar Graph Granularity & Most Recent Week Inclusion**:
+  - Updated [`_compute_volume_buckets()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ride_history_service.py) and [`get_ride_history_analytics()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ride_history_service.py) so **7D** renders **daily** bars, **30D** and **90D** render **weekly** bars, and **YTD**, **1Y**, and **All Time** render **monthly** bars.
+  - Pre-populated all contiguous daily, weekly, and monthly buckets across the selected `[start_date .. today]` window so the most recent week (e.g., week of Nov 23 in 30D), day, or month is always displayed even when a period has zero rides.
+  - Updated [`renderHistoryVolumeChart()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) (`v=175`) and `PowerSyncRideHistoryDB` cache keying (`HISTORY_CACHE_VERSION = "v2"`, same-day + 15-minute TTL) so stale snapshots from earlier days are automatically refreshed and zero-ride buckets display hoverable baseline markers.
+  - Added regression tests in [`test_ride_history.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_ride_history.py).
+
 ## [2.29.4] - 2026-11-30
 ### Fixed
 - **Unified Coach Chat & Core Coaching Engine Alignment**:

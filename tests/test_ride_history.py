@@ -263,6 +263,74 @@ class TestRideHistoryTab(unittest.TestCase):
         self.assertEqual(resp_sync.status_code, 200)
         self.assertIn("synced_incremental", resp_sync.json())
 
+    def test_volume_bucket_granularities(self):
+        from app.services.ride_history_service import _compute_volume_buckets
+
+        today = datetime.date(2026, 11, 30)
+        sample_rides = [
+            {
+                "date": "2026-11-10",
+                "moving_time_sec": 3600,
+                "is_indoor": False,
+                "distance_km": 30.0,
+                "elevation_m": 400.0,
+                "tss": 65.0,
+                "strain_low": 50.0,
+                "strain_high": 10.0,
+                "strain_peak": 5.0,
+            },
+            {
+                "date": "2026-11-28",
+                "moving_time_sec": 5400,
+                "is_indoor": True,
+                "distance_km": 45.0,
+                "elevation_m": 200.0,
+                "tss": 90.0,
+                "strain_low": 70.0,
+                "strain_high": 15.0,
+                "strain_peak": 5.0,
+            },
+        ]
+
+        # 7d -> daily buckets (7 consecutive days ending on today)
+        b_7d = _compute_volume_buckets(
+            [sample_rides[1]],
+            "7d",
+            start_date=today - datetime.timedelta(days=6),
+            end_date=today,
+        )
+        self.assertEqual(len(b_7d), 7)
+        self.assertEqual(b_7d[0]["key"], "2026-11-24")
+        self.assertEqual(b_7d[-1]["key"], "2026-11-30")
+        nov28 = next(b for b in b_7d if b["key"] == "2026-11-28")
+        self.assertEqual(nov28["hours_indoor"], 1.5)
+        self.assertEqual(b_7d[-1]["hours_total"], 0.0)
+
+        # 30d -> weekly buckets including the week of Nov 23 and current week even if no rides in a week
+        b_30d = _compute_volume_buckets(
+            [sample_rides[0]],
+            "30d",
+            start_date=today - datetime.timedelta(days=29),
+            end_date=today,
+        )
+        keys_30d = [b["key"] for b in b_30d]
+        self.assertIn("2026-11-09", keys_30d)
+        self.assertIn("2026-11-23", keys_30d)
+        self.assertIn("2026-11-30", keys_30d)
+        self.assertEqual(keys_30d, sorted(keys_30d))
+
+        # ytd -> monthly buckets from Jan through Nov
+        b_ytd = _compute_volume_buckets(
+            sample_rides,
+            "ytd",
+            start_date=datetime.date(2026, 1, 1),
+            end_date=today,
+        )
+        self.assertEqual(len(b_ytd), 11)
+        self.assertEqual(b_ytd[0]["key"], "2026-01")
+        self.assertEqual(b_ytd[-1]["key"], "2026-11")
+        self.assertEqual(b_ytd[-1]["hours_total"], 2.5)
+
 
 if __name__ == "__main__":
     unittest.main()

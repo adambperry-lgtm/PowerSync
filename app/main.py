@@ -147,8 +147,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.4",
-        "release_name": "Unified Coach Chat & Live Readiness Alignment",
+        "version": "2.29.5",
+        "release_name": "Ride History Volume Chart Granularity",
         "build_date": "2026-11-30",
         "services": {
             "whoop": "v2 REST API",
@@ -160,6 +160,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.5",
+                "date": "2026-11-30",
+                "title": "Ride History Volume Chart Granularity",
+                "items": [
+                    "7D Daily, 30D Weekly & YTD Monthly Bars: Updated Ride History Volume & Strain Distribution so 7D displays daily bars, 30D/90D display weekly bars (always including the most recent week), and YTD/1Y/All Time display monthly bars.",
+                    "Fresh Ride History Cache: Versioned PowerSyncRideHistoryDB (v2) with same-day 15-minute freshness checks so 30D always reflects the latest week."
+                ]
+            },
             {
                 "version": "v2.29.4",
                 "date": "2026-11-30",

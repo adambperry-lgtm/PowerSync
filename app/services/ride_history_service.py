@@ -380,19 +380,87 @@ def _compute_pmc_series(
 
 
 def _compute_volume_buckets(
-    rides: List[Dict[str, Any]], range_key: str
+    rides: List[Dict[str, Any]],
+    range_key: str,
+    start_date: Optional[datetime.date] = None,
+    end_date: Optional[datetime.date] = None,
 ) -> List[Dict[str, Any]]:
     if not rides:
         return []
-    use_monthly = (range_key or "").lower() in ("1y", "all")
+
+    rk = (range_key or "90d").lower().strip()
+    if rk == "7d":
+        granularity = "daily"
+    elif rk in ("ytd", "1y", "all"):
+        granularity = "monthly"
+    else:
+        granularity = "weekly"
+
+    ride_dates: List[datetime.date] = []
+    for r in rides:
+        try:
+            ride_dates.append(datetime.date.fromisoformat(r["date"]))
+        except (ValueError, KeyError, TypeError):
+            continue
+    if not ride_dates:
+        return []
+
+    eff_start = start_date or min(ride_dates)
+    eff_end = end_date or max(ride_dates)
+    if eff_end < eff_start:
+        eff_end = eff_start
+
+    def _init_bucket(key: str, label: str) -> Dict[str, Any]:
+        return {
+            "key": key,
+            "label": label,
+            "hours_indoor": 0.0,
+            "hours_outdoor": 0.0,
+            "distance_km": 0.0,
+            "elevation_m": 0.0,
+            "tss": 0.0,
+            "strain_low": 0.0,
+            "strain_high": 0.0,
+            "strain_peak": 0.0,
+            "rides": 0,
+        }
+
     buckets: Dict[str, Dict[str, Any]] = {}
+    if granularity == "daily":
+        cur = eff_start
+        while cur <= eff_end:
+            key = cur.isoformat()
+            buckets[key] = _init_bucket(key, cur.strftime("%b %-d"))
+            cur += datetime.timedelta(days=1)
+    elif granularity == "monthly":
+        y, m = eff_start.year, eff_start.month
+        end_ym = (eff_end.year, eff_end.month)
+        while (y, m) <= end_ym:
+            d_m = datetime.date(y, m, 1)
+            key = d_m.strftime("%Y-%m")
+            buckets[key] = _init_bucket(key, d_m.strftime("%b '%y"))
+            if m == 12:
+                y += 1
+                m = 1
+            else:
+                m += 1
+    else:
+        cur_mon = eff_start - datetime.timedelta(days=eff_start.weekday())
+        end_mon = eff_end - datetime.timedelta(days=eff_end.weekday())
+        while cur_mon <= end_mon:
+            key = cur_mon.isoformat()
+            buckets[key] = _init_bucket(key, cur_mon.strftime("%b %-d"))
+            cur_mon += datetime.timedelta(days=7)
 
     for r in rides:
         try:
             d = datetime.date.fromisoformat(r["date"])
         except ValueError:
             continue
-        if use_monthly:
+        if granularity == "daily":
+            key = d.isoformat()
+            label = d.strftime("%b %-d")
+        elif granularity == "monthly":
             key = d.strftime("%Y-%m")
             label = d.strftime("%b '%y")
         else:
@@ -402,19 +470,7 @@ def _compute_volume_buckets(
             label = monday.strftime("%b %-d")
 
         if key not in buckets:
-            buckets[key] = {
-                "key": key,
-                "label": label,
-                "hours_indoor": 0.0,
-                "hours_outdoor": 0.0,
-                "distance_km": 0.0,
-                "elevation_m": 0.0,
-                "tss": 0.0,
-                "strain_low": 0.0,
-                "strain_high": 0.0,
-                "strain_peak": 0.0,
-                "rides": 0,
-            }
+            buckets[key] = _init_bucket(key, label)
         b = buckets[key]
         hrs = r["moving_time_sec"] / 3600.0
         if r["is_indoor"]:
@@ -735,7 +791,9 @@ def get_ride_history_analytics(
                 _safe_float(kpis.get(key)), _safe_float(prev_kpis.get(key))
             )
 
-    volume_buckets = _compute_volume_buckets(filtered_rides, range_key)
+    volume_buckets = _compute_volume_buckets(
+        filtered_rides, range_key, start_date=start_date, end_date=today
+    )
 
     heatmap_rides = [
         {
