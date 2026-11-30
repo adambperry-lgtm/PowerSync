@@ -3,6 +3,14 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.4] - 2026-11-30
+### Fixed
+- **Unified Coach Chat & Core Coaching Engine Alignment**:
+  - Updated [`compile_athlete_context()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py) to use the athlete's local timezone (`get_athlete_now()`), resolve `today_prescribed_workout` from SQLite scheduled workouts or the core workout generator when the in-memory cache is cold (eliminating hardcoded fallback workouts), include `travel_recovery_week_active`, `upcoming_3_day_forecast`, and `athlete_planned_sessions`, and fall back to Apple Health readiness when Whoop is unavailable.
+  - Updated [`build_system_prompt()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py) so Coach Chat acts as one unified coaching app with the core engine—stopping directly after answering analytical/review questions without tacking on unsolicited workout pitches or Zwift push prompts, never contradicting `today_prescribed_workout` or hallucinating travel days, and treating the live snapshot as the single source of truth over past chat history and memory.
+  - Date-tagged prior-day chat messages (`[Message from YYYY-MM-DD]: ...`) in [`handle_coach_chat()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py) and updated [`distill_conversation_memory()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py) to anchor events to calendar dates and exclude transient daily recovery scores or expired travel notes.
+  - Fixed the offline weekly summary fallback in [`generate_sports_science_fallback_response()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py) and added regression tests in [`test_coach_chat_integration.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_coach_chat_integration.py).
+
 ## [2.29.3] - 2026-11-29
 ### Changed
 - **Weekly Compliance Measured Against XSS (Not TSS)**:

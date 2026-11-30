@@ -9,7 +9,8 @@ from typing import Dict, Any, List, Optional, Tuple
 
 from app.database import (
     get_setting, set_setting, get_db_connection, get_active_target_plan,
-    get_current_user_id, get_athlete_date,
+    get_current_user_id, get_athlete_date, get_athlete_now,
+    get_scheduled_workout_for_date,
     save_coach_chat_message, get_coach_chat_messages,
     get_unsummarized_coach_chat_messages, get_coach_conversation_memory,
     save_coach_conversation_memory
@@ -128,10 +129,32 @@ def compile_athlete_context() -> Dict[str, Any]:
         "Z7_Neuromuscular": f"> {round(ftp * 1.50)}W (> 150% FTP)"
     }
 
-    # Current Prescribed Workout
+    uid = get_current_user_id()
+    athlete_now = get_athlete_now(uid)
+    today_date = athlete_now.date()
+    today_iso = today_date.isoformat()
+    tomorrow_iso = (today_date + datetime.timedelta(days=1)).isoformat()
+
+    # Current Prescribed Workout (cache -> SQLite scheduled -> core generator)
     workout_cache = get_current_workout_cache()
     options_cache = get_current_options_cache()
     active_workout = workout_cache or options_cache.get("workout_primary") or {}
+    if not active_workout or not active_workout.get("title"):
+        try:
+            sched_today = get_scheduled_workout_for_date(today_iso, user_id=uid)
+            if sched_today and sched_today.get("title"):
+                active_workout = sched_today
+        except Exception:
+            pass
+    if not active_workout or not active_workout.get("title"):
+        try:
+            from app.routers.workouts import generate_workout, WorkoutGenerateRequest
+            gen_res = generate_workout(WorkoutGenerateRequest())
+            if isinstance(gen_res, dict) and gen_res.get("active_workout"):
+                active_workout = gen_res["active_workout"]
+                options_cache = get_current_options_cache()
+        except Exception:
+            pass
     all_options = list(options_cache.values()) if options_cache else []
 
     # Active Target Plan (e.g. Gran Fondo, Race)
@@ -169,16 +192,62 @@ def compile_athlete_context() -> Dict[str, Any]:
 
     from app.database import get_athlete_weight_kg, get_athlete_weight_lbs
     from app.services.wyze_service import get_wyze_scale_summary
-    weight_kg = get_athlete_weight_kg()
-    weight_lbs = get_athlete_weight_lbs()
+    weight_kg = get_athlete_weight_kg(user_id=uid)
+    weight_lbs = get_athlete_weight_lbs(user_id=uid)
     ftp_w_kg = round(float(ftp) / max(30.0, weight_kg), 2)
     try:
-        wyze_summary = get_wyze_scale_summary(limit=5)
+        wyze_summary = get_wyze_scale_summary(user_id=uid, limit=5)
     except Exception:
         wyze_summary = {"connected": False, "latest": None}
 
+    whoop_rec = whoop.get("recovery_score") if isinstance(whoop, dict) else None
+    rec_source = "whoop"
+    if whoop_rec is None and isinstance(dash.get("apple_health"), dict):
+        ah_latest = dash["apple_health"].get("latest") or {}
+        if ah_latest.get("recovery_score") is not None:
+            whoop_rec = ah_latest.get("recovery_score")
+            rec_source = "apple_health"
+    rec_score = int(whoop_rec if whoop_rec is not None else 50)
+
+    is_travel_recovery = bool(get_setting("travel_recovery_week_active", False, user_id=uid))
+
+    # Core agent 3-day forward forecast & planned sessions
+    raw_forecast = get_setting("coach_forecast_plan", {}, user_id=uid)
+    upcoming_forecast = []
+    if isinstance(raw_forecast, dict):
+        for d_iso in sorted(k for k in raw_forecast.keys() if k >= today_iso)[:4]:
+            item = raw_forecast.get(d_iso)
+            if isinstance(item, dict):
+                upcoming_forecast.append({
+                    "date": d_iso,
+                    "day_name": item.get("day_name") or item.get("day_label"),
+                    "title": item.get("title"),
+                    "focus": item.get("focus"),
+                    "duration_min": item.get("duration_min"),
+                    "estimated_tss": item.get("estimated_tss"),
+                    "is_rest_day": bool(item.get("is_default_rest")),
+                    "is_travel_recovery": bool(item.get("is_travel_recovery")),
+                    "projected_recovery_pct": item.get("projected_recovery"),
+                })
+
+    from app.services.forecast_service import get_athlete_planned_sessions
+    raw_planned = get_athlete_planned_sessions(user_id=uid)
+    upcoming_planned = {
+        k: {
+            "title": v.get("title"),
+            "is_rest": bool(v.get("is_rest")),
+            "duration_min": v.get("duration_min") or v.get("duration_minutes"),
+            "focus_area": v.get("focus_area") or v.get("intensity_type"),
+        }
+        for k, v in (raw_planned or {}).items()
+        if isinstance(v, dict) and k >= today_iso
+    }
+
     snapshot = {
-        "local_time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "athlete_today_date": today_iso,
+        "tomorrow_date": tomorrow_iso,
+        "local_time": athlete_now.strftime("%Y-%m-%d %H:%M (%A)"),
+        "travel_recovery_week_active": is_travel_recovery,
         "athlete": {
             "ftp_watts": ftp,
             "ftp_w_kg": ftp_w_kg,
@@ -191,14 +260,17 @@ def compile_athlete_context() -> Dict[str, Any]:
             "power_zones": power_zones
         },
         "whoop_readiness_today": {
-            "recovery_score_pct": whoop.get("recovery_score", 50),
-            "recovery_zone": "Green (Ready)" if whoop.get("recovery_score", 50) >= 67 else ("Red (Compromised)" if whoop.get("recovery_score", 50) < 34 else "Yellow (Moderate)"),
-            "hrv_rmssd_ms": whoop.get("hrv_rmssd", 35.0),
-            "resting_hr_bpm": whoop.get("resting_heart_rate", 52),
-            "sleep_performance_pct": whoop.get("sleep_performance", 85),
-            "sleep_duration_hours": whoop.get("sleep_duration_hours", 7.5),
-            "day_strain_today": whoop.get("day_strain", 0.0),
-            "trailing_7d_strain_avg": whoop.get("trailing_7d_strain_avg", whoop.get("trailing_strain", 11.0))
+            "date": whoop.get("date") if isinstance(whoop, dict) else today_iso,
+            "is_today": bool(whoop.get("is_today")) if isinstance(whoop, dict) else False,
+            "source": rec_source,
+            "recovery_score_pct": rec_score,
+            "recovery_zone": "Green (Ready)" if rec_score > 66 else ("Red (Compromised)" if rec_score < 34 else "Yellow (Moderate)"),
+            "hrv_rmssd_ms": whoop.get("hrv_rmssd", 35.0) if isinstance(whoop, dict) else 35.0,
+            "resting_hr_bpm": whoop.get("resting_heart_rate", 52) if isinstance(whoop, dict) else 52,
+            "sleep_performance_pct": whoop.get("sleep_performance", 85) if isinstance(whoop, dict) else 85,
+            "sleep_duration_hours": whoop.get("sleep_duration_hours", 7.5) if isinstance(whoop, dict) else 7.5,
+            "day_strain_today": whoop.get("day_strain", 0.0) if isinstance(whoop, dict) else 0.0,
+            "trailing_7d_strain_avg": (whoop.get("trailing_7d_strain_avg") or whoop.get("trailing_strain") or 11.0) if isinstance(whoop, dict) else 11.0
         },
         "strain_systems_3tier": {
             "trailing_7d_total_xss": strain_systems.get("trailing_7d", {}).get("total_xss", 0.0),
@@ -246,11 +318,15 @@ def compile_athlete_context() -> Dict[str, Any]:
             "peak_xss": active_workout.get("peak_xss", 0.0),
             "focus_duration": active_workout.get("focus_duration", ""),
             "ai_rationale": active_workout.get("ai_rationale", ""),
+            "is_completed": bool(active_workout.get("is_completed", False)),
+            "badge": active_workout.get("badge", ""),
             "alternative_options": [
                 {"id": o.get("id"), "title": o.get("title"), "duration": o.get("duration_minutes"), "focus": o.get("focus_area")}
                 for o in all_options
             ]
         },
+        "upcoming_3_day_forecast": upcoming_forecast,
+        "athlete_planned_sessions": upcoming_planned,
         "active_target_event_plan": {
             "has_target_plan": bool(target_plan),
             "plan_title": target_plan.get("title") if target_plan else None,
@@ -278,14 +354,21 @@ def build_system_prompt(snapshot: Dict[str, Any], memory: Optional[Dict[str, Any
         "ATHLETE'S LIVE TRAINING DATA & CONTEXT SNAPSHOT:\n"
         f"```json\n{snapshot_json}\n```\n\n"
         "COACHING & CONVERSATIONAL DIRECTIVES:\n"
-        "1. DIRECTLY ANSWER THE QUESTION FIRST: Always answer whatever specific question, dilemma, or idea Adam brings up immediately and clearly. Never give evasive, canned, or generic template speeches.\n"
-        "2. NATURAL, CONVERSATIONAL VOICE: Speak like a real human coach. Keep messages focused, concise, and easy to read. Use short paragraphs and bullet points only when breaking down workouts, intervals, or nutrition.\n"
-        "3. GROUNDED IN REAL METRICS (WITHOUT INFODUMPING): You know Adam's Whoop recovery score, HRV, today's daytime strain, FTP, recent rides, and target event. Weave these relevant numbers in naturally when they support your answer, but do NOT dump an unsolicited list of stats unless Adam explicitly asks for a metrics breakdown.\n"
-        "4. ACTIONABLE & SPECIFIC: When recommending pacing, intervals, or nutrition, give exact numbers: target watts, heart rate zones, duration, or grams of carbohydrates per hour.\n"
-        "5. FLEXIBLE & COLLABORATIVE: If Adam wants to ride outdoors instead of indoors, do an easy spin instead of intervals, or take a rest day, collaborate with him enthusiastically and explain how to adjust while keeping weekly goals intact.\n"
-        "6. NO CANNED INTRODUCTIONS OR DISCLAIMERS: Do not begin with 'As your AI coach' or repeat boilerplate disclaimers. Jump right into the answer. Never use LaTeX or dollar-sign math formatting (write W', W'bal, FTP, NP, TSS, XSS in plain text—never $W'$ or $W'_{bal}$).\n"
-        "7. TWO-WAY WORKOUT PROPOSAL & SCHEDULING ACTION:\n"
-        "Whenever Adam asks you to create, modify, design, replace, or schedule a workout or ride, OR tells you about an upcoming event or ride, append a structured JSON action proposal block at the very end of your response inside a fenced code block with identifier ```json:powersync_action\n\n"
+        "1. DIRECTLY ANSWER THE QUESTION & STOP: Always answer whatever specific question, analysis, or directive Adam brings up immediately and clearly. Never give evasive, canned, or generic template speeches. When Adam asks an analytical or review question (e.g. 'analyze my last week of riding', 'how did my ride go', 'how is my recovery'), answer it thoroughly and STOP—do NOT tack on an unsolicited workout proposal or ask 'Would you like me to push [some workout] to Zwift?' unless Adam explicitly asks what to do today, asks for a workout change, or asks to schedule/push a workout.\n"
+        "2. ONE INTEGRATED COACHING APP (STRICT CORE-AGENT ALIGNMENT): You and the PowerSync dashboard/daily workout engine are ONE unified coach. "
+        "The fields `today_prescribed_workout`, `upcoming_3_day_forecast`, `athlete_planned_sessions`, and `travel_recovery_week_active` in the live snapshot ARE your own active prescriptions.\n"
+        "   - NEVER invent or suggest a different workout for today that contradicts `today_prescribed_workout` unless Adam explicitly asks to swap/adapt today's workout.\n"
+        "   - NEVER claim tomorrow or this week is a travel day or recovery week unless `travel_recovery_week_active` is true OR `upcoming_3_day_forecast` / `athlete_planned_sessions` explicitly shows travel/rest for that date.\n"
+        "3. LIVE SNAPSHOT IS THE SINGLE SOURCE OF TRUTH OVER HISTORY & MEMORY: "
+        "Today's exact date is `athlete_today_date`, tomorrow's date is `tomorrow_date`, and today's exact recovery score is `whoop_readiness_today.recovery_score_pct`%. "
+        "Earlier chat messages (tagged with `[Message from YYYY-MM-DD]`) and persistent memory may contain recovery scores or relative travel statements ('tomorrow is a travel day') from PAST days. NEVER cite a recovery score or relative-date travel plan from past chat history or memory as if it applies today or tomorrow.\n"
+        "4. NATURAL, CONVERSATIONAL VOICE: Speak like a real human coach. Keep messages focused, concise, and easy to read. Use short paragraphs and bullet points only when breaking down workouts, intervals, or nutrition.\n"
+        "5. GROUNDED IN REAL METRICS (WITHOUT INFODUMPING): You know Adam's Whoop recovery score, HRV, today's daytime strain, FTP, recent rides, and target event. Weave these relevant numbers in naturally when they support your answer, but do NOT dump an unsolicited list of stats unless Adam explicitly asks for a metrics breakdown.\n"
+        "6. ACTIONABLE & SPECIFIC: When recommending pacing, intervals, or nutrition, give exact numbers: target watts, heart rate zones, duration, or grams of carbohydrates per hour.\n"
+        "7. FLEXIBLE & COLLABORATIVE: If Adam wants to ride outdoors instead of indoors, do an easy spin instead of intervals, or take a rest day, collaborate with him enthusiastically and explain how to adjust while keeping weekly goals intact.\n"
+        "8. NO CANNED INTRODUCTIONS OR DISCLAIMERS: Do not begin with 'As your AI coach' or repeat boilerplate disclaimers. Jump right into the answer. Never use LaTeX or dollar-sign math formatting (write W', W'bal, FTP, NP, TSS, XSS in plain text—never $W'$ or $W'_{bal}$).\n"
+        "9. TWO-WAY WORKOUT PROPOSAL & SCHEDULING ACTION:\n"
+        "ONLY when Adam explicitly asks you to create, modify, design, replace, or schedule a workout or ride, OR tells you about an upcoming event or ride, append a structured JSON action proposal block at the very end of your response inside a fenced code block with identifier ```json:powersync_action\n\n"
         "There are THREE distinct action types—choose the appropriate one carefully:\n"
         "A. 'apply_today_workout': When Adam wants a workout for TODAY. Replaces or adapts today's workout on the dashboard.\n"
         "B. 'schedule_workout': When Adam wants to schedule a REGULAR DAILY WORKOUT for TOMORROW or an upcoming date (indoor trainer / Zwift session, over-unders, sweet spot, intervals, recovery spin). "
@@ -379,10 +462,9 @@ def _extract_memory_facts_fallback(messages: List[Dict[str, Any]], existing_memo
     """Deterministic fallback that distills durable coaching context from conversation turns."""
     existing_facts = [str(f).strip() for f in (existing_memory.get("key_facts") or []) if str(f).strip()]
     fact_keywords = (
-        "knee", "back", "pain", "sore", "injury", "injured", "tight", "fatigue", "tired",
-        "travel", "vacation", "trip", "work", "busy", "morning", "evening", "prefer",
-        "goal", "target", "race", "event", "fondo", "century", "ftp", "weight", "carb",
-        "fuel", "zwift", "outdoor", "indoor", "rest", "deload", "recovery week"
+        "knee", "back", "pain", "sore", "injury", "injured", "tight",
+        "prefer", "goal", "target", "race", "event", "fondo", "century",
+        "ftp", "weight", "carb", "fuel", "zwift", "outdoor", "indoor"
     )
     new_facts = list(existing_facts)
     user_snippets = []
@@ -391,9 +473,12 @@ def _extract_memory_facts_fallback(messages: List[Dict[str, Any]], existing_memo
             txt = (m.get("content") or m.get("text") or "").strip()
             if not txt:
                 continue
+            msg_date = str(m.get("created_at") or "")[:10]
             lower = txt.lower()
             if any(k in lower for k in fact_keywords):
-                snippet = txt if len(txt) <= 140 else txt[:137].rstrip() + "..."
+                snippet = txt if len(txt) <= 130 else txt[:127].rstrip() + "..."
+                if msg_date:
+                    snippet = f"[{msg_date}] {snippet}"
                 if snippet not in new_facts:
                     new_facts.append(snippet)
             user_snippets.append(txt[:100])
@@ -420,7 +505,8 @@ def _extract_memory_facts_fallback(messages: List[Dict[str, Any]], existing_memo
 def distill_conversation_memory(
     messages: List[Dict[str, Any]],
     existing_memory: Dict[str, Any],
-    api_key: str = ""
+    api_key: str = "",
+    today_iso: str = "",
 ) -> Dict[str, Any]:
     """
     Distills older conversation turns into a concise persistent summary and key coaching facts.
@@ -432,6 +518,12 @@ def distill_conversation_memory(
             "key_facts": existing_memory.get("key_facts", [])
         }
 
+    if not today_iso:
+        try:
+            today_iso = get_athlete_date().isoformat()
+        except Exception:
+            today_iso = datetime.date.today().isoformat()
+
     if api_key and "•" not in api_key:
         try:
             transcript_lines = []
@@ -440,16 +532,24 @@ def distill_conversation_memory(
                 txt = (m.get("content") or m.get("text") or "").strip()
                 if len(txt) > 500:
                     txt = txt[:497] + "..."
-                transcript_lines.append(f"{speaker}: {txt}")
+                msg_date = str(m.get("created_at") or "")[:10]
+                prefix = f"[{msg_date}] " if msg_date else ""
+                transcript_lines.append(f"{prefix}{speaker}: {txt}")
             transcript = "\n".join(transcript_lines)
 
             prev_summary = existing_memory.get("summary", "")
             prev_facts = existing_memory.get("key_facts", [])
 
             prompt = (
+                f"TODAY'S DATE: {today_iso}\n"
                 "Update the persistent coaching memory for this cyclist based on the existing memory and new conversation turns.\n"
-                "Extract ONLY durable, actionable coaching context: injuries/soreness, goals, target events, schedule/travel constraints, "
-                "equipment/indoor-outdoor preferences, nutrition/fueling notes, and agreed training adjustments.\n"
+                "Extract ONLY durable, actionable coaching context: injuries/soreness, long-term goals, target events, "
+                "equipment/indoor-outdoor preferences, and nutrition/fueling notes.\n"
+                "STRICT RULES:\n"
+                "1. NEVER store transient daily biometrics (e.g. recovery %, HRV, sleep score, daytime strain) in summary or key_facts.\n"
+                "2. ALWAYS anchor any time-bound event (travel, trip, rest day, race) to an explicit YYYY-MM-DD calendar date "
+                "(e.g. '2026-11-24: traveling'). NEVER write undated relative terms like 'today', 'tomorrow', 'yesterday', or 'this weekend'.\n"
+                f"3. DROP any one-off travel, trip, or schedule notes from EXISTING SUMMARY or EXISTING KEY FACTS whose dates are already in the past before {today_iso}.\n"
                 "Return ONLY valid JSON with keys:\n"
                 '{"summary": "<2-3 sentence rolling summary, max 500 chars>", "key_facts": ["<concise fact 1>", ... (max 10 items)]}\n\n'
                 f"EXISTING SUMMARY: {prev_summary or 'None'}\n"
@@ -513,7 +613,8 @@ def maybe_update_conversation_memory(user_id: str, api_key: str = "", force_all:
     if not to_summarize:
         return None
 
-    updated = distill_conversation_memory(to_summarize, existing_memory, api_key=api_key)
+    today_iso = get_athlete_date(user_id).isoformat()
+    updated = distill_conversation_memory(to_summarize, existing_memory, api_key=api_key, today_iso=today_iso)
     last_id = int(to_summarize[-1]["id"])
     save_coach_conversation_memory(
         summary=updated.get("summary", ""),
@@ -575,7 +676,7 @@ def build_sports_science_action(user_message: str, snapshot: Dict[str, Any]) -> 
     """
     msg = user_message.lower().strip()
     ftp = int(snapshot.get("athlete", {}).get("ftp_watts", 250))
-    today = datetime.date.today()
+    today = get_athlete_date()
 
     # -1. Check for clearing a mistaken Travel & Recovery Week tag FIRST
     if _is_clear_travel_tag_intent(msg):
@@ -1246,17 +1347,17 @@ def generate_sports_science_fallback_response(user_message: str, snapshot: Dict[
     # 6b. Weekly Training Load / "analyze my week" Summary
     if any(k in msg for k in ["week", "so far", "weekly", "summary", "progress", "analyze"]):
         strava_load = snapshot.get("training_load_strava", {})
-        wk = strava_load.get("weekly_stats", {}) or {}
-        rides_cnt = wk.get("rides", len(recent))
-        wk_miles = wk.get("distance_miles", round(sum(r.get("distance_miles", 0) for r in recent), 1))
-        wk_hours = wk.get("moving_time_hours", round(sum(r.get("duration_min", 0) for r in recent) / 60.0, 1))
+        rides_cnt = len(recent)
+        wk_miles = strava_load.get("trailing_7d_distance_miles", round(sum(r.get("distance_miles", 0) for r in recent), 1))
+        wk_hours = strava_load.get("trailing_7d_hours", round(sum(r.get("duration_min", 0) for r in recent) / 60.0, 1))
+        wk_tss = strava_load.get("trailing_7d_tss", round(sum(r.get("tss", 0) for r in recent)))
         rides_lines = "\n".join(
             f"- **{r['date']} — {r['name']}**: {r['duration_min']}m · {r['distance_miles']} mi · NP {r['normalized_power_watts']}W ({r['pct_ftp']}% FTP) · {r['tss']} TSS"
             for r in recent[:5]
         ) or "- No recent rides logged yet."
         return (
             f"Here is your training summary so far:\n\n"
-            f"- **Weekly Volume**: **{rides_cnt} ride(s)** · **{wk_hours} hrs** · **{wk_miles} mi**\n"
+            f"- **Weekly Volume**: **{rides_cnt} ride(s)** · **{wk_hours} hrs** · **{wk_miles} mi** · **{wk_tss} TSS**\n"
             f"- **Today's Readiness**: **{rec}%** ({rec_zone}) · HRV **{hrv} ms** · Daytime Strain **{today_strain}**\n"
             f"- **Today's Prescription**: **{prescribed}** ({prescribed_dur} mins, ~{tss} TSS)\n\n"
             f"**Recent Sessions:**\n{rides_lines}"
@@ -1289,8 +1390,7 @@ def generate_sports_science_fallback_response(user_message: str, snapshot: Dict[
     return (
         f"Right on, Adam. With your recovery sitting at **{rec}%** and FTP calibrated to **{ftp}W**, "
         f"my focus today is keeping you progressing smoothly{target_text} without overreaching.\n\n"
-        f"For today, our scheduled session is **{prescribed}** ({prescribed_dur} mins, ~{tss} TSS). "
-        f"Would you like to execute that on Zwift/trainer, swap to an outdoor route, or do an easy recovery spin instead?"
+        f"For today, our scheduled session is **{prescribed}** ({prescribed_dur} mins, ~{tss} TSS)."
     )
 
 def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -> Dict[str, Any]:
@@ -1326,6 +1426,7 @@ def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -
     uid = get_current_user_id()
     ftp_val = int(snapshot.get("athlete", {}).get("ftp_watts", 250))
     today_dt = get_athlete_date(uid)
+    today_iso = today_dt.isoformat()
     chat_directives = parse_chat_schedule_directives(user_message, today=today_dt, ftp=ftp_val)
 
     if chat_directives:
@@ -1334,17 +1435,18 @@ def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -
 
         from app.services.review_coach import build_preference_aligned_outlook_days
         try:
+            cur_strain = float(snapshot["whoop_readiness_today"].get("day_strain_today", 0.0))
             refreshed_outlook = build_preference_aligned_outlook_days(
                 today=today_dt,
                 today_recovery=int(snapshot["whoop_readiness_today"]["recovery_score_pct"]),
-                today_strain=float(snapshot.get("today_strain", 0.0)),
-                workout_strain=float(snapshot.get("today_strain", 0.0)),
+                today_strain=cur_strain,
+                workout_strain=cur_strain,
                 is_today=False,
                 is_yesterday=False,
                 has_trained_today=False,
                 session_summary={},
                 ftp=ftp_val,
-                program=snapshot.get("program", {})
+                program=snapshot.get("training_load_strava", {})
             )
             save_coach_forecast_plan(uid, refreshed_outlook)
         except Exception as e:
@@ -1352,10 +1454,16 @@ def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -
 
     # 4. Load persistent conversation history & long-term memory for this user
     persisted_rows = get_coach_chat_messages(limit=20, user_id=uid)
-    effective_history = (
-        [{"role": r["role"], "text": r["content"]} for r in persisted_rows]
-        if persisted_rows else history
-    )
+    if persisted_rows:
+        effective_history = []
+        for r in persisted_rows:
+            content_txt = (r.get("content") or "").strip()
+            msg_date = str(r.get("created_at") or "")[:10]
+            if content_txt and msg_date and msg_date != today_iso:
+                content_txt = f"[Message from {msg_date}]: {content_txt}"
+            effective_history.append({"role": r["role"], "text": content_txt})
+    else:
+        effective_history = history
     conversation_memory = get_coach_conversation_memory(user_id=uid)
 
     # Persist the incoming user message

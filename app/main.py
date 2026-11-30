@@ -147,9 +147,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.3",
-        "release_name": "XSS-Based Weekly Compliance",
-        "build_date": "2026-11-29",
+        "version": "2.29.4",
+        "release_name": "Unified Coach Chat & Live Readiness Alignment",
+        "build_date": "2026-11-30",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -160,6 +160,16 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.4",
+                "date": "2026-11-30",
+                "title": "Unified Coach Chat & Live Readiness Alignment",
+                "items": [
+                    "One Integrated Coaching App: Wired today's live prescribed workout, 3-day forward forecast, planned sessions, and travel/recovery status directly into Coach Chat so it never contradicts the core coaching engine or invents conflicting workouts.",
+                    "Live Recovery & Date Fidelity: Fixed stale recovery scores and phantom travel days by date-tagging prior-day chat history, anchoring persistent memory facts to calendar dates, and enforcing the live athlete-timezone snapshot as the single source of truth.",
+                    "Focused Answers Without Unsolicited Pitches: Updated Coach Chat directives so analytical/review questions (e.g. weekly ride analysis) are answered directly without tacking on unsolicited workout proposals or Zwift push prompts."
+                ]
+            },
             {
                 "version": "v2.29.3",
                 "date": "2026-11-29",
