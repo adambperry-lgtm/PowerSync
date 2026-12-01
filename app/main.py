@@ -147,9 +147,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.8",
-        "release_name": "Whoop Causal Sequencing Fix",
-        "build_date": "2026-11-30",
+        "version": "2.29.9",
+        "release_name": "Current-Week vs. Rolling 7D TSS/XSS Fix",
+        "build_date": "2026-12-01",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -160,6 +160,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.9",
+                "date": "2026-12-01",
+                "title": "Current-Week vs. Rolling 7D TSS/XSS Fix",
+                "items": [
+                    "Actual Current-Week TSS & XSS: Separated ISO calendar-week (Mon–today, inclusive) TSS and XSS from rolling 7-day trailing load so Daily Debrief pacing, Program Weekly Compliance, and Coach Chat never mix rolling 7-day carryover into the current week's total.",
+                    "Cross-Week Debrief & Cache Refresh: Fixed macrocycle_context and Gemini debrief prompts to strictly cite current-week actuals (and handle prior-week rides reviewed on Monday), and invalidated stale cached debriefs (DEBRIEF_CACHE_VERSION = 6)."
+                ]
+            },
             {
                 "version": "v2.29.8",
                 "date": "2026-11-30",

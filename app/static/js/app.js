@@ -4814,7 +4814,8 @@ function renderDebrief(data) {
         goalBarWrap.style.display = "flex";
         const pctClamped = Math.max(0, Math.min(100, gData.weekly_tss_pct || 0));
         if (goalBarLabel) {
-          goalBarLabel.textContent = `${gData.goal_title || "Weekly Target"} • ${gData.weekly_tss_actual || 0}/${gData.weekly_tss_target} TSS`;
+          const wkPrefix = gData.current_week ? `Wk ${gData.current_week}: ` : "";
+          goalBarLabel.textContent = `${gData.goal_title || "Weekly Target"} • ${wkPrefix}${gData.weekly_tss_actual || 0}/${gData.weekly_tss_target} TSS`;
         }
         if (goalBarPct) {
           goalBarPct.textContent = `${gData.weekly_tss_pct || 0}%`;

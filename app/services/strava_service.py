@@ -365,6 +365,125 @@ def trigger_strava_full_backfill_async(user_id: Optional[str] = None, force_full
     t.start()
     return {"started": True, "already_running": False, **cur_status}
 
+def calculate_activity_tss(activity: Dict[str, Any], ftp: int = 250) -> int:
+    """
+    Computes Coggan TSS = (t * NP * IF) / (FTP * 3600) * 100 for cycling activities with power.
+    Falls back to Strava suffer_score, 3-tier strain XSS, or duration estimate when power is absent.
+    """
+    from app.services.strain_model_service import is_cycling_sport, calculate_activity_strain
+
+    moving_sec = int(activity.get("moving_time_sec") or 0)
+    if moving_sec <= 0:
+        return 0
+
+    sport = activity.get("sport_type") or activity.get("type", "")
+    name = activity.get("name", "")
+    cycling = is_cycling_sport(sport, name)
+    np_watts = float(activity.get("weighted_average_watts") or activity.get("average_watts") or 0.0)
+
+    if cycling and np_watts > 0 and ftp and ftp > 0:
+        if_val = np_watts / float(ftp)
+        tss = (moving_sec * np_watts * if_val) / (float(ftp) * 3600.0) * 100.0
+        return int(round(min(tss, 650.0)))
+
+    suffer = activity.get("suffer_score")
+    if suffer is not None and float(suffer or 0) > 0:
+        return int(round(float(suffer)))
+
+    try:
+        st = calculate_activity_strain(activity, ftp=ftp)
+        tot_xss = float(st.get("total_xss") or 0.0)
+        if tot_xss > 0:
+            return int(round(tot_xss))
+    except Exception:
+        pass
+
+    return int(round((moving_sec / 3600.0) * 50.0))
+
+
+def get_current_week_load_stats(
+    activities: Optional[List[Dict[str, Any]]] = None,
+    ftp: Optional[int] = None,
+    user_id: Optional[str] = None,
+    today: Optional[datetime.date] = None,
+) -> Dict[str, Any]:
+    """
+    Computes actual training load strictly for the current ISO calendar week
+    (Monday 00:00 through athlete's local today, inclusive).
+
+    Unlike rolling 7-day trailing metrics (`get_strava_trailing_stats` and
+    `calculate_trailing_strain_systems`), this strictly bounds both TSS and XSS
+    to the current training week so weekly goal progress and Week N debrief pacing
+    never include rides from the previous week.
+    """
+    from app.services.strain_model_service import calculate_activity_strain
+
+    uid = user_id or get_current_user_id()
+    ref_today = today or get_athlete_date(uid)
+    eff_ftp = int(ftp or get_setting("athlete_ftp", 250, user_id=uid) or 250)
+
+    week_start = ref_today - datetime.timedelta(days=ref_today.weekday())
+    week_end = week_start + datetime.timedelta(days=6)
+    week_start_iso = week_start.isoformat()
+    today_iso = ref_today.isoformat()
+    days_elapsed = ref_today.weekday() + 1  # Mon=1 .. Sun=7
+
+    if activities is None:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 50",
+            (uid,),
+        )
+        rows = c.fetchall()
+        conn.close()
+        activities = [dict(r) for r in rows] if rows else []
+
+    week_tss = 0
+    week_low_xss = 0.0
+    week_high_xss = 0.0
+    week_peak_xss = 0.0
+    week_xss = 0.0
+    week_sec = 0
+    week_dist_m = 0.0
+    week_elev_m = 0.0
+    ride_count = 0
+
+    for act in activities:
+        local_start = resolve_strava_local_start(act, user_id=uid) or act.get("start_date", "")
+        if not local_start:
+            continue
+        date_key = str(local_start)[:10]
+        if week_start_iso <= date_key <= today_iso:
+            week_tss += calculate_activity_tss(act, ftp=eff_ftp)
+            st = calculate_activity_strain(act, ftp=eff_ftp)
+            week_low_xss += float(st.get("low_xss", 0.0))
+            week_high_xss += float(st.get("high_xss", 0.0))
+            week_peak_xss += float(st.get("peak_xss", 0.0))
+            week_xss += float(st.get("total_xss", 0.0))
+            week_sec += int(act.get("moving_time_sec") or 0)
+            week_dist_m += float(act.get("distance_meters") or 0.0)
+            week_elev_m += float(act.get("total_elevation_gain") or 0.0)
+            ride_count += 1
+
+    return {
+        "week_start": week_start_iso,
+        "week_end": week_end.isoformat(),
+        "days_elapsed": days_elapsed,
+        "ride_count": ride_count,
+        "total_tss": int(week_tss),
+        "total_xss": int(round(week_xss)),
+        "low_xss": round(week_low_xss, 1),
+        "high_xss": round(week_high_xss, 1),
+        "peak_xss": round(week_peak_xss, 1),
+        "total_hours": round(week_sec / 3600.0, 1),
+        "total_distance_km": round(week_dist_m / 1000.0, 1),
+        "total_distance_miles": round((week_dist_m / 1000.0) * 0.621371, 1),
+        "total_elevation_m": int(round(week_elev_m)),
+        "total_elevation_ft": int(round(week_elev_m * 3.28084)),
+    }
+
+
 def get_strava_trailing_stats(activities: Optional[List[Dict[str, Any]]] = None, days: int = 7, user_id: Optional[str] = None) -> Dict[str, Any]:
     """
     Computes trailing 7-day training load with exponential recency weighting.
@@ -389,7 +508,8 @@ def get_strava_trailing_stats(activities: Optional[List[Dict[str, Any]]] = None,
         from app.services.mock_data import get_mock_weekly_stats
         return get_mock_weekly_stats()
 
-    today = get_athlete_date()
+    today = get_athlete_date(uid)
+    ftp = int(get_setting("athlete_ftp", 250, user_id=uid) or 250)
 
     # Build calendar day slots for the last `days` completed days (days ago: 1 to 7)
     daily_buckets = {}
@@ -407,16 +527,12 @@ def get_strava_trailing_stats(activities: Optional[List[Dict[str, Any]]] = None,
 
     # Aggregate completed activities into their corresponding calendar days
     for act in activities:
-        s_date = resolve_strava_local_start(act, user_id=user_id) or act.get("start_date", "")
+        s_date = resolve_strava_local_start(act, user_id=uid) or act.get("start_date", "")
         if not s_date:
             continue
         date_key = s_date[:10]
         if date_key in daily_buckets:
-            suffer = act.get("suffer_score")
-            if suffer is None or suffer == 0:
-                dur_h = (act.get("moving_time_sec") or 0) / 3600.0
-                suffer = round(dur_h * 50)
-            daily_buckets[date_key]["tss"] += int(suffer or 0)
+            daily_buckets[date_key]["tss"] += calculate_activity_tss(act, ftp=ftp)
             daily_buckets[date_key]["moving_sec"] += int(act.get("moving_time_sec") or 0)
             daily_buckets[date_key]["elevation_m"] += int(act.get("total_elevation_gain") or 0)
             daily_buckets[date_key]["distance_m"] += float(act.get("distance_meters") or 0)

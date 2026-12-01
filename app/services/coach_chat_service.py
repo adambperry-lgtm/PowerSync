@@ -285,10 +285,21 @@ def compile_athlete_context() -> Dict[str, Any]:
             "directive_explanation": strain_systems.get("system_rationale", strain_systems.get("directive_explanation", ""))
         },
         "training_load_strava": {
+            "current_week_number": program.get("current_week", 1),
+            "total_weeks": program.get("total_weeks", 8),
+            "current_week_start": program.get("week_start") or weekly_stats.get("week_start"),
+            "current_week_end": program.get("week_end") or weekly_stats.get("week_end"),
+            "current_week_rides": weekly_stats.get("current_week_rides", program.get("current_week_rides", 0)),
+            "current_week_hours": weekly_stats.get("current_week_hours", 0.0),
+            "current_week_distance_miles": weekly_stats.get("current_week_distance_miles", 0.0),
+            "current_week_tss": program.get("weekly_tss_actual", weekly_stats.get("current_week_tss", 0)),
+            "current_week_xss": program.get("weekly_xss_actual", weekly_stats.get("current_week_xss", 0)),
+            "weekly_tss_target": program.get("weekly_tss_target", 360),
+            "weekly_xss_target": program.get("weekly_xss_target", program.get("weekly_tss_target", 360)),
             "trailing_7d_hours": weekly_stats.get("total_hours", 0.0),
             "trailing_7d_tss": weekly_stats.get("total_tss", 0),
+            "trailing_7d_xss": weekly_stats.get("total_xss", 0),
             "trailing_7d_distance_miles": weekly_stats.get("total_distance_miles", weekly_stats.get("total_miles", 0.0)),
-            "weekly_tss_target": program.get("weekly_tss_target", 360),
             "macrocycle_goal": program.get("goal_title", program.get("title", "FTP_BUILD")),
             "target_ftp": program.get("target_ftp", ftp + 15),
             "recent_rides": recent_rides_summary
@@ -367,6 +378,9 @@ def build_system_prompt(snapshot: Dict[str, Any], memory: Optional[Dict[str, Any
         "All rides and strain on day D happen AFTER day D's morning recovery is set, off of that morning baseline. "
         "Therefore: (1) NEVER say yesterday's score happened 'this morning' or that Adam 'bounced back' later the same day; "
         "(2) NEVER say a ride on day D caused day D's morning recovery (e.g., yesterday's ride happened on yesterday's morning recovery baseline and contributed to TODAY's morning recovery, NOT yesterday morning's recovery).\n"
+        "   - CURRENT-WEEK VS. ROLLING 7-DAY LOAD RULE: `training_load_strava.current_week_tss` and `current_week_xss` are the ACTUAL totals for the current Mon–Sun training week (starting `current_week_start`, Week `current_week_number`). "
+        "`trailing_7d_tss` and `strain_systems_3tier.trailing_7d_total_xss` are ROLLING 7-day trailing totals for acute fatigue tracking. "
+        "When discussing this week's TSS/XSS compliance or Week N pacing, ALWAYS cite `current_week_tss` / `current_week_xss`—NEVER report rolling 7-day totals as this week's actuals.\n"
         "4. NATURAL, CONVERSATIONAL VOICE: Speak like a real human coach. Keep messages focused, concise, and easy to read. Use short paragraphs and bullet points only when breaking down workouts, intervals, or nutrition.\n"
         "5. GROUNDED IN REAL METRICS (WITHOUT INFODUMPING): You know Adam's Whoop recovery score, HRV, today's daytime strain, FTP, recent rides, and target event. Weave these relevant numbers in naturally when they support your answer, but do NOT dump an unsolicited list of stats unless Adam explicitly asks for a metrics breakdown.\n"
         "6. ACTIONABLE & SPECIFIC: When recommending pacing, intervals, or nutrition, give exact numbers: target watts, heart rate zones, duration, or grams of carbohydrates per hour.\n"
@@ -1352,17 +1366,26 @@ def generate_sports_science_fallback_response(user_message: str, snapshot: Dict[
     # 6b. Weekly Training Load / "analyze my week" Summary
     if any(k in msg for k in ["week", "so far", "weekly", "summary", "progress", "analyze"]):
         strava_load = snapshot.get("training_load_strava", {})
-        rides_cnt = len(recent)
-        wk_miles = strava_load.get("trailing_7d_distance_miles", round(sum(r.get("distance_miles", 0) for r in recent), 1))
-        wk_hours = strava_load.get("trailing_7d_hours", round(sum(r.get("duration_min", 0) for r in recent) / 60.0, 1))
-        wk_tss = strava_load.get("trailing_7d_tss", round(sum(r.get("tss", 0) for r in recent)))
+        cur_wk_num = strava_load.get("current_week_number", 1)
+        cur_wk_start = strava_load.get("current_week_start", "Monday")
+        cur_rides = strava_load.get("current_week_rides", 0)
+        cur_hours = strava_load.get("current_week_hours", 0.0)
+        cur_miles = strava_load.get("current_week_distance_miles", 0.0)
+        cur_tss = strava_load.get("current_week_tss", 0)
+        cur_xss = strava_load.get("current_week_xss", cur_tss)
+        tgt_tss = strava_load.get("weekly_tss_target", 360)
+        roll_hours = strava_load.get("trailing_7d_hours", round(sum(r.get("duration_min", 0) for r in recent) / 60.0, 1))
+        roll_miles = strava_load.get("trailing_7d_distance_miles", round(sum(r.get("distance_miles", 0) for r in recent), 1))
+        roll_tss = strava_load.get("trailing_7d_tss", round(sum(r.get("tss", 0) for r in recent)))
+        roll_xss = strava_load.get("trailing_7d_xss", roll_tss)
         rides_lines = "\n".join(
             f"- **{r['date']} — {r['name']}**: {r['duration_min']}m · {r['distance_miles']} mi · NP {r['normalized_power_watts']}W ({r['pct_ftp']}% FTP) · {r['tss']} TSS"
             for r in recent[:5]
         ) or "- No recent rides logged yet."
         return (
             f"Here is your training summary so far:\n\n"
-            f"- **Weekly Volume**: **{rides_cnt} ride(s)** · **{wk_hours} hrs** · **{wk_miles} mi** · **{wk_tss} TSS**\n"
+            f"- **This Week (Week {cur_wk_num}, since {cur_wk_start})**: **{cur_rides} ride(s)** · **{cur_hours} hrs** · **{cur_miles} mi** · **{cur_tss}/{tgt_tss} TSS** ({cur_xss} XSS)\n"
+            f"- **Rolling 7-Day Load**: **{roll_hours} hrs** · **{roll_miles} mi** · **{roll_tss} TSS** ({roll_xss} XSS)\n"
             f"- **Today's Readiness**: **{rec}%** ({rec_zone}) · HRV **{hrv} ms** · Daytime Strain **{today_strain}**\n"
             f"- **Today's Prescription**: **{prescribed}** ({prescribed_dur} mins, ~{tss} TSS)\n\n"
             f"**Recent Sessions:**\n{rides_lines}"

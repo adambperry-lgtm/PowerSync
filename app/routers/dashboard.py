@@ -211,7 +211,12 @@ def get_dashboard_data(request: Request = None):
         whoop_connected = bool(whoop_tokens)
 
     # Strava Data: prioritize athlete's private strava_activities table records
-    from app.services.strava_service import get_strava_trailing_stats, fetch_recent_strava_activities, resolve_strava_local_start
+    from app.services.strava_service import (
+        get_strava_trailing_stats,
+        get_current_week_load_stats,
+        fetch_recent_strava_activities,
+        resolve_strava_local_start,
+    )
     conn = get_db_connection()
     c = conn.cursor()
     c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 30", (uid,))
@@ -244,6 +249,7 @@ def get_dashboard_data(request: Request = None):
     else:
         activities = get_mock_strava_activities()
     weekly_stats = get_strava_trailing_stats(activities=activities, days=7, user_id=uid)
+    current_week_stats = get_current_week_load_stats(activities=activities, ftp=ftp, user_id=uid)
     strava_connected = bool(strava_tokens)
 
     from app.services.strain_model_service import calculate_trailing_strain_systems, calculate_activity_strain
@@ -253,7 +259,6 @@ def get_dashboard_data(request: Request = None):
 
     # Enrich all activities with 3-tier physiological strain and battery depletion
     enriched_activities = []
-    from app.services.strava_service import resolve_strava_local_start
     for act in activities:
         act_copy = dict(act)
         if act_copy.get("id_str") is not None or act_copy.get("id") is not None:
@@ -272,20 +277,41 @@ def get_dashboard_data(request: Request = None):
         act_copy["strain_data"] = act_strain
         enriched_activities.append(act_copy)
 
-    strava_weekly_tss = int(weekly_stats.get("total_tss", 0))
-    strava_weekly_xss = int(strain_systems.get("total_xss") or strain_systems.get("trailing_7d", {}).get("total_xss", 0.0))
-    
-    # Mirror XSS in weekly_stats
-    weekly_stats["total_xss"] = strava_weekly_xss
+    # Rolling 7-day trailing load (for fatigue decay & 7D workload tile)
+    rolling_7d_tss = int(weekly_stats.get("total_tss", 0))
+    rolling_7d_xss = int(round(float(
+        strain_systems.get("total_xss")
+        or strain_systems.get("trailing_7d", {}).get("total_xss", 0.0)
+        or 0.0
+    )))
+
+    # Actual current calendar-week (Mon–today, inclusive) load (for weekly compliance & Week N pace)
+    current_week_tss = int(current_week_stats.get("total_tss", 0))
+    current_week_xss = int(current_week_stats.get("total_xss", 0))
+
+    # Mirror rolling 7D XSS and attach separate current-week stats on weekly_stats
+    weekly_stats["total_xss"] = rolling_7d_xss
     weekly_stats["low_xss"] = int(strain_systems.get("low_xss") or strain_systems.get("trailing_7d", {}).get("low_xss", 0.0))
     weekly_stats["high_xss"] = int(strain_systems.get("high_xss") or strain_systems.get("trailing_7d", {}).get("high_xss", 0.0))
     weekly_stats["peak_xss"] = int(strain_systems.get("peak_xss") or strain_systems.get("trailing_7d", {}).get("peak_xss", 0.0))
+    weekly_stats["week_start"] = current_week_stats.get("week_start")
+    weekly_stats["week_end"] = current_week_stats.get("week_end")
+    weekly_stats["current_week_tss"] = current_week_tss
+    weekly_stats["current_week_xss"] = current_week_xss
+    weekly_stats["current_week_hours"] = current_week_stats.get("total_hours", 0.0)
+    weekly_stats["current_week_distance_miles"] = current_week_stats.get("total_distance_miles", 0.0)
+    weekly_stats["current_week_rides"] = current_week_stats.get("ride_count", 0)
 
     program_data = get_current_program(
-        strava_weekly_tss=strava_weekly_tss,
-        strava_weekly_xss=strava_weekly_xss,
+        strava_weekly_tss=current_week_tss,
+        strava_weekly_xss=current_week_xss,
         strain_systems=strain_systems,
-        user_id=uid
+        user_id=uid,
+        rolling_7d_tss=rolling_7d_tss,
+        rolling_7d_xss=rolling_7d_xss,
+        week_start=current_week_stats.get("week_start"),
+        week_end=current_week_stats.get("week_end"),
+        current_week_rides=current_week_stats.get("ride_count", 0),
     )
 
     from app.services.preferences_service import get_coaching_preferences, get_day_target_config

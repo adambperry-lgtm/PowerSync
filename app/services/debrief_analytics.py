@@ -1248,11 +1248,12 @@ def analyze_long_term_goal_progress(
     today: datetime.date,
     user_id: str,
     session_power_prs: Optional[Dict[str, Any]] = None,
+    act_date_str: str = "",
 ) -> Dict[str, Any]:
     """
     Pillar 4: Connects today's session directly to the athlete's long-term macrocycle goal,
-    weekly pace, FTP progression gap, phase energy-system target, Spiderweb Power PRs set
-    in this session, and 30-day power profile trends.
+    actual current-week (Mon–today) pace, FTP progression gap, phase energy-system target,
+    Spiderweb Power PRs set in this session, and 30-day power profile trends.
     """
     prog = program or {}
     goal_title = prog.get("goal_title") or prog.get("title") or "Threshold & FTP Progression"
@@ -1264,10 +1265,43 @@ def analyze_long_term_goal_progress(
     target_ftp = int(prog.get("target_ftp") or (ftp + 15))
     ftp_gap = max(0, target_ftp - ftp)
 
+    cal_week_start = today - datetime.timedelta(days=today.weekday())
+    cal_week_end = cal_week_start + datetime.timedelta(days=6)
+    week_start_iso = str(prog.get("week_start") or cal_week_start.isoformat())[:10]
+    week_end_iso = str(prog.get("week_end") or cal_week_end.isoformat())[:10]
+    try:
+        ws_dt = datetime.date.fromisoformat(week_start_iso)
+    except Exception:
+        ws_dt = cal_week_start
+    week_start_label = ws_dt.strftime("%b ") + str(ws_dt.day)
+
+    this_ride_in_current_week = bool(not act_date_str or act_date_str >= week_start_iso)
+
     weekly_tss_target = int(prog.get("weekly_tss_target") or 360)
-    # Use the larger of program's weekly actual or trailing acute_tss if program dict is minimal
-    weekly_tss_actual = int(prog.get("weekly_tss_actual") if prog.get("weekly_tss_actual") is not None else acute_tss)
+    weekly_xss_target = int(prog.get("weekly_xss_target") or weekly_tss_target)
+
+    # Strictly use ACTUAL current-week (Mon–today) TSS/XSS; never fall back to rolling 7-day acute_tss
+    if prog.get("weekly_tss_actual") is not None:
+        weekly_tss_actual = int(prog["weekly_tss_actual"])
+        weekly_xss_actual = (
+            int(prog["weekly_xss_actual"])
+            if prog.get("weekly_xss_actual") is not None
+            else weekly_tss_actual
+        )
+    else:
+        from app.services.strava_service import get_current_week_load_stats
+        cur_wk = get_current_week_load_stats(ftp=ftp, user_id=user_id, today=today)
+        weekly_tss_actual = int(cur_wk.get("total_tss", 0))
+        weekly_xss_actual = int(cur_wk.get("total_xss", 0))
+        if this_ride_in_current_week and calculated_tss > 0 and weekly_tss_actual == 0:
+            weekly_tss_actual = int(calculated_tss)
+            weekly_xss_actual = int(round(total_xss)) if total_xss > 0 else int(calculated_tss)
+
+    rolling_7d_tss = prog.get("rolling_7d_tss")
+    rolling_7d_xss = prog.get("rolling_7d_xss")
+
     weekly_tss_pct = min(150, round((weekly_tss_actual / max(1, weekly_tss_target)) * 100))
+    weekly_xss_pct = min(150, round((weekly_xss_actual / max(1, weekly_xss_target)) * 100))
     ride_share_pct = round((calculated_tss / max(1, weekly_tss_target)) * 100) if calculated_tss > 0 else 0
 
     # Pace-adjusted weekly status based on weekday (Mon=1 .. Sun=7)
@@ -1356,7 +1390,7 @@ def analyze_long_term_goal_progress(
 
     chips.extend([
         f"{phase} • Wk {current_week}/{total_weeks}",
-        f"Weekly {weekly_tss_actual}/{weekly_tss_target} TSS ({weekly_tss_pct}%)",
+        f"Wk {current_week}: {weekly_tss_actual}/{weekly_tss_target} TSS ({weekly_tss_pct}%)",
         f"FTP {ftp}W → {target_ftp}W" if ftp_gap > 0 else f"FTP Target {target_ftp}W Met",
     ])
     if has_event and event_days is not None:
@@ -1370,10 +1404,15 @@ def analyze_long_term_goal_progress(
     if has_session_prs and prs.get("summary_text"):
         parts.append(str(prs["summary_text"]))
     parts.append(
-        f"Toward '{goal_title}' ({phase}, Week {current_week} of {total_weeks}), you're at {weekly_tss_actual}/{weekly_tss_target} TSS ({weekly_tss_pct}% vs. ~{expected_pct}% mid-week pace)."
+        f"Toward '{goal_title}' ({phase}, Week {current_week} of {total_weeks}; since Mon {week_start_label}), you're at {weekly_tss_actual}/{weekly_tss_target} TSS ({weekly_tss_pct}% vs. ~{expected_pct}% Day {day_of_week_num}/7 pace)."
     )
     if calculated_tss > 0:
-        parts.append(f"This session contributed +{ride_share_pct}% of your weekly target. {phase_alignment}")
+        if this_ride_in_current_week:
+            parts.append(f"This session contributed +{ride_share_pct}% of this week's target. {phase_alignment}")
+        else:
+            parts.append(
+                f"This session was logged in the prior week (before Mon {week_start_label}), so Week {current_week} sits at {weekly_tss_actual}/{weekly_tss_target} TSS so far. {phase_alignment}"
+            )
     else:
         parts.append(phase_alignment)
 
@@ -1395,6 +1434,10 @@ def analyze_long_term_goal_progress(
         "phase_focus": phase_focus,
         "current_week": current_week,
         "total_weeks": total_weeks,
+        "week_start": week_start_iso,
+        "week_end": week_end_iso,
+        "week_label": f"Mon {week_start_label}–Sun",
+        "day_of_week_num": day_of_week_num,
         "days_remaining": days_remaining,
         "current_ftp": ftp,
         "target_ftp": target_ftp,
@@ -1402,8 +1445,14 @@ def analyze_long_term_goal_progress(
         "weekly_tss_actual": weekly_tss_actual,
         "weekly_tss_target": weekly_tss_target,
         "weekly_tss_pct": weekly_tss_pct,
+        "weekly_xss_actual": weekly_xss_actual,
+        "weekly_xss_target": weekly_xss_target,
+        "weekly_xss_pct": weekly_xss_pct,
+        "rolling_7d_tss": rolling_7d_tss,
+        "rolling_7d_xss": rolling_7d_xss,
         "expected_weekly_pct": expected_pct,
-        "this_ride_weekly_share_pct": ride_share_pct,
+        "this_ride_weekly_share_pct": ride_share_pct if this_ride_in_current_week else 0,
+        "this_ride_in_current_week": this_ride_in_current_week,
         "trend_20m_w": trend_20m_w,
         "trend_5m_w": trend_5m_w,
         "growth_focus": growth_focus,
@@ -1561,6 +1610,7 @@ def build_four_pillar_debrief(
         today=today,
         user_id=uid,
         session_power_prs=session_power_prs,
+        act_date_str=act_date_str,
     )
 
     # Synthesize a non-circular headline takeaway badge prioritizing safety/readiness warnings,

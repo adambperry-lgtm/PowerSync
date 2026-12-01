@@ -296,8 +296,8 @@ def generate_workout(req: WorkoutGenerateRequest):
         strain_profile = whoop.get("strain_profile", "Recent Surge (Yesterday Heavy)")
         trailing_7d_high_strain_count = int(whoop.get("trailing_7d_high_strain_days", 2))
 
-    # Retrieve current program phase
-    prog = get_current_program(strava_weekly_tss=acute_weighted_tss or total_tss or 300)
+    # Retrieve current program phase (resolves actual Mon–today weekly load automatically)
+    prog = get_current_program(user_id=get_current_user_id())
     phase_str = prog.get("phase", "Build Phase")
 
     # Retrieve athlete day target duration preferences

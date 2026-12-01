@@ -138,21 +138,22 @@ DEFAULT_GOALS = {
 }
 
 def get_current_program(
-    strava_weekly_tss: Any = 0,
-    strava_weekly_xss: int = 0,
+    strava_weekly_tss: Optional[Any] = None,
+    strava_weekly_xss: Optional[int] = None,
     strain_systems: Optional[Dict[str, Any]] = None,
-    user_id: Optional[str] = None
+    user_id: Optional[str] = None,
+    rolling_7d_tss: Optional[int] = None,
+    rolling_7d_xss: Optional[int] = None,
+    week_start: Optional[str] = None,
+    week_end: Optional[str] = None,
+    current_week_rides: Optional[int] = None,
 ) -> Dict[str, Any]:
     from app.database import get_current_user_id, get_active_target_plan
     if isinstance(strava_weekly_tss, str) and not user_id:
         uid = strava_weekly_tss
-        strava_weekly_tss = 0
+        strava_weekly_tss = None
     else:
         uid = user_id or get_current_user_id()
-        try:
-            strava_weekly_tss = int(strava_weekly_tss or 0)
-        except (ValueError, TypeError):
-            strava_weekly_tss = 0
 
     # 1. Check for Active Target Event (Races, Gran Fondos with fixed date)
     active_event = get_active_target_plan(uid)
@@ -193,13 +194,48 @@ def get_current_program(
     weekly_tss_target = int(get_setting("program_weekly_tss_target", goal_def["weekly_tss_baseline"], user_id=uid))
     weekly_xss_target = int(get_setting("program_weekly_xss_target", goal_def.get("weekly_xss_baseline", weekly_tss_target), user_id=uid))
 
-    # Resolve weekly XSS actual
-    if strava_weekly_xss <= 0 and strain_systems:
-        strava_weekly_xss = int(strain_systems.get("total_xss") or strain_systems.get("trailing_7d", {}).get("total_xss", 0))
-    if strava_weekly_xss <= 0 and strava_weekly_tss > 0:
-        strava_weekly_xss = strava_weekly_tss
-
     today = get_athlete_date(uid)
+    cal_week_start = today - datetime.timedelta(days=today.weekday())
+    cal_week_end = cal_week_start + datetime.timedelta(days=6)
+
+    # Resolve ACTUAL current calendar-week (Mon–today) TSS and XSS.
+    # Never overwrite an explicit current-week total (including 0) with rolling 7-day XSS/TSS.
+    if strava_weekly_tss is None and strava_weekly_xss is None:
+        from app.services.strava_service import get_current_week_load_stats
+        cur_wk = get_current_week_load_stats(ftp=current_ftp, user_id=uid, today=today)
+        resolved_weekly_tss = int(cur_wk.get("total_tss", 0))
+        resolved_weekly_xss = int(cur_wk.get("total_xss", 0))
+        week_start_iso = week_start or cur_wk.get("week_start") or cal_week_start.isoformat()
+        week_end_iso = week_end or cur_wk.get("week_end") or cal_week_end.isoformat()
+        resolved_week_rides = current_week_rides if current_week_rides is not None else int(cur_wk.get("ride_count", 0))
+    else:
+        try:
+            resolved_weekly_tss = int(strava_weekly_tss or 0)
+        except (ValueError, TypeError):
+            resolved_weekly_tss = 0
+        if strava_weekly_xss is not None:
+            try:
+                resolved_weekly_xss = int(strava_weekly_xss)
+            except (ValueError, TypeError):
+                resolved_weekly_xss = resolved_weekly_tss
+        else:
+            resolved_weekly_xss = resolved_weekly_tss
+        week_start_iso = week_start or cal_week_start.isoformat()
+        week_end_iso = week_end or cal_week_end.isoformat()
+        resolved_week_rides = int(current_week_rides or 0)
+
+    # Keep rolling 7-day totals cleanly separated from current-week actuals
+    if rolling_7d_xss is None and strain_systems:
+        rolling_7d_xss = int(round(float(
+            strain_systems.get("total_xss")
+            or strain_systems.get("trailing_7d", {}).get("total_xss", 0)
+            or 0
+        )))
+    resolved_rolling_7d_tss = int(rolling_7d_tss) if rolling_7d_tss is not None else None
+    resolved_rolling_7d_xss = int(rolling_7d_xss) if rolling_7d_xss is not None else None
+
+    strava_weekly_tss = resolved_weekly_tss
+    strava_weekly_xss = resolved_weekly_xss
 
     # Dates
     if has_specific_event:
@@ -359,6 +395,9 @@ def get_current_program(
         "target_focus_duration": target_focus_duration,
         "target_strain_distribution": target_strain_distribution,
         "progress_pct": int(pct_elapsed * 100),
+        "week_start": week_start_iso,
+        "week_end": week_end_iso,
+        "current_week_rides": resolved_week_rides,
         "weekly_tss_target": weekly_tss_target,
         "weekly_tss_actual": strava_weekly_tss,
         "weekly_compliance_pct": weekly_pct,
@@ -366,6 +405,8 @@ def get_current_program(
         "weekly_xss_target": weekly_xss_target,
         "weekly_xss_actual": strava_weekly_xss,
         "weekly_xss_compliance_pct": weekly_xss_pct,
+        "rolling_7d_tss": resolved_rolling_7d_tss,
+        "rolling_7d_xss": resolved_rolling_7d_xss,
         "target_envelope": target_envelope,
         "active_spiderweb_goal": active_spiderweb_goal,
         "all_goals": list(DEFAULT_GOALS.values())

@@ -315,10 +315,17 @@ def evaluate_ftp_test_readiness(
     # 4. Program & Event Context
     if program_data is None:
         from app.services.program_service import get_current_program
+        from app.services.strava_service import get_current_week_load_stats
+        cur_wk_stats = get_current_week_load_stats(activities=activities, ftp=ftp, user_id=uid, today=today)
         program_data = get_current_program(
-            strava_weekly_tss=int(strava_7d.get("total_tss", 0)),
+            strava_weekly_tss=int(cur_wk_stats.get("total_tss", 0)),
+            strava_weekly_xss=int(cur_wk_stats.get("total_xss", 0)),
             strain_systems=strain_systems,
             user_id=uid,
+            rolling_7d_tss=int(strava_7d.get("total_tss", 0)),
+            week_start=cur_wk_stats.get("week_start"),
+            week_end=cur_wk_stats.get("week_end"),
+            current_week_rides=cur_wk_stats.get("ride_count", 0),
         )
 
     phase = str(program_data.get("phase") or "Build Phase")

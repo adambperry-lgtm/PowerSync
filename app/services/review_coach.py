@@ -2054,6 +2054,23 @@ def build_daily_review_and_outlook_local(
 
     from app.services.strain_model_service import calculate_trailing_strain_systems
     strain_systems = calculate_trailing_strain_systems(ftp=ftp)
+    rolling_7d_xss = int(round(float(
+        strain_systems.get("total_xss")
+        or strain_systems.get("trailing_7d", {}).get("total_xss", 0)
+        or 0
+    )))
+
+    gp = (session_summary.get("debrief_pillars") or {}).get("goal_progress") or {}
+    macro_weekly_tss_actual = (
+        int(gp["weekly_tss_actual"])
+        if gp.get("weekly_tss_actual") is not None
+        else int(program.get("weekly_tss_actual") or 0)
+    )
+    macro_weekly_xss_actual = (
+        int(gp["weekly_xss_actual"])
+        if gp.get("weekly_xss_actual") is not None
+        else int(program.get("weekly_xss_actual") if program.get("weekly_xss_actual") is not None else macro_weekly_tss_actual)
+    )
 
     return {
         "today_assessment": session_summary,
@@ -2063,17 +2080,23 @@ def build_daily_review_and_outlook_local(
         "macrocycle_context": {
             "goal_title": program.get("goal_title", program.get("title", "Threshold & FTP Booster")),
             "phase": program.get("phase", "Build Phase"),
+            "current_week": int(gp.get("current_week") or program.get("current_week") or 1),
+            "total_weeks": int(gp.get("total_weeks") or program.get("total_weeks") or 8),
+            "week_start": gp.get("week_start") or program.get("week_start"),
+            "week_end": gp.get("week_end") or program.get("week_end"),
             "current_ftp": ftp,
             "target_ftp": program.get("target_ftp", ftp + 15),
-            "weekly_tss_actual": acute_tss,
+            "weekly_tss_actual": macro_weekly_tss_actual,
             "weekly_tss_target": program.get("weekly_tss_target", 360),
-            "weekly_xss_actual": program.get("weekly_xss_actual", acute_tss),
+            "weekly_xss_actual": macro_weekly_xss_actual,
             "weekly_xss_target": program.get("weekly_xss_target", program.get("weekly_tss_target", 360)),
+            "rolling_7d_tss": int(program.get("rolling_7d_tss") if program.get("rolling_7d_tss") is not None else total_tss),
+            "rolling_7d_xss": int(program.get("rolling_7d_xss") if program.get("rolling_7d_xss") is not None else rolling_7d_xss),
             "phase_focus_duration": program.get("target_focus_duration", "Climber / Sweet Spot (45:00 Focus)")
         }
     }
 
-DEBRIEF_CACHE_VERSION = 5
+DEBRIEF_CACHE_VERSION = 6
 
 
 def _build_debrief_activity_signature(
@@ -2107,6 +2130,8 @@ def _build_debrief_activity_signature(
 
 def _build_cached_strava_payload(uid: str, recent_activities: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Builds a complete user-scoped Strava payload (weekly_stats, strain_systems, recent_activities) from SQLite without external API calls."""
+    from app.services.strava_service import get_current_week_load_stats
+
     conn = get_db_connection()
     c = conn.cursor()
     c.execute(
@@ -2119,6 +2144,7 @@ def _build_cached_strava_payload(uid: str, recent_activities: List[Dict[str, Any
     activities = [dict(r) for r in rows] if rows else get_mock_strava_activities()
     ftp = int(get_setting("athlete_ftp", 250, user_id=uid) or 250)
     weekly_stats = get_strava_trailing_stats(activities=activities, days=7, user_id=uid)
+    cur_wk = get_current_week_load_stats(activities=activities, ftp=ftp, user_id=uid)
 
     from app.services.strain_model_service import calculate_trailing_strain_systems
     strain_systems = calculate_trailing_strain_systems(activities=activities, days=7, ftp=ftp)
@@ -2139,6 +2165,13 @@ def _build_cached_strava_payload(uid: str, recent_activities: List[Dict[str, Any
         strain_systems.get("peak_xss")
         or strain_systems.get("trailing_7d", {}).get("peak_xss", 0.0)
     )
+    weekly_stats["week_start"] = cur_wk.get("week_start")
+    weekly_stats["week_end"] = cur_wk.get("week_end")
+    weekly_stats["current_week_tss"] = int(cur_wk.get("total_tss", 0))
+    weekly_stats["current_week_xss"] = int(cur_wk.get("total_xss", 0))
+    weekly_stats["current_week_hours"] = cur_wk.get("total_hours", 0.0)
+    weekly_stats["current_week_distance_miles"] = cur_wk.get("total_distance_miles", 0.0)
+    weekly_stats["current_week_rides"] = cur_wk.get("ride_count", 0)
 
     return {
         "weekly_stats": weekly_stats,
@@ -2435,6 +2468,24 @@ def call_gemini_coach_review(api_key: str, review_data: Dict[str, Any], whoop_da
         else ""
     )
 
+    wk_num = p_goal.get("current_week", macro.get("current_week", 1))
+    wk_tot = p_goal.get("total_weeks", macro.get("total_weeks", 8))
+    wk_start_str = p_goal.get("week_start") or macro.get("week_start") or "Monday"
+    wk_day_num = p_goal.get("day_of_week_num") or ""
+    wk_tss_act = p_goal.get("weekly_tss_actual", macro.get("weekly_tss_actual", 0))
+    wk_tss_tgt = p_goal.get("weekly_tss_target", macro.get("weekly_tss_target", 360))
+    wk_tss_pct = p_goal.get("weekly_tss_pct", round((wk_tss_act / max(1, wk_tss_tgt)) * 100))
+    wk_xss_act = p_goal.get("weekly_xss_actual", macro.get("weekly_xss_actual", wk_tss_act))
+    wk_xss_tgt = p_goal.get("weekly_xss_target", macro.get("weekly_xss_target", wk_tss_tgt))
+    roll_7d_tss = p_goal.get("rolling_7d_tss") if p_goal.get("rolling_7d_tss") is not None else macro.get("rolling_7d_tss")
+    roll_7d_xss = p_goal.get("rolling_7d_xss") if p_goal.get("rolling_7d_xss") is not None else macro.get("rolling_7d_xss")
+    rolling_note = (
+        f"; Separate Rolling 7-Day Trailing Load: {roll_7d_tss if roll_7d_tss is not None else 'N/A'} TSS / "
+        f"{roll_7d_xss if roll_7d_xss is not None else 'N/A'} XSS (DO NOT conflate rolling 7-day totals with Week {wk_num} actuals)"
+        if (roll_7d_tss is not None or roll_7d_xss is not None)
+        else ""
+    )
+
     pillar_block = (
         f"4-PILLAR TELEMETRY (USE THESE FOR DEEP NON-CIRCULAR ANALYSIS):\n"
         f"1. Physiological Response [{p_phys.get('status', 'N/A')}]: {p_phys.get('summary', 'Standard HR/power telemetry.')} "
@@ -2445,7 +2496,10 @@ def call_gemini_coach_review(api_key: str, review_data: Dict[str, Any], whoop_da
         f"(Pacing Mode: {pacing_mode_label}; ERG-locked={is_erg_locked}; Chips: {', '.join(p_exec.get('chips') or [])})\n"
         f"4. Long-Term Goal Progress [{p_goal.get('status', 'N/A')}]: {p_goal.get('summary', '')} "
         f"(Goal: '{p_goal.get('goal_title', macro.get('goal_title', 'FTP Build'))}', Phase: {p_goal.get('phase', macro.get('phase', 'Build'))}, "
-        f"FTP {macro.get('current_ftp', 250)}W -> {macro.get('target_ftp', 265)}W, Weekly TSS {p_goal.get('weekly_tss_actual', macro.get('weekly_tss_actual', 0))}/{p_goal.get('weekly_tss_target', macro.get('weekly_tss_target', 360))}; "
+        f"Week {wk_num}/{wk_tot} [Mon–Sun calendar week starting {wk_start_str}{f', Day {wk_day_num}/7' if wk_day_num else ''}]: "
+        f"Current-Week Actual TSS {wk_tss_act}/{wk_tss_tgt} ({wk_tss_pct}%), "
+        f"Current-Week Actual XSS {wk_xss_act}/{wk_xss_tgt}{rolling_note}; "
+        f"FTP {macro.get('current_ftp', 250)}W -> {macro.get('target_ftp', 265)}W; "
         f"Chips: {', '.join(p_goal.get('chips') or [])})\n"
     )
 
@@ -2501,6 +2555,7 @@ def call_gemini_coach_review(api_key: str, review_data: Dict[str, Any], whoop_da
         f"{anti_circ_rule}"
         f"{pacing_mode_rule}"
         f"{pr_rule}"
+        f"Mandatory: When referencing weekly TSS or Week {wk_num} pacing, ALWAYS cite the Current-Week Actual TSS ({wk_tss_act}/{wk_tss_tgt} TSS, Mon–today) above—NEVER quote Rolling 7-Day trailing TSS or XSS as the current week's total.\n"
         f"Mandatory: Session and target wattage figures above are Normalized Power (NP) unless explicitly labeled 'avg'. Always refer to NP figures as Normalized Power or NP (e.g. '195W NP'), NEVER as 'average power' or 'avg watts'.\n"
         f"Mandatory: All advice and tomorrow guidance MUST strictly respect the athlete's workout and schedule preferences.\n"
         f"Format response as strict JSON: {{\"insights\": \"2 tight paragraphs synthesizing physiological response, readiness fit, execution nuances, and long-term goal progress (plus any new Power PRs), under 190 words\", \"tomorrow_guidance\": \"short 1-2 sentence guidance for tomorrow, under 40 words\", \"pillar_notes\": {{\"physiological\": \"1 concise insight sentence (<28 words)\", \"readiness\": \"1 concise insight sentence (<28 words)\", \"execution\": \"1 concise insight sentence (<28 words)\", \"goal\": \"1 concise insight sentence (<28 words)\"}}}}"

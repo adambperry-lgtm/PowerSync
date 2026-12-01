@@ -3,6 +3,16 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.9] - 2026-12-01
+### Fixed
+- **Actual Current-Week (Mon–Sun) TSS & XSS vs. Rolling 7-Day Load**:
+  - Added [`calculate_activity_tss()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/strava_service.py) (Coggan power TSS) and [`get_current_week_load_stats()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/strava_service.py) to compute actual ISO calendar-week (Monday through today, inclusive) TSS and XSS separately from rolling 7-day trailing load (`get_strava_trailing_stats` / `calculate_trailing_strain_systems`).
+  - Updated [`get_dashboard_data()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/dashboard.py) and [`get_current_program()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/program_service.py) so Weekly Compliance (`weekly_tss_actual`, `weekly_xss_actual`) reflects actual current-week volume and never overwrites `0` current-week XSS with rolling 7-day XSS, while exposing `rolling_7d_tss` and `rolling_7d_xss` separately.
+  - Updated [`analyze_long_term_goal_progress()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/debrief_analytics.py), [`build_daily_review_and_outlook_local()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/review_coach.py), and [`call_gemini_coach_review()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/review_coach.py) so Daily Debrief Goal Progress, `macrocycle_context`, and Gemini prompts strictly cite actual current-week TSS/XSS (Mon–today) instead of rolling 7-day or exponentially weighted `acute_tss`, preventing false "Ahead of Weekly Pace" verdicts early in a new week and handling prior-week rides reviewed on Monday cleanly. Bumped `DEBRIEF_CACHE_VERSION` to `6`.
+  - Updated [`build_live_coach_snapshot()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py) and [`build_system_prompt()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py) to expose and distinguish current-week actuals from rolling 7-day trailing load in Coach Chat.
+  - Clarified `7D Time` label, Weekly Compliance Mon–Sun tooltip, and Debrief Goal Progress bar (`Wk N`) in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html) and [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) (`v=177`).
+  - Added regression coverage in [`test_weekly_tss_vs_rolling.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_weekly_tss_vs_rolling.py).
+
 ## [2.29.8] - 2026-11-30
 ### Fixed
 - **Whoop Morning-Recovery vs. Daytime-Activity Causal Ordering**:
