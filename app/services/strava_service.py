@@ -367,18 +367,19 @@ def trigger_strava_full_backfill_async(user_id: Optional[str] = None, force_full
 
 def calculate_activity_tss(activity: Dict[str, Any], ftp: int = 250) -> int:
     """
+    Single shared activity TSS calculator across Dashboard, Ride History, and Archive.
     Computes Coggan TSS = (t * NP * IF) / (FTP * 3600) * 100 for cycling activities with power.
     Falls back to Strava suffer_score, 3-tier strain XSS, or duration estimate when power is absent.
     """
     from app.services.strain_model_service import is_cycling_sport, calculate_activity_strain
 
-    moving_sec = int(activity.get("moving_time_sec") or 0)
+    moving_sec = int(activity.get("moving_time_sec") or activity.get("elapsed_time_sec") or 0)
     if moving_sec <= 0:
         return 0
 
     sport = activity.get("sport_type") or activity.get("type", "")
     name = activity.get("name", "")
-    cycling = is_cycling_sport(sport, name)
+    cycling = is_cycling_sport(sport, name, activity=activity)
     np_watts = float(activity.get("weighted_average_watts") or activity.get("average_watts") or 0.0)
 
     if cycling and np_watts > 0 and ftp and ftp > 0:

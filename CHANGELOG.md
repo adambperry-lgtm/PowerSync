@@ -3,6 +3,15 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.11] - 2026-12-01
+### Changed
+- **Unified Activity TSS Calculator**:
+  - Standardized activity TSS computation on the single shared [`calculate_activity_tss()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/strava_service.py#L368-L402) helper across Dashboard trailing/current-week load, Ride History analytics ([`ride_history_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ride_history_service.py)), and Outdoor Route Archive cards ([`workout_archive_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/workout_archive_service.py)), removing the duplicate `_compute_ride_tss()` implementation and eliminating rounding/fallback drift between views.
+- **Ride History Auto-Sync**:
+  - Updated [`get_history_analytics_endpoint()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/history.py) (`/api/history/analytics`) to automatically run cooldown-gated incremental Strava (`60s`) and Whoop (`120s`) syncs for authenticated users with enabled connections (sharing sync timestamps with the Dashboard while still honoring `sync=true` on manual Refresh).
+  - Updated [`initRideHistoryTab()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) and [`loadRideHistoryAnalytics()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) (`v=179`, `HISTORY_CACHE_VERSION = "v4"`) to paint instantly from IndexedDB while revalidating in the background with request-sequence guarding so new rides appear automatically without manual refreshes.
+  - Added regression coverage for TSS parity and auto-sync cooldowns in [`test_ride_history.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_ride_history.py).
+
 ## [2.29.10] - 2026-12-01
 ### Changed
 - **Pre-Ride Briefing Heading Copy**:

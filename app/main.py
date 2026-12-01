@@ -147,8 +147,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.10",
-        "release_name": "Pre-Ride Briefing Copy Update",
+        "version": "2.29.11",
+        "release_name": "Shared TSS Calculator & Ride History Auto-Sync",
         "build_date": "2026-12-01",
         "services": {
             "whoop": "v2 REST API",
@@ -160,6 +160,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.11",
+                "date": "2026-12-01",
+                "title": "Shared TSS Calculator & Ride History Auto-Sync",
+                "items": [
+                    "Unified Activity TSS Calculator: Consolidated Dashboard, Ride History, and Outdoor Route Archive onto the single shared calculate_activity_tss() calculator, eliminating rounding and fallback drift.",
+                    "Ride History Auto-Sync: Enabled cooldown-gated automatic Strava (60s) and Whoop (120s) incremental syncing on /api/history/analytics with instant IndexedDB paint and background revalidation (cache v4)."
+                ]
+            },
             {
                 "version": "v2.29.10",
                 "date": "2026-12-01",

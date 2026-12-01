@@ -332,6 +332,109 @@ class TestRideHistoryTab(unittest.TestCase):
         self.assertEqual(b_ytd[-1]["key"], "2026-11")
         self.assertEqual(b_ytd[-1]["hours_total"], 2.5)
 
+    def test_shared_tss_calculator_parity(self):
+        """Ride History and Strava trailing stats must use the exact same TSS calculator."""
+        from app.services.strava_service import calculate_activity_tss
+
+        today = datetime.date.today()
+        d3 = (today - datetime.timedelta(days=3)).isoformat()
+
+        # Insert a power-meterless ride with suffer_score=44 to verify no 1.15x divergence
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            """
+            INSERT INTO strava_activities (
+                user_id, id, name, sport_type, start_date, elapsed_time_sec,
+                moving_time_sec, distance_meters, total_elevation_gain,
+                average_watts, weighted_average_watts, average_heartrate,
+                max_heartrate, suffer_score, kilojoules, raw_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                self.test_uid,
+                "ride_hr_only",
+                "Commute HR Only",
+                "Ride",
+                f"{d3}T08:00:00Z",
+                2700,
+                2700,
+                18000.0,
+                120.0,
+                0.0,
+                0.0,
+                138.0,
+                156.0,
+                44.0,
+                0.0,
+                json.dumps({"trainer": False}),
+            ),
+        )
+        conn.commit()
+        c.execute(
+            "SELECT * FROM strava_activities WHERE user_id = ? AND id IN ('ride_out_1', 'ride_in_1', 'ride_hr_only')",
+            (self.test_uid,),
+        )
+        db_acts = {r["id"]: dict(r) for r in c.fetchall()}
+        conn.close()
+
+        res_7d = get_ride_history_analytics(user_id=self.test_uid, range_key="7d", env_filter="all")
+        rides_by_id = {r["id"]: r for r in res_7d["rides"]}
+
+        for rid, act in db_acts.items():
+            expected_tss = calculate_activity_tss(act, ftp=250)
+            self.assertEqual(rides_by_id[rid]["tss"], expected_tss)
+
+        # Powerless ride uses exact suffer_score (44), not 44 * 1.15 = 50.6
+        self.assertEqual(rides_by_id["ride_hr_only"]["tss"], 44)
+        expected_total = sum(calculate_activity_tss(a, ftp=250) for a in db_acts.values())
+        self.assertEqual(res_7d["kpis"]["tss"], expected_total)
+
+    def test_history_analytics_auto_sync_and_cooldown(self):
+        """Ride History endpoint auto-syncs Strava & Whoop with cooldown and honors sync=true."""
+        from unittest.mock import patch
+        from app.database import set_setting
+
+        set_setting("strava_tokens", {"access_token": "tok_strava_123"}, user_id=self.test_uid)
+        set_setting("whoop_tokens", {"access_token": "tok_whoop_123"}, user_id=self.test_uid)
+
+        with patch(
+            "app.routers.history.fetch_recent_strava_activities",
+            return_value=[{"id": "ride_out_1"}],
+        ) as mock_strava, patch(
+            "app.routers.history.fetch_latest_whoop_metrics",
+            return_value={"success": True},
+        ) as mock_whoop:
+            # 1. First load without sync=true triggers auto-sync
+            r1 = self.client.get(
+                "/api/history/analytics?range=30d&env=all",
+                headers={"x-user-id": self.test_uid},
+            )
+            self.assertEqual(r1.status_code, 200)
+            self.assertTrue(r1.json()["synced_incremental"])
+            self.assertEqual(mock_strava.call_count, 1)
+            self.assertEqual(mock_whoop.call_count, 1)
+
+            # 2. Immediate second load (e.g., switching range pill) skips sync due to cooldown
+            r2 = self.client.get(
+                "/api/history/analytics?range=7d&env=all",
+                headers={"x-user-id": self.test_uid},
+            )
+            self.assertEqual(r2.status_code, 200)
+            self.assertFalse(r2.json()["synced_incremental"])
+            self.assertEqual(mock_strava.call_count, 1)
+            self.assertEqual(mock_whoop.call_count, 1)
+
+            # 3. Explicit sync=true bypasses cooldown
+            r3 = self.client.get(
+                "/api/history/analytics?range=7d&env=all&sync=true",
+                headers={"x-user-id": self.test_uid},
+            )
+            self.assertEqual(r3.status_code, 200)
+            self.assertTrue(r3.json()["synced_incremental"])
+            self.assertEqual(mock_strava.call_count, 2)
+            self.assertEqual(mock_whoop.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

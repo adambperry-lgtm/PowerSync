@@ -465,14 +465,12 @@ def _build_outdoor_route_cache_row(d: Dict[str, Any], ftp: int) -> Optional[Dict
         else:
             orientation_label = "Point-to-Point"
 
+    from app.services.strava_service import calculate_activity_tss
+
     avg_w = round(float(d.get("average_watts") or 0))
     np_w = round(float(d.get("weighted_average_watts") or avg_w or 0))
-    if np_w > 0 and dur_sec > 0:
-        if_val = round(np_w / float(ftp), 2)
-        est_tss = max(1, round(((dur_sec * np_w * if_val) / (float(ftp) * 3600.0)) * 100.0))
-    else:
-        if_val = 0.0
-        est_tss = round(float(d.get("suffer_score") or 0))
+    if_val = round(np_w / float(ftp), 2) if (np_w > 0 and dur_sec > 0 and ftp > 0) else 0.0
+    est_tss = calculate_activity_tss(d, ftp=int(round(ftp)))
 
     climbing_ft_per_mi = round(elev_ft / max(0.5, dist_mi), 1) if dist_mi > 0 else 0.0
     if climbing_ft_per_mi < 30.0:

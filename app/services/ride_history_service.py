@@ -18,6 +18,7 @@ from app.services.strain_model_service import (
     calculate_activity_strain,
     is_cycling_sport,
 )
+from app.services.strava_service import calculate_activity_tss
 
 
 def _safe_float(val: Any, default: float = 0.0) -> float:
@@ -65,30 +66,6 @@ def _is_indoor_ride(sport_type: str, raw: Dict[str, Any], name: str) -> bool:
     if not poly and st in ("ride", "virtualride") and raw.get("start_latlng") in (None, [], ""):
         return True
     return False
-
-
-def _compute_ride_tss(
-    moving_sec: int,
-    np_watts: float,
-    avg_watts: float,
-    ftp: float,
-    suffer_score: float,
-) -> float:
-    """
-    Coggan TSS = (t * NP * IF) / (FTP * 3600) * 100
-    Falls back to HR suffer_score or duration estimate when power is absent.
-    """
-    if moving_sec <= 0:
-        return 0.0
-    power = np_watts if np_watts > 0 else avg_watts
-    if power > 0 and ftp > 0:
-        intensity = power / ftp
-        tss = (moving_sec * power * intensity) / (ftp * 3600.0) * 100.0
-        return round(min(tss, 650.0), 1)
-    if suffer_score > 0:
-        return round(min(suffer_score * 1.15, 500.0), 1)
-    # Fallback: ~50 TSS/hr endurance estimate
-    return round((moving_sec / 3600.0) * 50.0, 1)
 
 
 def _date_range_bounds(
@@ -207,12 +184,11 @@ def _load_normalized_rides_and_whoop(
             np_watts = avg_watts
         avg_hr = _safe_float(rd.get("average_heartrate"))
         max_hr = _safe_float(rd.get("max_heartrate"))
-        suffer = _safe_float(rd.get("suffer_score"))
         kj = _safe_float(rd.get("kilojoules"))
         if kj <= 0 and avg_watts > 0 and moving_sec > 0:
             kj = round((avg_watts * moving_sec) / 1000.0, 1)
 
-        tss = _compute_ride_tss(moving_sec, np_watts, avg_watts, ftp, suffer)
+        tss = calculate_activity_tss(rd, ftp=int(round(ftp)))
         ef = round(np_watts / avg_hr, 2) if (np_watts > 0 and avg_hr > 0) else None
         intensity_factor = round(np_watts / ftp, 2) if (np_watts > 0 and ftp > 0) else None
 

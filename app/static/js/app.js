@@ -11703,10 +11703,11 @@ function initRideHistoryTab() {
     requestAnimationFrame(() => {
       if (historyState.map) historyState.map.invalidateSize(true);
     });
+    loadRideHistoryAnalytics({ forceSync: false, background: true });
   }
 }
 
-const HISTORY_CACHE_VERSION = "v3";
+const HISTORY_CACHE_VERSION = "v4";
 const HISTORY_CACHE_TTL_MS = 15 * 60 * 1000;
 
 function getHistoryCacheKey(range, env) {
@@ -11785,43 +11786,59 @@ async function saveCachedHistoryAnalytics(range, env, payload) {
 
 async function loadRideHistoryAnalytics(opts = {}) {
   const forceSync = Boolean(opts && opts.forceSync);
-  if (historyState.loading) return;
+  const background = Boolean(opts && opts.background);
+  const reqRange = historyState.range;
+  const reqEnv = historyState.env;
+  const reqSeq = (historyState.reqSeq || 0) + 1;
+  historyState.reqSeq = reqSeq;
   historyState.loading = true;
+
   const countPill = document.getElementById("historyRideCountPill");
   const refreshBtn = document.getElementById("btnHistoryRefresh");
+  let paintedFromCache = background;
 
-  if (!forceSync) {
-    const cached = await getCachedHistoryAnalytics(historyState.range, historyState.env);
+  if (!forceSync && !background) {
+    const cached = await getCachedHistoryAnalytics(reqRange, reqEnv);
+    if (reqSeq !== historyState.reqSeq) return;
     if (cached && cached.payload && !cached.payload.is_guest) {
       historyState.data = cached.payload;
       renderAllRideHistoryModules(cached.payload, { fromLocalDb: true, savedAt: cached.saved_at });
-      historyState.loading = false;
-      return;
+      paintedFromCache = true;
     }
   }
 
-  if (countPill) countPill.textContent = forceSync ? "Syncing newer rides..." : "Loading...";
-  if (refreshBtn) {
-    refreshBtn.disabled = true;
-    refreshBtn.textContent = forceSync ? "↻ Syncing..." : "↻ Loading...";
+  if (!paintedFromCache) {
+    if (countPill) countPill.textContent = forceSync ? "Syncing newer rides..." : "Loading...";
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = forceSync ? "↻ Syncing..." : "↻ Loading...";
+    }
   }
 
   try {
-    const url = `/api/history/analytics?range=${encodeURIComponent(historyState.range)}&env=${encodeURIComponent(historyState.env)}${forceSync ? "&sync=true" : ""}`;
+    const url = `/api/history/analytics?range=${encodeURIComponent(reqRange)}&env=${encodeURIComponent(reqEnv)}${forceSync ? "&sync=true" : ""}`;
     const res = await fetch(url, { credentials: "same-origin" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (reqSeq !== historyState.reqSeq) return;
     historyState.data = data;
-    await saveCachedHistoryAnalytics(historyState.range, historyState.env, data);
-    renderAllRideHistoryModules(data, { fromLocalDb: false, synced: forceSync });
+    await saveCachedHistoryAnalytics(reqRange, reqEnv, data);
+    renderAllRideHistoryModules(data, {
+      fromLocalDb: false,
+      synced: forceSync || Boolean(data.synced_incremental),
+    });
   } catch (err) {
     console.error("Failed to load ride history analytics:", err);
-    if (countPill) countPill.textContent = "Error loading";
+    if (reqSeq === historyState.reqSeq && !paintedFromCache && countPill) {
+      countPill.textContent = "Error loading";
+    }
   } finally {
-    historyState.loading = false;
-    if (refreshBtn) {
-      refreshBtn.disabled = false;
-      refreshBtn.textContent = "↻ Refresh";
+    if (reqSeq === historyState.reqSeq) {
+      historyState.loading = false;
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.textContent = "↻ Refresh";
+      }
     }
   }
 }
