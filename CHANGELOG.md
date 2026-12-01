@@ -3,6 +3,11 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.10] - 2026-12-01
+### Changed
+- **Pre-Ride Briefing Heading Copy**:
+  - Removed `"RACE"` from the `"DIRECTEUR SPORTIVE • PRE-RIDE RACE BRIEFING"` eyebrow label in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html#L490) and [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L903) (`v=178`) so it reads `"DIRECTEUR SPORTIVE • PRE-RIDE BRIEFING"`.
+
 ## [2.29.9] - 2026-12-01
 ### Fixed
 - **Actual Current-Week (Mon–Sun) TSS & XSS vs. Rolling 7-Day Load**:

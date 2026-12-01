@@ -900,7 +900,7 @@ function renderAiCoachTodayCard(debriefData, workoutData) {
       } else if (isRest) {
         preHeading.textContent = "TODAY'S REST DAY DIRECTIVE";
       } else {
-        preHeading.innerHTML = 'DIRECTEUR SPORTIVE • PRE-RIDE RACE BRIEFING' +
+        preHeading.innerHTML = 'DIRECTEUR SPORTIVE • PRE-RIDE BRIEFING' +
           (isCompletedToday ? ' · <a href="#" id="linkSwitchToCompleted" style="color:var(--text-muted);text-decoration:underline;font-size:0.75rem;margin-left:0.25rem;">Ride Debrief ↗</a>' : '');
       }
     }

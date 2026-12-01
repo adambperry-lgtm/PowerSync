@@ -147,8 +147,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.9",
-        "release_name": "Current-Week vs. Rolling 7D TSS/XSS Fix",
+        "version": "2.29.10",
+        "release_name": "Pre-Ride Briefing Copy Update",
         "build_date": "2026-12-01",
         "services": {
             "whoop": "v2 REST API",
@@ -160,6 +160,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.10",
+                "date": "2026-12-01",
+                "title": "Pre-Ride Briefing Copy Update",
+                "items": [
+                    "Pre-Ride Briefing Label: Removed 'RACE' from 'DIRECTEUR SPORTIVE • PRE-RIDE RACE BRIEFING' so the Ride Briefing header cleanly reads 'DIRECTEUR SPORTIVE • PRE-RIDE BRIEFING'."
+                ]
+            },
             {
                 "version": "v2.29.9",
                 "date": "2026-12-01",
