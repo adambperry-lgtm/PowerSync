@@ -147,9 +147,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.11",
-        "release_name": "Shared TSS Calculator & Ride History Auto-Sync",
-        "build_date": "2026-12-01",
+        "version": "2.29.12",
+        "release_name": "Top-Right Collapse Button Layout Fix",
+        "build_date": "2026-12-04",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -160,6 +160,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.12",
+                "date": "2026-12-04",
+                "title": "Top-Right Collapse Button Layout Fix",
+                "items": [
+                    "Top-Right Collapse Button Pinning: Updated collapsible panel headers with tabs or action buttons (AI Coach Daily Debrief, Power Spiderweb, Fitness Goal & Periodization, Upcoming Target Plan, and Workout Archive & Library) so the Collapse/Expand button always stays pinned in the top-right corner even when header controls wrap onto a second row."
+                ]
+            },
             {
                 "version": "v2.29.11",
                 "date": "2026-12-01",

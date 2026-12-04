@@ -1209,6 +1209,37 @@ h1, h2, h3, h4,
   background: rgba(255, 255, 255, 0.025);
 }
 
+.collapsible-tile-header.has-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+}
+
+.collapsible-header-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem 0.75rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.collapsible-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.collapsible-tile-header.has-actions > .btn-stage-collapse {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-top: 0.15rem;
+}
+
 .collapsible-tile-summary {
   display: none;
   align-items: center;
@@ -3277,45 +3308,44 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     flex-shrink: 0 !important;
   }
 
-  #powerSpiderwebHeader,
-  #programCardHeader {
+  .collapsible-tile-header.has-actions {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) auto !important;
     align-items: start !important;
     gap: 0.55rem !important;
   }
 
-  #powerSpiderwebHeader .card-header-left,
-  #programCardHeader .card-header-left {
+  .collapsible-tile-header.has-actions .collapsible-header-main {
+    display: contents !important;
+  }
+
+  .collapsible-tile-header.has-actions .card-header-left {
     grid-column: 1 !important;
     grid-row: 1 !important;
     min-width: 0 !important;
     align-items: flex-start !important;
   }
 
-  #powerSpiderwebHeader > div:last-child,
-  #programCardHeader > div:last-child {
-    display: contents !important;
-  }
-
-  #btnTogglePowerSpiderweb,
-  #btnToggleProgramCard {
+  .collapsible-tile-header.has-actions > .btn-stage-collapse {
     grid-column: 2 !important;
     grid-row: 1 !important;
     justify-self: end !important;
     flex-shrink: 0 !important;
+    margin-top: 0 !important;
   }
 
-  #spiderwebTimeframeGroup {
+  .collapsible-tile-header.has-actions .collapsible-header-actions {
     grid-column: 1 / -1 !important;
     grid-row: 2 !important;
     width: 100% !important;
     margin-top: 0.1rem !important;
   }
 
+  #spiderwebTimeframeGroup {
+    width: 100% !important;
+  }
+
   .program-action-btns {
-    grid-column: 1 / -1 !important;
-    grid-row: 2 !important;
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 0.4rem !important;

@@ -3,6 +3,12 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.12] - 2026-12-04
+### Fixed
+- **Top-Right Collapse Button Pinning on Collapsible Panels**:
+  - Updated [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html) (`style.css?v=77`) and [`style.css`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/css/style.css) with a dedicated `.collapsible-tile-header.has-actions` / `.collapsible-header-main` layout for panels with header tabs or action buttons (`#coachDebriefHeader`, `#powerSpiderwebHeader`, `#programCardHeader`, `#upcomingPlanHeader`, and `#archiveLibraryHeader`).
+  - Ensures the `▲ Collapse` / `▼ Expand` button stays pinned in the top-right corner of each panel when header tabs or action buttons wrap onto a second row across desktop, tablet, and mobile viewports.
+
 ## [2.29.11] - 2026-12-01
 ### Changed
 - **Unified Activity TSS Calculator**:
