@@ -17,7 +17,7 @@
     document.documentElement.setAttribute("data-theme", "light");
     document.documentElement.setAttribute("data-theme-mode", "light");
   </script>
-  <link rel="stylesheet" href="/static/css/style.css?v=78">
+  <link rel="stylesheet" href="/static/css/style.css?v=79">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
   <link rel="icon" type="image/jpeg" href="/static/img/logo.jpg?v=25">
@@ -494,37 +494,37 @@
               DIRECTEUR SPORTIVE • PRE-RIDE BRIEFING
             </div>
             <div style="font-size:var(--type-item-title);font-weight:800;color:var(--text-primary);line-height:1.3;font-family:var(--font-display);" id="coachCardSessionTitle">
-              Zwift - PowerSync: 35-Min Microburst &amp; Cadence Flush
+              Preparing today's workout...
             </div>
           </div>
 
           <div class="strava-stats" id="coachCardMetricsStrip" style="grid-template-columns: repeat(2, 1fr); gap: 0.45rem; margin-top:0.15rem;">
             <div class="stat-box" style="padding:0.35rem 0.45rem;">
               <div class="stat-box-title" id="coachCardLbl1">Duration</div>
-              <div class="stat-box-num" id="coachCardVal1" style="font-size:1rem;">36m</div>
+              <div class="stat-box-num" id="coachCardVal1" style="font-size:1rem;">--</div>
             </div>
             <div class="stat-box" style="padding:0.35rem 0.45rem;border-color:rgba(255,94,0,0.28);background:rgba(255,94,0,0.04);">
-              <div class="stat-box-title" id="coachCardLbl2" style="color:#FF5E00;">Target Power</div>
-              <div class="stat-box-num" id="coachCardVal2" style="font-size:1rem;color:#FF5E00;">174 W</div>
+              <div class="stat-box-title" id="coachCardLbl2" style="color:#FF5E00;">Target Watts</div>
+              <div class="stat-box-num" id="coachCardVal2" style="font-size:1rem;color:#FF5E00;">--</div>
             </div>
             <div class="stat-box" style="padding:0.35rem 0.45rem;">
-              <div class="stat-box-title" id="coachCardLbl3">Avg HR</div>
-              <div class="stat-box-num" id="coachCardVal3" style="font-size:1rem;color:#0052FF;">129 bpm</div>
+              <div class="stat-box-title" id="coachCardLbl3">Target Zone</div>
+              <div class="stat-box-num" id="coachCardVal3" style="font-size:1rem;color:#0052FF;">--</div>
             </div>
             <div class="stat-box" style="padding:0.35rem 0.45rem;">
-              <div class="stat-box-title" id="coachCardLbl4">Verdict</div>
-              <div class="stat-box-num" id="coachCardVal4" style="font-size:0.92rem;color:#00C896;">Bullseye 🎯</div>
+              <div class="stat-box-title" id="coachCardLbl4">Est. TSS</div>
+              <div class="stat-box-num" id="coachCardVal4" style="font-size:0.92rem;color:#00C896;">--</div>
             </div>
           </div>
 
           <div class="ai-briefing-narrative-box" id="coachCardNarrative">
-            Outstanding discipline holding power within your Zone 2 aerobic base ceiling on a 45% recovery day. Cardiac cost remained flat with 7.7 Whoop day strain.
+            Syncing recovery and training load in the background to calibrate today's session...
           </div>
 
           <div class="coach-card-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;font-size:0.75rem;padding-top:0.35rem;border-top:1px solid var(--border-color);gap:0.4rem;min-width:0;">
-            <span id="coachCardFooterSubtext" style="color:#00C896;font-weight:700;font-size:0.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;">Bullseye 🎯</span>
-            <a href="#cardCoachDebrief" id="coachCardJumpLink" style="color:#0052FF;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:0.25rem;flex-shrink:0;">
-              Full Debrief ↓
+            <span id="coachCardFooterSubtext" style="color:var(--text-muted);font-weight:700;font-size:0.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;">Calibrating...</span>
+            <a href="#workoutStageSection" id="coachCardJumpLink" style="color:#0052FF;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:0.25rem;flex-shrink:0;">
+              Jump to Plan ↓
             </a>
           </div>
         </div>
@@ -636,11 +636,11 @@
             </div>
             <!-- Collapsed Summary Chips (Visible when collapsed) -->
             <div class="collapsible-tile-summary" id="workoutStageCollapsedSummary" style="display:none;margin-top:0.25rem;">
-              <span class="collapsed-summary-title" id="collapsedWorkoutTitle">Sweet Spot Aerobic Density</span>
-              <span class="tag tag-focus" id="collapsedWorkoutFocus">Sweet Spot</span>
-              <span class="tag tag-dur" id="collapsedWorkoutDur">60 MIN</span>
-              <span class="tag tag-tss" id="collapsedWorkoutTss">~68 TSS</span>
-              <span class="tag tag-xss" id="collapsedWorkoutXss" style="display:none;background:rgba(255,94,0,0.12);color:#FF5E00;border:1px solid rgba(255,94,0,0.3);">68 XSS</span>
+              <span class="collapsed-summary-title" id="collapsedWorkoutTitle">Preparing today's workout...</span>
+              <span class="tag tag-focus" id="collapsedWorkoutFocus">Calibrating</span>
+              <span class="tag tag-dur" id="collapsedWorkoutDur">-- MIN</span>
+              <span class="tag tag-tss" id="collapsedWorkoutTss">-- TSS</span>
+              <span class="tag tag-xss" id="collapsedWorkoutXss" style="display:none;background:rgba(255,94,0,0.12);color:#FF5E00;border:1px solid rgba(255,94,0,0.3);">-- XSS</span>
             </div>
           </div>
         </div>
@@ -706,18 +706,18 @@
               ⭐ ACTIVE PRESCRIPTION • DIRECTEUR SPORTIVE CHOICE
             </div>
             <div style="display:flex;align-items:center;gap:0.85rem;flex-wrap:wrap;">
-              <h2 id="workoutTitle" style="margin:0;">Sweet Spot Aerobic Density</h2>
+              <h2 id="workoutTitle" style="margin:0;">Preparing today's workout...</h2>
               <div class="outdoor-header-thumb-card" id="workoutHeaderThumbCard" style="display:none;" title="Course Map Preview">
                 <svg id="workoutHeaderThumbSvg" viewBox="0 0 160 80" preserveAspectRatio="xMidYMid meet"></svg>
                 <span class="outdoor-header-thumb-lbl">🗺️ Route Map</span>
               </div>
             </div>
             <div class="workout-tags">
-              <span class="tag tag-focus" id="workoutFocus">Sweet Spot</span>
-              <span class="tag tag-dur" id="workoutDurationBadge">60 MIN</span>
-              <span class="tag tag-tss" id="workoutTssBadge">~68 TSS</span>
-              <span class="tag tag-xss" id="workoutXssBadge" style="display:none;" title="3-Tier Physiological Strain (Xert XSS equivalent)">68 XSS</span>
-              <span class="tag" id="workoutStrainBreakdownBadge" style="display:none;background:rgba(0,82,255,0.08);color:var(--accent-cyan);border:1px solid rgba(0,82,255,0.25);font-size:0.72rem;">52 Low • 16 High • 0 Peak</span>
+              <span class="tag tag-focus" id="workoutFocus">Calibrating</span>
+              <span class="tag tag-dur" id="workoutDurationBadge">-- MIN</span>
+              <span class="tag tag-tss" id="workoutTssBadge">-- TSS</span>
+              <span class="tag tag-xss" id="workoutXssBadge" style="display:none;" title="3-Tier Physiological Strain (Xert XSS equivalent)">-- XSS</span>
+              <span class="tag" id="workoutStrainBreakdownBadge" style="display:none;background:rgba(0,82,255,0.08);color:var(--accent-cyan);border:1px solid rgba(0,82,255,0.25);font-size:0.72rem;">--</span>
             </div>
           </div>
 
@@ -3731,6 +3731,6 @@
 
   <!-- Leaflet Interactive Map (deferred for non-blocking initial paint) -->
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script defer src="/static/js/app.js?v=180"></script>
+  <script defer src="/static/js/app.js?v=181"></script>
 </body>
 </html>

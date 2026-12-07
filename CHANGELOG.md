@@ -3,6 +3,13 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.30.2] - 2026-12-07
+### Fixed
+- **Flicker-Free Single-Paint Initial Workout Prescription**:
+  - Replaced hardcoded placeholder workouts (`"Zwift - PowerSync: 35-Min Microburst & Cadence Flush"` and `"Sweet Spot Aerobic Density"`) in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html) (`style.css?v=79`, `app.js?v=181`) with neutral `"Preparing today's workout..."` calibrating states styled with `.is-workout-calibrating` in [`style.css`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/css/style.css).
+  - Guarded [`renderAiCoachTodayCard()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L905) and [`loadDashboard()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L363) so PowerSync never flashes a fake fallback (`"Zone 2 Aerobic Base Flush"`) or double-triggers `loadDebrief()` before today's workout settles.
+  - Updated [`bootApp()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L10665), [`loadWorkout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L2329), and [`loadDebrief()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L4682) to complete initial background Whoop/Strava syncs (capped at 4s) and compute today's workout + debrief in parallel with `deferRender: true`, painting the final settled ride and options atomically in one pass with request-sequence guarding (`latestWorkoutRequestSeq`) and debounced foreground sync checks.
+
 ## [2.30.1] - 2026-12-07
 ### Fixed
 - **Coach Chat False-Positive `Rest & Recovery` Forecast Override**:

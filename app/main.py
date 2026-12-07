@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.30.1",
-        "release_name": "Coach Chat Rest-Directive False-Positive & Contradiction Guard",
+        "version": "2.30.2",
+        "release_name": "Flicker-Free Atomic Initial Workout Prescription",
         "build_date": "2026-12-07",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,16 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.30.2",
+                "date": "2026-12-07",
+                "title": "Flicker-Free Atomic Initial Workout Prescription",
+                "items": [
+                    "Single-Pass Settled Startup Render: Runs initial Whoop/Strava biometric syncs (4s cap), scheduled workouts, and daily debrief in the background during bootApp() before painting the final settled workout and options atomically in one frame.",
+                    "Eliminated Startup Placeholder & Fallback Cycling: Removed hardcoded placeholder ride names in index.html and guarded renderAiCoachTodayCard()/loadDashboard() so PowerSync shows a calm calibrating state instead of cycling through fake intermediate workouts on load.",
+                    "Request-Sequence & Foreground Sync Guards: Added latestWorkoutRequestSeq stale-response protection in loadWorkout() and debounced visibilitychange/focus listeners to prevent redundant background refreshes."
+                ]
+            },
             {
                 "version": "v2.30.1",
                 "date": "2026-12-07",

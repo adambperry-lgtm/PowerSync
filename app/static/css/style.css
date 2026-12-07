@@ -8130,3 +8130,19 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 .spiderweb-svg-wrap {
   contain: layout style paint;
 }
+
+/* Calm calibrating state while initial prescription settles in the background */
+.is-workout-calibrating #coachCardBody,
+.is-workout-calibrating .workout-header,
+.is-workout-calibrating .workout-options-grid,
+.is-workout-calibrating .chart-container {
+  opacity: 0.62;
+  transition: opacity 0.22s ease;
+}
+
+#coachCardBody,
+.workout-header,
+.workout-options-grid,
+.chart-container {
+  transition: opacity 0.22s ease;
+}

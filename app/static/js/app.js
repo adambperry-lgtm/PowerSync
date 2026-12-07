@@ -272,19 +272,107 @@ window.closeModalDialog = closeModalDialog;
   });
 })();
 
+let latestWorkoutRequestSeq = 0;
+
+function setWorkoutCalibratingState(isCalibrating) {
+  const coachCard = document.getElementById("cardAiCoachToday");
+  const stageSec = document.getElementById("workoutStageSection");
+  if (coachCard) coachCard.classList.toggle("is-workout-calibrating", Boolean(isCalibrating));
+  if (stageSec) stageSec.classList.toggle("is-workout-calibrating", Boolean(isCalibrating));
+}
+
+async function runBackgroundBiometricSyncs(data, { refreshDebrief = true } = {}) {
+  if (!data || !data.integrations) return false;
+  const syncTasks = [];
+  let updatedAny = false;
+
+  // Auto-sync Whoop if connected and today's metrics are missing or >60s elapsed
+  if (data.integrations.whoop && data.integrations.whoop.connected) {
+    const needsSync = !data.whoop || !data.whoop.is_today || (Date.now() - (state.lastWhoopAutoSyncTime || 0)) > 60000;
+    if (needsSync && !state.isAutoSyncingWhoop) {
+      state.isAutoSyncingWhoop = true;
+      state.lastWhoopAutoSyncTime = Date.now();
+      syncTasks.push(
+        fetch("/api/auth/sync/whoop", { method: "POST" })
+          .then(r => (r.ok ? r.json() : null))
+          .then(syncData => {
+            state.isAutoSyncingWhoop = false;
+            if (syncData && syncData.success) updatedAny = true;
+          })
+          .catch(syncErr => {
+            state.isAutoSyncingWhoop = false;
+            console.warn("Background Whoop sync error:", syncErr);
+          })
+      );
+    }
+  }
+
+  // Auto-sync Strava if connected and >60s elapsed
+  if (data.integrations.strava && data.integrations.strava.connected) {
+    const needsStravaSync = (Date.now() - (state.lastStravaAutoSyncTime || 0)) > 60000;
+    if (needsStravaSync && !state.isAutoSyncingStrava) {
+      state.isAutoSyncingStrava = true;
+      state.lastStravaAutoSyncTime = Date.now();
+      syncTasks.push(
+        fetch("/api/auth/sync/strava", { method: "POST" })
+          .then(r => (r.ok ? r.json() : null))
+          .then(syncData => {
+            state.isAutoSyncingStrava = false;
+            if (syncData && syncData.success && syncData.count > 0) updatedAny = true;
+          })
+          .catch(syncErr => {
+            state.isAutoSyncingStrava = false;
+            console.warn("Background Strava sync error:", syncErr);
+          })
+      );
+    }
+  }
+
+  if (syncTasks.length === 0) return false;
+  await Promise.allSettled(syncTasks);
+
+  if (updatedAny) {
+    try {
+      const freshRes = await fetch("/api/dashboard");
+      if (freshRes.ok) {
+        const freshData = await freshRes.json();
+        if (freshData && freshData.whoop) {
+          state.whoop = freshData.whoop;
+          renderWhoop(freshData.whoop);
+        }
+        if (freshData && freshData.strava) {
+          state.strava = freshData.strava;
+          renderStrava(freshData.strava);
+        }
+        if (freshData && freshData.program) {
+          renderProgram(freshData.program);
+        }
+        updateCoachChatTelemetryChips();
+        if (refreshDebrief && typeof loadDebrief === "function") {
+          loadDebrief();
+        }
+      }
+    } catch (err) {
+      console.warn("Post-sync dashboard refresh error:", err);
+    }
+  }
+  return updatedAny;
+}
+
 // 1. Fetch Dashboard Data
-async function loadDashboard() {
+async function loadDashboard(options = {}) {
+  const { skipDebrief = false, deferBackgroundSync = false } = options || {};
   const isAuthUser = Boolean(currentAthleteUser && !currentAthleteUser.is_guest);
   if (!isAuthUser) {
     applyAuthVisibility(false);
-    return;
+    return null;
   }
   try {
     const res = await fetch("/api/dashboard");
     const data = await res.json();
     if (data.authenticated === false || (data.user && data.user.is_guest)) {
       applyAuthVisibility(false);
-      return;
+      return null;
     }
     applyAuthVisibility(true);
     state.dashboard = data;
@@ -314,74 +402,27 @@ async function loadDashboard() {
       renderFtpTestReadiness(state.ftpTestReadiness);
     }
     renderIntegrations(data.integrations);
-    renderAiCoachTodayCard(state.dailyDebrief, state.currentWorkout);
+    // Only paint Ride Briefing / Debrief card if we already have settled workout or debrief data
+    if (state.currentWorkout || state.dailyDebrief) {
+      renderAiCoachTodayCard(state.dailyDebrief, state.currentWorkout);
+    }
     if (data.power_spiderweb) {
       renderPowerSpiderweb(data.power_spiderweb);
     } else {
       loadPowerSpiderweb("30d");
     }
-    loadDebrief();
+    if (!skipDebrief) {
+      loadDebrief();
+    }
     updateCoachChatTelemetryChips();
 
-    // Auto-sync Whoop if connected and today's metrics are missing or >60s elapsed
-    if (data.integrations && data.integrations.whoop && data.integrations.whoop.connected) {
-      const needsSync = !data.whoop || !data.whoop.is_today || (Date.now() - (state.lastWhoopAutoSyncTime || 0)) > 60000;
-      if (needsSync && !state.isAutoSyncingWhoop) {
-        state.isAutoSyncingWhoop = true;
-        state.lastWhoopAutoSyncTime = Date.now();
-        fetch("/api/auth/sync/whoop", { method: "POST" })
-          .then(r => r.ok ? r.json() : null)
-          .then(syncData => {
-            state.isAutoSyncingWhoop = false;
-            if (syncData && syncData.success) {
-              return fetch("/api/dashboard").then(r => r.json());
-            }
-          })
-          .then(freshData => {
-            if (freshData && freshData.whoop) {
-              state.whoop = freshData.whoop;
-              renderWhoop(freshData.whoop);
-              updateCoachChatTelemetryChips();
-            }
-          })
-          .catch(syncErr => {
-            state.isAutoSyncingWhoop = false;
-            console.warn("Background Whoop sync error:", syncErr);
-          });
-      }
+    if (!deferBackgroundSync) {
+      runBackgroundBiometricSyncs(data, { refreshDebrief: !skipDebrief });
     }
-
-    // Auto-sync Strava if connected and >60s elapsed
-    if (data.integrations && data.integrations.strava && data.integrations.strava.connected) {
-      const needsStravaSync = (Date.now() - (state.lastStravaAutoSyncTime || 0)) > 60000;
-      if (needsStravaSync && !state.isAutoSyncingStrava) {
-        state.isAutoSyncingStrava = true;
-        state.lastStravaAutoSyncTime = Date.now();
-        fetch("/api/auth/sync/strava", { method: "POST" })
-          .then(r => r.ok ? r.json() : null)
-          .then(syncData => {
-            state.isAutoSyncingStrava = false;
-            if (syncData && syncData.success && syncData.count > 0) {
-              return fetch("/api/dashboard").then(r => r.json());
-            }
-          })
-          .then(freshData => {
-            if (freshData && freshData.strava) {
-              state.strava = freshData.strava;
-              renderStrava(freshData.strava);
-              if (typeof loadDebrief === "function") {
-                loadDebrief();
-              }
-            }
-          })
-          .catch(syncErr => {
-            state.isAutoSyncingStrava = false;
-            console.warn("Background Strava sync error:", syncErr);
-          });
-      }
-    }
+    return data;
   } catch (err) {
     console.error("Failed to load dashboard:", err);
+    return null;
   }
 }
 
@@ -977,6 +1018,10 @@ function renderAiCoachTodayCard(debriefData, workoutData) {
       };
     }
   } else {
+    // Do not flash a fake fallback workout while today's prescription is still calibrating
+    if (!w || !w.title) {
+      return;
+    }
     // State 2: Ride Briefing (Active Coach Directive / Prescribed Session)
     if (cardTitle) cardTitle.textContent = "Ride Briefing";
     const whoopRec = (state.whoop && state.whoop.recovery_score) || (state.dashboard && state.dashboard.whoop && state.dashboard.whoop.recovery_score) || 50;
@@ -2281,9 +2326,13 @@ async function selectOutdoorOption(rideId) {
 window.selectOutdoorOption = selectOutdoorOption;
 
 // 2. Fetch or Generate Workout
-async function loadWorkout(duration = null, intensity = 0, userNote = "") {
+async function loadWorkout(duration = null, intensity = 0, userNote = "", options = {}) {
+  const { deferRender = false } = options || {};
+  const reqSeq = ++latestWorkoutRequestSeq;
   try {
-    workoutRationale.innerHTML = "<em>Analyzing Whoop recovery and generating tailored intervals...</em>";
+    if (!deferRender) {
+      workoutRationale.innerHTML = "<em>Analyzing Whoop recovery and generating tailored intervals...</em>";
+    }
     const tempF = fuelingTempSlider ? parseInt(fuelingTempSlider.value, 10) : 74;
     const humPct = fuelingHumiditySlider ? parseInt(fuelingHumiditySlider.value, 10) : 50;
 
@@ -2307,6 +2356,11 @@ async function loadWorkout(duration = null, intensity = 0, userNote = "") {
       body: JSON.stringify(payload)
     });
     const data = await res.json();
+    // Ignore stale out-of-order responses if a newer workout request has already started
+    if (reqSeq !== latestWorkoutRequestSeq) {
+      return null;
+    }
+
     const prevOptionId = state.activeOptionId;
     state.workoutOptions = data.options || [data.active_workout];
     const hasUserNote = Boolean(userNote && userNote.trim());
@@ -2320,7 +2374,7 @@ async function loadWorkout(duration = null, intensity = 0, userNote = "") {
       if (duration !== null || intensity !== 0 || hasUserNote) {
         state.activeCoachView = "prescribed";
       }
-      if (typeof setWorkoutStageCollapsed === "function" && state.workoutStageCollapsed) {
+      if (!deferRender && typeof setWorkoutStageCollapsed === "function" && state.workoutStageCollapsed) {
         setWorkoutStageCollapsed(false);
       }
     } else {
@@ -2328,17 +2382,22 @@ async function loadWorkout(duration = null, intensity = 0, userNote = "") {
       state.activeOptionId = (data.active_workout && data.active_workout.id) || "workout_primary";
     }
     state.currentDuration = (state.currentWorkout.duration_minutes !== undefined) ? state.currentWorkout.duration_minutes : duration;
-    syncDurationPills(state.currentDuration);
-    renderWorkout(state.currentWorkout);
-    renderWorkoutOptions(state.workoutOptions, state.activeOptionId);
-    renderAiCoachTodayCard(state.dailyDebrief, state.currentWorkout);
+
+    if (!deferRender) {
+      syncDurationPills(state.currentDuration);
+      renderWorkout(state.currentWorkout);
+      renderWorkoutOptions(state.workoutOptions, state.activeOptionId);
+      renderAiCoachTodayCard(state.dailyDebrief, state.currentWorkout);
+    }
 
     if (data.is_custom_replaced && data.fueling_plan) {
       currentFuelingPlan = data.fueling_plan;
       renderFuelingPlan(data.fueling_plan);
       const fuelingPanel = document.getElementById("fuelingPlanPanel");
       if (fuelingPanel) fuelingPanel.style.display = "block";
-      showToast(`✨ Plan active: ${state.currentWorkout.title}! Fueling strategy loaded.`);
+      if (!deferRender) {
+        showToast(`✨ Plan active: ${state.currentWorkout.title}! Fueling strategy loaded.`);
+      }
     } else if (data.is_user_adapted || hasUserNote) {
       if (data.fueling_plan) {
         currentFuelingPlan = data.fueling_plan;
@@ -2347,11 +2406,18 @@ async function loadWorkout(duration = null, intensity = 0, userNote = "") {
           renderFuelingPlan(data.fueling_plan);
         }
       }
-      showToast(`✨ Workout adapted: ${state.currentWorkout.title} (${state.currentWorkout.duration_minutes}m)`);
+      if (!deferRender) {
+        showToast(`✨ Workout adapted: ${state.currentWorkout.title} (${state.currentWorkout.duration_minutes}m)`);
+      }
     }
+    return data;
   } catch (err) {
+    if (reqSeq !== latestWorkoutRequestSeq) return null;
     console.error("Failed to generate workout:", err);
-    workoutRationale.textContent = "Error generating workout. Check server logs.";
+    if (!deferRender) {
+      workoutRationale.textContent = "Error generating workout. Check server logs.";
+    }
+    return null;
   }
 }
 
@@ -4613,14 +4679,17 @@ if (tabDebriefRecovery) {
   tabDebriefRecovery.addEventListener("click", () => switchDebriefTab("protocol"));
 }
 
-async function loadDebrief() {
+async function loadDebrief(options = {}) {
+  const { deferRender = false } = options || {};
   try {
     const res = await fetch("/api/review/daily-debrief");
     if (!res.ok) throw new Error("Debrief fetch failed");
     const data = await res.json();
     state.dailyDebrief = data;
-    renderDebrief(data);
-    renderAiCoachTodayCard(data, state.currentWorkout);
+    if (!deferRender) {
+      renderDebrief(data);
+      renderAiCoachTodayCard(data, state.currentWorkout);
+    }
     if (data.strava && typeof renderStrava === "function") {
       if (data.strava.weekly_stats && Object.keys(data.strava.weekly_stats).length > 0) {
         state.strava = Object.assign({}, state.strava || {}, data.strava);
@@ -4631,8 +4700,10 @@ async function loadDebrief() {
         });
       }
     }
+    return data;
   } catch (err) {
     console.error("Failed to load daily debrief:", err);
+    return null;
   }
 }
 
@@ -10654,61 +10725,75 @@ async function bootApp() {
     return;
   }
 
+  setWorkoutCalibratingState(true);
   try {
-    await loadDashboard();
-  } catch (e) {
-    console.warn("Dashboard load error in bootApp:", e);
-  }
-
-  try {
-    await checkCoachGeminiStatus();
-  } catch (e) {
-    console.warn("Gemini check error in bootApp:", e);
-  }
-
-  try {
-    applyTheme("dark", false);
-    if (isAuthUser) {
-      const sRes = await fetch("/api/settings");
-      if (sRes.ok) {
-        const s = await sRes.json();
-        state.googleMapsApiKey = s.google_maps_api_key_set ? "saved" : "";
-        if (s.preferred_map_layer && ["google_roads", "google_hybrid", "google_terrain"].includes(s.preferred_map_layer)) {
-          outdoorBaseLayerName = s.preferred_map_layer;
-        } else {
-          outdoorBaseLayerName = "google_roads";
-        }
-        const selectElem = document.getElementById("selectMapBaseLayer");
-        if (selectElem) selectElem.value = outdoorBaseLayerName;
-        if (outdoorMap) applyBaseTileLayer(outdoorBaseLayerName);
-      }
+    let dashData = null;
+    try {
+      dashData = await loadDashboard({ skipDebrief: true, deferBackgroundSync: true });
+    } catch (e) {
+      console.warn("Dashboard load error in bootApp:", e);
     }
-  } catch (err) {
-    console.warn("Failed to load settings in bootApp:", err);
-  }
 
-  try {
-    await loadScheduledWorkouts();
-  } catch (e) {
-    console.warn("Scheduled workouts load error in bootApp:", e);
-  }
+    // Run independent startup fetches + initial Whoop/Strava sync (4s cap) in parallel
+    // BEFORE generating today's workout so we settle on the final ride in one pass.
+    const syncWithTimeout = dashData
+      ? Promise.race([
+          runBackgroundBiometricSyncs(dashData, { refreshDebrief: false }),
+          new Promise(resolve => setTimeout(() => resolve(false), 4000))
+        ])
+      : Promise.resolve(false);
 
-  try {
-    await loadUpcomingPlan();
-  } catch (e) {
-    console.warn("Upcoming plan load error in bootApp:", e);
-  }
+    const loadSettingsTask = (async () => {
+      try {
+        applyTheme("dark", false);
+        if (isAuthUser) {
+          const sRes = await fetch("/api/settings");
+          if (sRes.ok) {
+            const s = await sRes.json();
+            state.googleMapsApiKey = s.google_maps_api_key_set ? "saved" : "";
+            if (s.preferred_map_layer && ["google_roads", "google_hybrid", "google_terrain"].includes(s.preferred_map_layer)) {
+              outdoorBaseLayerName = s.preferred_map_layer;
+            } else {
+              outdoorBaseLayerName = "google_roads";
+            }
+            const selectElem = document.getElementById("selectMapBaseLayer");
+            if (selectElem) selectElem.value = outdoorBaseLayerName;
+            if (outdoorMap) applyBaseTileLayer(outdoorBaseLayerName);
+          }
+        }
+      } catch (err) {
+        console.warn("Failed to load settings in bootApp:", err);
+      }
+    })();
 
-  try {
-    await loadWorkout(null, 0, "");
-  } catch (e) {
-    console.error("Workout generation error in bootApp:", e);
-  }
+    await Promise.allSettled([
+      syncWithTimeout,
+      checkCoachGeminiStatus().catch(e => console.warn("Gemini check error in bootApp:", e)),
+      loadSettingsTask,
+      loadScheduledWorkouts().catch(e => console.warn("Scheduled workouts load error in bootApp:", e)),
+      loadUpcomingPlan().catch(e => console.warn("Upcoming plan load error in bootApp:", e))
+    ]);
 
-  try {
-    await loadDebrief();
-  } catch (e) {
-    console.warn("Debrief load error in bootApp:", e);
+    // Fetch settled workout and daily debrief in parallel without intermediate flashes,
+    // then paint the final settled prescription atomically in one frame.
+    await Promise.allSettled([
+      loadWorkout(null, 0, "", { deferRender: true }).catch(e => console.error("Workout generation error in bootApp:", e)),
+      loadDebrief({ deferRender: true }).catch(e => console.warn("Debrief load error in bootApp:", e))
+    ]);
+
+    if (state.dailyDebrief) {
+      renderDebrief(state.dailyDebrief);
+    }
+    if (state.currentWorkout) {
+      syncDurationPills(state.currentDuration);
+      renderWorkout(state.currentWorkout);
+      renderWorkoutOptions(state.workoutOptions, state.activeOptionId);
+      renderAiCoachTodayCard(state.dailyDebrief, state.currentWorkout);
+    } else if (state.dailyDebrief) {
+      renderAiCoachTodayCard(state.dailyDebrief, null);
+    }
+  } finally {
+    setWorkoutCalibratingState(false);
   }
 }
 
@@ -10718,21 +10803,22 @@ if (document.readyState === "loading") {
   bootApp();
 }
 
-// Auto-sync biometrics when athlete switches back into PowerSync (e.g. from Whoop or Strava app)
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") {
-    const now = Date.now();
-    if ((now - (state.lastWhoopAutoSyncTime || 0)) > 60000 || (now - (state.lastStravaAutoSyncTime || 0)) > 60000) {
-      loadDashboard();
-    }
-  }
-});
-window.addEventListener("focus", () => {
+// Auto-sync biometrics when athlete switches back into PowerSync (debounced so visibilitychange + focus don't double-fire)
+let lastForegroundSyncCheck = 0;
+function maybeSyncOnForegroundReturn() {
   const now = Date.now();
+  if (now - lastForegroundSyncCheck < 5000) return;
+  lastForegroundSyncCheck = now;
   if ((now - (state.lastWhoopAutoSyncTime || 0)) > 60000 || (now - (state.lastStravaAutoSyncTime || 0)) > 60000) {
     loadDashboard();
   }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    maybeSyncOnForegroundReturn();
+  }
 });
+window.addEventListener("focus", maybeSyncOnForegroundReturn);
 
 // ==========================================================================
 // WORKOUT ARCHIVE & CUSTOMIZER MODULE
