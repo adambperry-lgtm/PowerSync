@@ -359,16 +359,48 @@ async function runBackgroundBiometricSyncs(data, { refreshDebrief = true } = {})
   return updatedAny;
 }
 
+let analysisHydrationPromise = null;
+
+async function hydrateLongTermAnalysis() {
+  if (state.analysisHydrated) return;
+  if (analysisHydrationPromise) return analysisHydrationPromise;
+  const isAuthUser = Boolean(currentAthleteUser && !currentAthleteUser.is_guest);
+  if (!isAuthUser) return;
+
+  analysisHydrationPromise = (async () => {
+    try {
+      await loadDashboard({
+        fast: false,
+        skipDebrief: true,
+        deferBackgroundSync: true,
+        skipSpiderweb: false
+      });
+      state.analysisHydrated = true;
+    } catch (err) {
+      console.warn("Deferred Long-Term Analysis hydration error:", err);
+    } finally {
+      analysisHydrationPromise = null;
+    }
+  })();
+  return analysisHydrationPromise;
+}
+
 // 1. Fetch Dashboard Data
 async function loadDashboard(options = {}) {
-  const { skipDebrief = false, deferBackgroundSync = false } = options || {};
+  const {
+    fast = false,
+    skipDebrief = false,
+    deferBackgroundSync = false,
+    skipSpiderweb = false
+  } = options || {};
   const isAuthUser = Boolean(currentAthleteUser && !currentAthleteUser.is_guest);
   if (!isAuthUser) {
     applyAuthVisibility(false);
     return null;
   }
   try {
-    const res = await fetch("/api/dashboard");
+    const endpoint = fast ? "/api/dashboard?fast=1" : "/api/dashboard";
+    const res = await fetch(endpoint);
     const data = await res.json();
     if (data.authenticated === false || (data.user && data.user.is_guest)) {
       applyAuthVisibility(false);
@@ -391,15 +423,26 @@ async function loadDashboard(options = {}) {
     state.ftpWkg = data.athlete.ftp_w_kg || Number((state.ftp / Math.max(30, state.weightKg)).toFixed(2));
     state.trailingStrain = data.whoop ? (data.whoop.trailing_7d_strain_avg || data.whoop.day_strain) : null;
 
+    // Server already checked/synced Whoop & Strava in parallel; record timestamps so we don't duplicate syncs
+    const nowTs = Date.now();
+    if (data.integrations?.whoop?.connected && (data.sync_meta?.whoop_synced || data.whoop?.is_today)) {
+      state.lastWhoopAutoSyncTime = nowTs;
+    }
+    if (data.integrations?.strava?.connected) {
+      state.lastStravaAutoSyncTime = nowTs;
+    }
+
     if (data.program) {
       renderProgram(data.program);
     }
     renderWhoop(data.whoop);
     renderStrava(data.strava);
     renderAthleteProfile();
-    state.ftpTestReadiness = data.ftp_test_readiness || null;
-    if (typeof renderFtpTestReadiness === "function") {
-      renderFtpTestReadiness(state.ftpTestReadiness);
+    if (!fast || data.ftp_test_readiness) {
+      state.ftpTestReadiness = data.ftp_test_readiness || null;
+      if (typeof renderFtpTestReadiness === "function") {
+        renderFtpTestReadiness(state.ftpTestReadiness);
+      }
     }
     renderIntegrations(data.integrations);
     // Only paint Ride Briefing / Debrief card if we already have settled workout or debrief data
@@ -408,8 +451,10 @@ async function loadDashboard(options = {}) {
     }
     if (data.power_spiderweb) {
       renderPowerSpiderweb(data.power_spiderweb);
-    } else {
+      state.analysisHydrated = true;
+    } else if (!skipSpiderweb && !fast) {
       loadPowerSpiderweb("30d");
+      state.analysisHydrated = true;
     }
     if (!skipDebrief) {
       loadDebrief();
@@ -9977,6 +10022,9 @@ function switchMainDashboardView(targetView, updateHistory = true) {
 
   if (currentActiveMainView === "analysis") {
     if (toolbarTitle) toolbarTitle.textContent = "📈 Long-Term Performance & Strategy";
+    if (!state.analysisHydrated && typeof hydrateLongTermAnalysis === "function") {
+      hydrateLongTermAnalysis();
+    }
     requestAnimationFrame(() => {
       if (typeof renderSpiderwebSvg === "function" && typeof currentSpiderwebData !== "undefined" && currentSpiderwebData && currentSpiderwebData.axes) {
         renderSpiderwebSvg(currentSpiderwebData.axes, currentSpiderwebData.active_goal);
@@ -10253,10 +10301,9 @@ let currentAthleteUser = null;
 let isGoogleOauthConfigured = false;
 let primaryOwnerInfo = { is_locked: false, owner_email: null };
 
-async function checkAuthStatus() {
+async function loadAuthSecondaryMetadata() {
   try {
-    const [meRes, googleRes, ownerRes] = await Promise.all([
-      fetch("/api/auth/me"),
+    const [googleRes, ownerRes] = await Promise.all([
       fetch("/api/auth/google/status").catch(() => null),
       fetch("/api/auth/owner-status").catch(() => null)
     ]);
@@ -10267,14 +10314,30 @@ async function checkAuthStatus() {
       const gData = await googleRes.json();
       isGoogleOauthConfigured = !!gData.configured;
     }
+    const isAuth = Boolean(currentAthleteUser && !currentAthleteUser.is_guest);
+    applyAuthVisibility(isAuth);
+    renderAuthModalContent(currentAthleteUser);
+  } catch (e) {
+    console.warn("Failed to load auth secondary metadata:", e);
+  }
+}
+
+async function checkAuthStatus(options = {}) {
+  const { deferSecondary = false } = options || {};
+  try {
+    const meRes = await fetch("/api/auth/me");
     if (meRes.ok) {
-      let user = await meRes.json();
+      const user = await meRes.json();
       currentAthleteUser = user;
       renderUserNavPill(user);
     }
     const isAuth = Boolean(currentAthleteUser && !currentAthleteUser.is_guest);
-    applyAuthVisibility(isAuth);
-    renderAuthModalContent(currentAthleteUser);
+    if (!isAuth || !deferSecondary) {
+      await loadAuthSecondaryMetadata();
+    } else {
+      applyAuthVisibility(true);
+      renderAuthModalContent(currentAthleteUser);
+    }
   } catch (e) {
     console.warn("Failed to check auth status:", e);
   }
@@ -10706,7 +10769,7 @@ async function bootApp() {
   }
 
   try {
-    await checkAuthStatus();
+    await checkAuthStatus({ deferSecondary: true });
   } catch (e) {
     console.warn("Auth check error in bootApp:", e);
   }
@@ -10714,87 +10777,82 @@ async function bootApp() {
   const isAuthUser = Boolean(currentAthleteUser && !currentAthleteUser.is_guest);
   applyAuthVisibility(isAuthUser);
 
-  try {
-    await loadVersionInfo();
-  } catch (e) {
-    console.warn("Version load error in bootApp:", e);
-  }
-
   if (!isAuthUser) {
-    // Unauthenticated visitor: hide all athlete data and do not load private resources
+    // Unauthenticated visitor: load version badge in background, skip private resources
+    loadVersionInfo().catch(() => {});
     return;
   }
 
+  // =========================================================================
+  // TIER 1: DAILY TRAINING CRITICAL PATH (runs FIRST, zero non-Daily work)
+  // =========================================================================
   setWorkoutCalibratingState(true);
   try {
-    let dashData = null;
-    try {
-      dashData = await loadDashboard({ skipDebrief: true, deferBackgroundSync: true });
-    } catch (e) {
-      console.warn("Dashboard load error in bootApp:", e);
-    }
-
-    // Run independent startup fetches + initial Whoop/Strava sync (4s cap) in parallel
-    // BEFORE generating today's workout so we settle on the final ride in one pass.
-    const syncWithTimeout = dashData
-      ? Promise.race([
-          runBackgroundBiometricSyncs(dashData, { refreshDebrief: false }),
-          new Promise(resolve => setTimeout(() => resolve(false), 4000))
-        ])
-      : Promise.resolve(false);
-
-    const loadSettingsTask = (async () => {
-      try {
-        applyTheme("dark", false);
-        if (isAuthUser) {
-          const sRes = await fetch("/api/settings");
-          if (sRes.ok) {
-            const s = await sRes.json();
-            state.googleMapsApiKey = s.google_maps_api_key_set ? "saved" : "";
-            if (s.preferred_map_layer && ["google_roads", "google_hybrid", "google_terrain"].includes(s.preferred_map_layer)) {
-              outdoorBaseLayerName = s.preferred_map_layer;
-            } else {
-              outdoorBaseLayerName = "google_roads";
-            }
-            const selectElem = document.getElementById("selectMapBaseLayer");
-            if (selectElem) selectElem.value = outdoorBaseLayerName;
-            if (outdoorMap) applyBaseTileLayer(outdoorBaseLayerName);
-          }
-        }
-      } catch (err) {
-        console.warn("Failed to load settings in bootApp:", err);
-      }
-    })();
-
+    // /api/dashboard?fast=1 runs Whoop + Strava live syncs in parallel on the server
+    // while skipping Wyze cloud sync, Power Spiderweb, and FTP Test Readiness.
     await Promise.allSettled([
-      syncWithTimeout,
-      checkCoachGeminiStatus().catch(e => console.warn("Gemini check error in bootApp:", e)),
-      loadSettingsTask,
+      loadDashboard({
+        fast: true,
+        skipDebrief: true,
+        deferBackgroundSync: true,
+        skipSpiderweb: true
+      }).catch(e => console.warn("Fast dashboard load error in bootApp:", e)),
       loadScheduledWorkouts().catch(e => console.warn("Scheduled workouts load error in bootApp:", e)),
       loadUpcomingPlan().catch(e => console.warn("Upcoming plan load error in bootApp:", e))
     ]);
 
-    // Fetch settled workout and daily debrief in parallel without intermediate flashes,
-    // then paint the final settled prescription atomically in one frame.
-    await Promise.allSettled([
-      loadWorkout(null, 0, "", { deferRender: true }).catch(e => console.error("Workout generation error in bootApp:", e)),
-      loadDebrief({ deferRender: true }).catch(e => console.warn("Debrief load error in bootApp:", e))
-    ]);
-
-    if (state.dailyDebrief) {
-      renderDebrief(state.dailyDebrief);
-    }
-    if (state.currentWorkout) {
-      syncDurationPills(state.currentDuration);
-      renderWorkout(state.currentWorkout);
-      renderWorkoutOptions(state.workoutOptions, state.activeOptionId);
-      renderAiCoachTodayCard(state.dailyDebrief, state.currentWorkout);
-    } else if (state.dailyDebrief) {
-      renderAiCoachTodayCard(state.dailyDebrief, null);
-    }
+    // Generate & paint today's settled workout immediately (no wait on Debrief/Gemini or Long-Term Analysis!)
+    await loadWorkout(null, 0, "", { deferRender: false }).catch(
+      e => console.error("Workout generation error in bootApp:", e)
+    );
   } finally {
     setWorkoutCalibratingState(false);
   }
+
+  // =========================================================================
+  // TIER 2: DEFERRED BACKGROUND HYDRATION (after Daily Training is interactive)
+  // =========================================================================
+  setTimeout(() => {
+    // 2A. Below-the-fold Daily Debrief, footer badge, chat status, settings & auth metadata
+    loadDebrief().catch(e => console.warn("Deferred debrief load error:", e));
+    loadVersionInfo().catch(e => console.warn("Deferred version load error:", e));
+    checkCoachGeminiStatus().catch(e => console.warn("Deferred Gemini status error:", e));
+    loadAuthSecondaryMetadata().catch(() => {});
+
+    (async () => {
+      try {
+        applyTheme("dark", false);
+        const sRes = await fetch("/api/settings");
+        if (sRes.ok) {
+          const s = await sRes.json();
+          state.googleMapsApiKey = s.google_maps_api_key_set ? "saved" : "";
+          if (s.preferred_map_layer && ["google_roads", "google_hybrid", "google_terrain"].includes(s.preferred_map_layer)) {
+            outdoorBaseLayerName = s.preferred_map_layer;
+          } else {
+            outdoorBaseLayerName = "google_roads";
+          }
+          const selectElem = document.getElementById("selectMapBaseLayer");
+          if (selectElem) selectElem.value = outdoorBaseLayerName;
+          if (outdoorMap) applyBaseTileLayer(outdoorBaseLayerName);
+        }
+      } catch (err) {
+        console.warn("Deferred settings load error:", err);
+      }
+    })();
+
+    // 2B. Pre-warm hidden Long-Term Analysis tab (Power Spiderweb, FTP Readiness, Wyze sync)
+    // quietly during idle time — or immediately if the user clicks the Analysis tab sooner.
+    const scheduleIdleAnalysis = () => {
+      if (!state.analysisHydrated) {
+        hydrateLongTermAnalysis();
+      }
+    };
+    if (typeof requestIdleCallback === "function") {
+      requestIdleCallback(scheduleIdleAnalysis, { timeout: 2500 });
+    } else {
+      setTimeout(scheduleIdleAnalysis, 1500);
+    }
+  }, 40);
 }
 
 if (document.readyState === "loading") {

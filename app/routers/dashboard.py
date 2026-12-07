@@ -1,7 +1,10 @@
+from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, Request
 import datetime
 from app.database import (
     get_setting, set_setting, get_db_connection, get_current_user_id,
+    get_athlete_timezone_name, set_current_user_context, reset_current_user_context,
+    set_current_timezone_context, reset_current_timezone_context,
     get_user_by_id, get_athlete_date, get_athlete_weight_kg, get_athlete_weight_lbs,
     get_enabled_connections
 )
@@ -12,8 +15,9 @@ from app.services.strain_model_service import get_coggan_power_zones
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
 @router.get("")
-def get_dashboard_data(request: Request = None):
+def get_dashboard_data(request: Request = None, fast: bool = False):
     uid = get_current_user_id()
+    tz_name = get_athlete_timezone_name(uid)
     current_user = None
     if request and hasattr(request, "state"):
         current_user = getattr(request.state, "user", None)
@@ -103,10 +107,10 @@ def get_dashboard_data(request: Request = None):
     )
     has_wyze_token = bool(enabled_conns["wyze"] and wyze_tokens and isinstance(wyze_tokens, dict) and wyze_tokens.get("access_token"))
 
-    # Auto-sync Wyze Smart Scale if enabled & connected (or credentials saved) and >15 min elapsed since last sync
+    # Auto-sync Wyze Smart Scale if enabled & connected and >15 min elapsed (skipped in fast Daily Training boot)
     wyze_auth_expired = False
     now_ts = datetime.datetime.now().timestamp()
-    if enabled_conns["wyze"] and (has_wyze_token or has_wyze_creds):
+    if (not fast) and enabled_conns["wyze"] and (has_wyze_token or has_wyze_creds):
         last_wyze_sync = float(get_setting("last_wyze_sync_timestamp", 0.0, user_id=uid) or 0.0)
         if (now_ts - last_wyze_sync) > 900:
             try:
@@ -133,49 +137,111 @@ def get_dashboard_data(request: Request = None):
     weight_kg = get_athlete_weight_kg(user_id=uid)
     weight_lbs = get_athlete_weight_lbs(user_id=uid)
     ftp_w_kg = round(float(ftp) / max(30.0, weight_kg), 2)
-    
-    # Whoop Data: prioritize athlete's private whoop_metrics table records (only when Whoop is enabled)
+
+    # Read local Whoop & Strava tables first to determine which live syncs are actually needed
+    from app.services.strava_service import (
+        get_strava_trailing_stats,
+        get_current_week_load_stats,
+        fetch_recent_strava_activities,
+        resolve_strava_local_start,
+    )
     today_iso = get_athlete_date().isoformat()
     whoop_auth_expired = False
+    whoop_synced_live = False
+    strava_synced_live = False
     row = None
+    whoop_tokens = get_setting("whoop_tokens", {}, user_id=uid) if enabled_conns["whoop"] else {}
+    strava_tokens = get_setting("strava_tokens", {}, user_id=uid) if enabled_conns["strava"] else {}
 
+    conn = get_db_connection()
+    c = conn.cursor()
     if enabled_conns["whoop"]:
-        conn = get_db_connection()
-        c = conn.cursor()
         c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
         row = c.fetchone()
+    c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 30", (uid,))
+    rows = c.fetchall()
+    conn.close()
+
+    last_whoop_sync_key = "last_whoop_sync_timestamp"
+    last_whoop_sync_time = float(get_setting(last_whoop_sync_key, 0.0, user_id=uid) or 0.0)
+    needs_whoop_sync = False
+    if enabled_conns["whoop"] and whoop_tokens:
+        if not row or row["date"] != today_iso:
+            needs_whoop_sync = True
+        elif not row["recovery_score"] or row["recovery_score"] <= 0:
+            needs_whoop_sync = True
+        elif (now_ts - last_whoop_sync_time) > 120:
+            needs_whoop_sync = True
+
+    last_strava_sync_key = "last_strava_sync_timestamp"
+    last_strava_sync_time = float(get_setting(last_strava_sync_key, 0.0, user_id=uid) or 0.0)
+    needs_strava_sync = False
+    if enabled_conns["strava"] and strava_tokens:
+        has_today = any(
+            (resolve_strava_local_start(dict(r), user_id=uid) or dict(r).get("start_date", "")).startswith(today_iso)
+            for r in rows
+        )
+        if (not has_today) or (now_ts - last_strava_sync_time > 60):
+            needs_strava_sync = True
+
+    def _run_whoop_sync():
+        u_tok = set_current_user_context(uid)
+        t_tok = set_current_timezone_context(tz_name)
+        try:
+            from app.services.whoop_service import fetch_latest_whoop_metrics
+            return fetch_latest_whoop_metrics(user_id=uid)
+        except Exception as e:
+            print(f"[PowerSync] Whoop auto-sync error in dashboard: {e}")
+            return {}
+        finally:
+            reset_current_user_context(u_tok)
+            reset_current_timezone_context(t_tok)
+
+    def _run_strava_sync():
+        u_tok = set_current_user_context(uid)
+        t_tok = set_current_timezone_context(tz_name)
+        try:
+            return fetch_recent_strava_activities(limit=15, user_id=uid)
+        except Exception:
+            return None
+        finally:
+            reset_current_user_context(u_tok)
+            reset_current_timezone_context(t_tok)
+
+    whoop_sync_res = {}
+    strava_sync_res = None
+    if needs_whoop_sync and needs_strava_sync:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_whoop = pool.submit(_run_whoop_sync)
+            f_strava = pool.submit(_run_strava_sync)
+            whoop_sync_res = f_whoop.result() or {}
+            strava_sync_res = f_strava.result()
+    elif needs_whoop_sync:
+        whoop_sync_res = _run_whoop_sync() or {}
+    elif needs_strava_sync:
+        strava_sync_res = _run_strava_sync()
+
+    if needs_whoop_sync:
+        if whoop_sync_res.get("success"):
+            set_setting(last_whoop_sync_key, now_ts, user_id=uid)
+            whoop_synced_live = True
+        elif whoop_sync_res.get("auth_expired"):
+            whoop_auth_expired = True
+
+    if needs_strava_sync and strava_sync_res:
+        set_setting(last_strava_sync_key, now_ts, user_id=uid)
+        strava_synced_live = True
+
+    if whoop_synced_live or strava_synced_live:
+        conn = get_db_connection()
+        c = conn.cursor()
+        if whoop_synced_live:
+            c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+            row = c.fetchone()
+        if strava_synced_live:
+            c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 30", (uid,))
+            rows = c.fetchall()
         conn.close()
-
-        whoop_tokens = get_setting("whoop_tokens", {}, user_id=uid)
-
-        last_whoop_sync_key = "last_whoop_sync_timestamp"
-        last_whoop_sync_time = float(get_setting(last_whoop_sync_key, 0.0, user_id=uid) or 0.0)
-        now_ts = datetime.datetime.now().timestamp()
-
-        needs_whoop_sync = False
-        if whoop_tokens:
-            if not row or row["date"] != today_iso:
-                needs_whoop_sync = True
-            elif not row["recovery_score"] or row["recovery_score"] <= 0:
-                needs_whoop_sync = True
-            elif (now_ts - last_whoop_sync_time) > 120:  # 2 minutes auto-sync window
-                needs_whoop_sync = True
-
-        if needs_whoop_sync:
-            try:
-                from app.services.whoop_service import fetch_latest_whoop_metrics
-                sync_res = fetch_latest_whoop_metrics(user_id=uid)
-                if sync_res.get("success"):
-                    set_setting(last_whoop_sync_key, now_ts, user_id=uid)
-                    conn = get_db_connection()
-                    c = conn.cursor()
-                    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
-                    row = c.fetchone()
-                    conn.close()
-                elif sync_res.get("auth_expired"):
-                    whoop_auth_expired = True
-            except Exception as e:
-                print(f"[PowerSync] Whoop auto-sync error in dashboard: {e}")
 
     if row:
         from app.services.whoop_service import get_trailing_whoop_stats
@@ -209,40 +275,6 @@ def get_dashboard_data(request: Request = None):
         whoop_data = get_mock_whoop_data()
         whoop_data["auth_expired"] = whoop_auth_expired
         whoop_connected = bool(whoop_tokens)
-
-    # Strava Data: prioritize athlete's private strava_activities table records
-    from app.services.strava_service import (
-        get_strava_trailing_stats,
-        get_current_week_load_stats,
-        fetch_recent_strava_activities,
-        resolve_strava_local_start,
-    )
-    conn = get_db_connection()
-    c = conn.cursor()
-    c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 30", (uid,))
-    rows = c.fetchall()
-    conn.close()
-
-    strava_tokens = get_setting("strava_tokens", {}, user_id=uid) if enabled_conns["strava"] else {}
-
-    # Auto-sync live Strava activities if enabled and athlete has connected tokens and no activity today (or 60s elapsed)
-    if enabled_conns["strava"] and strava_tokens:
-        has_today = any((resolve_strava_local_start(dict(r), user_id=uid) or dict(r).get("start_date", "")).startswith(today_iso) for r in rows)
-        last_sync_key = "last_strava_sync_timestamp"
-        last_sync_time = float(get_setting(last_sync_key, 0.0, user_id=uid))
-        now_ts = datetime.datetime.now().timestamp()
-        if (not has_today) or (now_ts - last_sync_time > 60):
-            try:
-                synced = fetch_recent_strava_activities(limit=15, user_id=uid)
-                if synced:
-                    set_setting(last_sync_key, now_ts, user_id=uid)
-                    conn = get_db_connection()
-                    c = conn.cursor()
-                    c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 30", (uid,))
-                    rows = c.fetchall()
-                    conn.close()
-            except Exception:
-                pass
 
     if rows:
         activities = [dict(r) for r in rows]
@@ -312,6 +344,7 @@ def get_dashboard_data(request: Request = None):
         week_start=current_week_stats.get("week_start"),
         week_end=current_week_stats.get("week_end"),
         current_week_rides=current_week_stats.get("ride_count", 0),
+        skip_spiderweb_sync=fast,
     )
 
     from app.services.preferences_service import get_coaching_preferences, get_day_target_config
@@ -320,22 +353,25 @@ def get_dashboard_data(request: Request = None):
 
     is_guest = (uid == "usr_guest" or current_user.get("is_guest", False))
 
-    from app.services.power_profile_service import get_power_spiderweb_profile
-    try:
-        power_spiderweb = get_power_spiderweb_profile(user_id=uid, timeframe="30d")
-    except Exception:
-        power_spiderweb = None
+    power_spiderweb = None
+    ftp_test_readiness = None
+    if not fast:
+        from app.services.power_profile_service import get_power_spiderweb_profile
+        try:
+            power_spiderweb = get_power_spiderweb_profile(user_id=uid, timeframe="30d")
+        except Exception:
+            power_spiderweb = None
 
-    from app.services.ftp_test_service import evaluate_ftp_test_readiness
-    try:
-        ftp_test_readiness = evaluate_ftp_test_readiness(
-            user_id=uid,
-            activities=enriched_activities,
-            whoop_data=whoop_data,
-            program_data=program_data,
-        )
-    except Exception:
-        ftp_test_readiness = None
+        from app.services.ftp_test_service import evaluate_ftp_test_readiness
+        try:
+            ftp_test_readiness = evaluate_ftp_test_readiness(
+                user_id=uid,
+                activities=enriched_activities,
+                whoop_data=whoop_data,
+                program_data=program_data,
+            )
+        except Exception:
+            ftp_test_readiness = None
 
     return {
         "user": {
@@ -347,6 +383,11 @@ def get_dashboard_data(request: Request = None):
             "google_linked": bool(current_user.get("google_id"))
         },
         "demo_mode": demo_mode,
+        "sync_meta": {
+            "fast": bool(fast),
+            "whoop_synced": bool(whoop_synced_live),
+            "strava_synced": bool(strava_synced_live),
+        },
         "athlete": {
             "ftp": ftp,
             "max_hr": max_hr,

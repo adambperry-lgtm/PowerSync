@@ -147,6 +147,7 @@ def get_current_program(
     week_start: Optional[str] = None,
     week_end: Optional[str] = None,
     current_week_rides: Optional[int] = None,
+    skip_spiderweb_sync: bool = False,
 ) -> Dict[str, Any]:
     from app.database import get_current_user_id, get_active_target_plan
     if isinstance(strava_weekly_tss, str) and not user_id:
@@ -167,7 +168,7 @@ def get_current_program(
     if saved_goal not in DEFAULT_GOALS:
         saved_goal = "ALL_ROUNDER"
 
-    if not active_spiderweb_goal:
+    if not active_spiderweb_goal and not skip_spiderweb_sync:
         try:
             active_spiderweb_goal = sync_spiderweb_goal_from_program(program_goal=saved_goal, user_id=uid)
         except Exception:

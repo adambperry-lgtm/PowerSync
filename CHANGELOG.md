@@ -3,6 +3,14 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.31.0] - 2026-12-07
+### Changed
+- **Daily Training First Fast-Boot Pipeline**:
+  - Added fast-boot mode (`GET /api/dashboard?fast=1`) in [`get_dashboard_data()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/dashboard.py#L18) and `skip_spiderweb_sync` in [`get_current_program()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/program_service.py#L140) to skip hidden Long-Term Analysis calculations (`get_power_spiderweb_profile()`, `evaluate_ftp_test_readiness()`) and synchronous Wyze Scale cloud HTTP sync during initial Daily Training load while returning full Daily Training telemetry and `sync_meta`.
+  - Parallelized live Whoop and Strava biometric auto-syncs inside [`get_dashboard_data()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/dashboard.py#L18) via `ThreadPoolExecutor` with strict per-thread `user_id` and timezone context isolation (`set_current_user_context` / `set_current_timezone_context`), cutting server-side sync latency from sequential sum to max-of-two and eliminating duplicate frontend `POST /api/auth/sync/*` calls on boot.
+  - Refactored [`bootApp()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L10760) (`app.js?v=182`) into a 2-tier priority pipeline: **Tier 1 (Daily Training Critical Path)** runs a single `/api/auth/me` check, parallelizes `GET /api/dashboard?fast=1` + `/api/workouts/scheduled` + `/api/plans/upcoming`, and immediately generates and paints today's settled workout without waiting on Daily Debrief/Gemini, Version History, Settings, Coach Chat status, or Long-Term Analysis; **Tier 2 (Deferred Background Hydration)** quietly loads Debrief, Changelog metadata, Gemini status, secondary auth metadata, Settings, and idle-hydrates Long-Term Analysis via [`hydrateLongTermAnalysis()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L364) (or immediately on clicking the Long-Term Analysis tab).
+  - Added unit tests in [`test_fast_daily_boot.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_fast_daily_boot.py) verifying fast-boot exclusions, parallel Whoop/Strava context-isolated syncs, and full-mode Long-Term Analysis hydration.
+
 ## [2.30.2] - 2026-12-07
 ### Fixed
 - **Flicker-Free Single-Paint Initial Workout Prescription**:

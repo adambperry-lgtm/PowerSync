@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.30.2",
-        "release_name": "Flicker-Free Atomic Initial Workout Prescription",
+        "version": "2.31.0",
+        "release_name": "Daily Training First Fast-Boot Pipeline",
         "build_date": "2026-12-07",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,16 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.31.0",
+                "date": "2026-12-07",
+                "title": "Daily Training First Fast-Boot Pipeline",
+                "items": [
+                    "Tier-1 Daily Training Priority Boot: Refactored bootApp() so the Daily Training view loads first via a single /api/auth/me check, parallel /api/dashboard?fast=1 + scheduled/upcoming plan fetches, and immediate settled workout generation—without waiting on Daily Debrief/Gemini, Version History, Settings, Coach Chat status, or hidden tabs.",
+                    "Fast Dashboard Mode & Parallel Biometric Sync: Added GET /api/dashboard?fast=1 to skip hidden Long-Term Analysis work (Power Spiderweb, FTP Test Readiness, Wyze cloud HTTP sync) on boot while executing Whoop and Strava live syncs concurrently with strict per-thread user/timezone isolation and eliminating duplicate client sync calls.",
+                    "On-Demand & Idle Long-Term Analysis Hydration: Added hydrateLongTermAnalysis() so Power Spiderweb, FTP Test Readiness, and Wyze cloud sync hydrate quietly during browser idle time or immediately when switching to the Long-Term Analysis tab."
+                ]
+            },
             {
                 "version": "v2.30.2",
                 "date": "2026-12-07",
