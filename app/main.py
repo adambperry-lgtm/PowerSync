@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.31.1",
-        "release_name": "Continuous FTP Test Readiness Scoring & Apple Health Recovery Fallback",
+        "version": "2.31.2",
+        "release_name": "Proactive Weekly Rest-Day Placement in 3-Day Forecast",
         "build_date": "2026-12-07",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,16 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.31.2",
+                "date": "2026-12-07",
+                "title": "Proactive Weekly Rest-Day Placement in 3-Day Forecast",
+                "items": [
+                    "3-Day Outlook Directive Rest Placement: Proactively schedules your Mon–Thu directive rest day inside the 3-day forward forecast whenever today is a training day and the remaining candidate window closes inside the 3-day outlook (choosing a fatigued candidate <50% recovery, or otherwise Thursday ahead of Friday's 60+ min ride while preserving Wednesday and respecting Coach Chat plans).",
+                    "Expanded Directive Parsing: Recognized 'one rest day out of Monday, Tuesday, Wednesday, Thursday' in addition to 'one of Mon/Tue/Wed/Thu as a rest day'.",
+                    "Adaptive Quota Sync: Automatically pivots away from a previously forecasted directive rest day if you take your weekday rest day earlier in the week, and bumped DEBRIEF_CACHE_VERSION to 7 for immediate refresh."
+                ]
+            },
             {
                 "version": "v2.31.1",
                 "date": "2026-12-07",

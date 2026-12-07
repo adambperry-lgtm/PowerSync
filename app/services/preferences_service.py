@@ -179,24 +179,35 @@ def get_weekday_rest_quota_and_status(ref_date: Optional[datetime.date] = None) 
     prefs = get_coaching_preferences()
     directives = prefs.get("directives", [])
 
-    # 1. Parse rest candidate days from directives (e.g. 'one of Mon/Tue/Wed/Thu as an additional rest day')
-    pattern = re.compile(
-        r"one of\s+([A-Za-z0-9/,\s&•]+?)\s+(?:as|should be|is|are|to be)\s+(?:an?\s+)?(?:additional\s+)?(?:extra\s+)?rest\s+day",
-        re.IGNORECASE
-    )
+    # 1. Parse rest candidate days from directives:
+    #    - 'one of Mon/Tue/Wed/Thu as an additional rest day'
+    #    - 'one rest day out of Monday, Tuesday, Wednesday, Thursday'
+    patterns = [
+        re.compile(
+            r"one of\s+([A-Za-z0-9/,\s&•]+?)\s+(?:as|should be|is|are|to be)\s+(?:an?\s+)?(?:additional\s+)?(?:extra\s+)?rest\s+day",
+            re.IGNORECASE,
+        ),
+        re.compile(
+            r"(?:one|1|an?)\s+(?:additional\s+|extra\s+)?rest\s+day\s+(?:out of|from|on\s+one\s+of|among|in)\s+([A-Za-z0-9/,\s&•\-]+)",
+            re.IGNORECASE,
+        ),
+    ]
     candidate_days = []
     matched_directive = ""
     for d in directives:
-        m = pattern.search(d)
-        if m:
-            raw = m.group(1).lower().replace("//", "/").replace("&", ",").replace("or", ",")
-            for w in ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]:
-                if w in raw or w[:3] in raw:
-                    if w not in candidate_days:
-                        candidate_days.append(w)
-            if candidate_days:
-                matched_directive = d.replace("//", "/")
-                break
+        for pat in patterns:
+            m = pat.search(d)
+            if m:
+                raw = m.group(1).lower().replace("//", "/").replace("&", ",").replace("or", ",")
+                for w in ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]:
+                    if w in raw or w[:3] in raw:
+                        if w not in candidate_days:
+                            candidate_days.append(w)
+                if candidate_days:
+                    matched_directive = d.replace("//", "/")
+                    break
+        if candidate_days:
+            break
 
     if not candidate_days:
         candidate_days = ["monday", "tuesday", "thursday"]

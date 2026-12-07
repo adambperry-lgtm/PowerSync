@@ -620,7 +620,14 @@ def build_adaptive_workout_local(
                 f"⚡ Forecast Adapted: Travel & Recovery Week is no longer active, so today pivots from stale "
                 f"'{f_title}' into an active training session aligned with your {recovery_score}% Whoop recovery. "
             )
-        # Guard 2: Do not force a forecasted rest/recovery day if yesterday's scheduled workout was missed
+        # Guard 2A: Clear stale directive-rest forecasts if the athlete already satisfied their weekly rest directive earlier this week
+        elif is_valid and forecast.get("is_directive_rest") and not is_dir_rest and not has_explicit_override and recovery_score >= 34:
+            is_valid = False
+            forecast_divergence_note = (
+                f"⚡ Forecast Adapted: Your weekly rest-day directive was already satisfied earlier this week, "
+                f"so today pivots from forecasted '{f_title}' into an active training session aligned with your {recovery_score}% Whoop recovery. "
+            )
+        # Guard 2B: Do not force a forecasted rest/recovery day if yesterday's scheduled workout was missed
         elif is_valid and is_forecast_rest_or_easy and not has_explicit_override and recovery_score >= 34:
             missed_yesterday, missed_reason = did_miss_prior_scheduled_workout(
                 cur_eval_date,

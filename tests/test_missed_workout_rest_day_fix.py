@@ -349,6 +349,197 @@ class TestMissedWorkoutRestDayFix(unittest.TestCase):
         # Today's row must NOT inherit yesterday's 16.4 strain
         self.assertTrue(row_today is None or row_today["day_strain"] is None or float(row_today["day_strain"]) == 0.0)
 
+    def test_directive_parser_supports_one_rest_day_out_of_mon_tue_wed_thu(self):
+        """Directive phrasing 'one rest day out of Monday, Tuesday, Wednesday, Thursday' parses all 4 days."""
+        monday = datetime.date(2026, 12, 7)
+        set_setting("coaching_preferences", {
+            "directives": ["Have one rest day out of Monday, Tuesday, Wednesday, Thursday."]
+        }, user_id=self.user_id)
+        status = get_weekday_rest_quota_and_status(ref_date=monday)
+        self.assertEqual(status["candidate_days"], ["monday", "tuesday", "wednesday", "thursday"])
+
+    def test_monday_3day_outlook_schedules_directive_rest_day_within_tue_wed_thu(self):
+        """
+        On Monday (when athlete missed Sunday and is training Monday), the 3-day outlook
+        (Tue, Wed, Thu) MUST schedule 1 directive rest day per the Mon/Tue/Wed/Thu directive
+        rather than scheduling workouts on all 4 days Mon-Thu.
+        """
+        from app.services.review_coach import build_preference_aligned_outlook_days
+        monday = datetime.date(2026, 12, 7)
+        set_setting("coaching_preferences", {
+            "directives": ["Have one rest day out of Monday, Tuesday, Wednesday, Thursday."]
+        }, user_id=self.user_id)
+
+        outlook = build_preference_aligned_outlook_days(
+            today=monday,
+            today_recovery=76,
+            today_strain=4.0,
+            workout_strain=0.0,
+            is_today=False,
+            is_yesterday=False,
+            has_trained_today=False,
+            session_summary={},
+            ftp=250,
+            program={"phase": "Build Phase"},
+        )
+        self.assertEqual(len(outlook), 3)
+        tue, wed, thu = outlook[0], outlook[1], outlook[2]
+        rest_days = [d for d in outlook if d.get("is_directive_rest") or d.get("duration_min") == 0]
+        self.assertEqual(len(rest_days), 1, f"Expected exactly 1 directive rest day in Tue-Thu outlook, got {outlook}")
+        # Default placement preserves Wed 60m ride and places supercompensation rest on Thu before Fri
+        self.assertTrue(thu.get("is_directive_rest"))
+        self.assertEqual(thu["duration_min"], 0)
+        self.assertGreaterEqual(tue["duration_min"], 35)
+        self.assertGreaterEqual(wed["duration_min"], 60)
+
+    def test_tuesday_3day_outlook_honors_rest_only_when_monday_was_worked_out(self):
+        """
+        On Tuesday:
+        - If Monday had a workout, Thu must be scheduled as the directive rest day.
+        - If Monday was already a rest day, Thu must NOT be forced into a second rest day.
+        """
+        from app.services.review_coach import build_preference_aligned_outlook_days
+        monday = datetime.date(2026, 12, 7)
+        tuesday = datetime.date(2026, 12, 8)
+        set_setting("coaching_preferences", {
+            "directives": ["Have one rest day out of Monday, Tuesday, Wednesday, Thursday."]
+        }, user_id=self.user_id)
+
+        # Case 1: Rested Monday (no Strava ride Monday) -> quota already satisfied!
+        outlook_after_rest = build_preference_aligned_outlook_days(
+            today=tuesday,
+            today_recovery=80,
+            today_strain=4.0,
+            workout_strain=0.0,
+            is_today=False,
+            is_yesterday=False,
+            has_trained_today=False,
+            session_summary={},
+            ftp=250,
+            program={"phase": "Build Phase"},
+        )
+        thu_after_rest = outlook_after_rest[1]  # Day +2 = Thursday
+        self.assertFalse(thu_after_rest.get("is_directive_rest"))
+        self.assertGreaterEqual(thu_after_rest["duration_min"], 35)
+
+        # Case 2: Completed workout on Monday -> Thu becomes directive rest day!
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("""
+            INSERT INTO strava_activities (user_id, id, name, sport_type, start_date, moving_time_sec, suffer_score)
+            VALUES (?, 'mon_ride_done', 'Monday Sweet Spot', 'VirtualRide', ?, 2700, 58)
+        """, (self.user_id, f"{monday.isoformat()}T14:00:00Z"))
+        conn.commit()
+        conn.close()
+
+        outlook_after_ride = build_preference_aligned_outlook_days(
+            today=tuesday,
+            today_recovery=74,
+            today_strain=4.0,
+            workout_strain=0.0,
+            is_today=False,
+            is_yesterday=True,
+            has_trained_today=False,
+            session_summary={},
+            ftp=250,
+            program={"phase": "Build Phase"},
+        )
+        thu_after_ride = outlook_after_ride[1]
+        self.assertTrue(thu_after_ride.get("is_directive_rest"))
+        self.assertEqual(thu_after_ride["duration_min"], 0)
+
+    def test_monday_outlook_shifts_directive_rest_to_tuesday_if_thursday_has_planned_ride(self):
+        """
+        If the athlete explicitly scheduled a workout on Thursday in Coach Chat,
+        the Monday 3-day outlook places the Mon-Thu directive rest day on Tuesday instead.
+        """
+        from app.services.review_coach import build_preference_aligned_outlook_days
+        from app.services.forecast_service import save_athlete_planned_session
+        monday = datetime.date(2026, 12, 7)
+        thursday_iso = datetime.date(2026, 12, 10).isoformat()
+        set_setting("coaching_preferences", {
+            "directives": ["Have one rest day out of Monday, Tuesday, Wednesday, Thursday."]
+        }, user_id=self.user_id)
+
+        save_athlete_planned_session(thursday_iso, {
+            "title": "45-Min Threshold Intervals",
+            "duration_min": 45,
+            "estimated_tss": 55,
+            "is_rest": False,
+        }, user_id=self.user_id)
+
+        outlook = build_preference_aligned_outlook_days(
+            today=monday,
+            today_recovery=78,
+            today_strain=4.0,
+            workout_strain=0.0,
+            is_today=False,
+            is_yesterday=False,
+            has_trained_today=False,
+            session_summary={},
+            ftp=250,
+            program={"phase": "Build Phase"},
+        )
+        tue, thu = outlook[0], outlook[2]
+        self.assertTrue(tue.get("is_directive_rest"))
+        self.assertEqual(tue["duration_min"], 0)
+        self.assertFalse(thu.get("is_directive_rest"))
+        self.assertEqual(thu["duration_min"], 45)
+
+    def test_stale_thursday_directive_rest_forecast_pivots_when_tuesday_rest_was_taken(self):
+        """
+        If Monday's forecast saved Thursday as is_directive_rest=True, and the athlete ended up
+        taking Tuesday off and riding Wednesday, Thursday morning must pivot away from the stale
+        directive-rest forecast into a normal active workout.
+        """
+        monday = datetime.date(2026, 12, 7)
+        wednesday = datetime.date(2026, 12, 9)
+        thursday = datetime.date(2026, 12, 10)
+        set_setting("coaching_preferences", {
+            "directives": ["Have one rest day out of Monday, Tuesday, Wednesday, Thursday."]
+        }, user_id=self.user_id)
+
+        # Monday and Wednesday had rides; Tuesday was rested!
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("""
+            INSERT INTO strava_activities (user_id, id, name, sport_type, start_date, moving_time_sec, suffer_score)
+            VALUES (?, 'mon_r', 'Mon Ride', 'VirtualRide', ?, 2700, 55),
+                   (?, 'wed_r', 'Wed Ride', 'VirtualRide', ?, 3600, 72)
+        """, (self.user_id, f"{monday.isoformat()}T14:00:00Z", self.user_id, f"{wednesday.isoformat()}T14:00:00Z"))
+        conn.commit()
+        conn.close()
+
+        # Stale Thursday forecast saved back on Monday
+        save_coach_forecast_plan(self.user_id, [{
+            "date_iso": thursday.isoformat(),
+            "title": "Rest Day or Easy Spin",
+            "duration_min": 0,
+            "estimated_tss": 0,
+            "projected_recovery": 78,
+            "projected_zone": "green",
+            "focus_area": "Rest & Recovery",
+            "is_directive_rest": True,
+            "intervals": [],
+        }])
+
+        workout = build_adaptive_workout_local(
+            recovery_score=76,
+            hrv_rmssd=62.0,
+            sleep_score=86,
+            recent_volume_hours=4.0,
+            recent_high_intensity=False,
+            target_duration_min=45,
+            ftp=250,
+            yesterday_tss=70,
+            yesterday_strain=12.0,
+            target_date=thursday,
+        )
+        self.assertNotEqual(workout["option_type"], "rest")
+        self.assertEqual(workout["duration_minutes"], 45)
+        self.assertIn("weekly rest-day directive was already satisfied", workout["ai_rationale"])
+
 
 if __name__ == "__main__":
     unittest.main()
+

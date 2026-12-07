@@ -535,6 +535,82 @@ def build_preference_aligned_outlook_days(
 
     is_travel_recovery = bool(get_setting("travel_recovery_week_active", False, user_id=uid))
 
+    # Proactive weekly directive rest-day placement inside the 3-day outlook:
+    # When the athlete has a weekly rest-day quota (e.g. 'one of Mon/Tue/Wed/Thu as an additional rest day')
+    # and has not yet taken a rest day among those candidates this week, ensure the 3-day forecast
+    # schedules one rest day when the remaining candidate window closes inside the 3-day outlook.
+    planned_directive_rest_iso: Optional[str] = None
+    if (
+        not is_travel_recovery
+        and not must_rest_days
+        and len(rest_quota_status.get("rest_days_taken_in_candidates", [])) == 0
+    ):
+        weekday_keys = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+        week_monday = today - datetime.timedelta(days=today.weekday())
+        today_iso_str = today.isoformat()
+        today_cfg = get_day_target_config(today, ref_date=today)
+        today_chat_plan = planned_sessions.get(today_iso_str) if isinstance(planned_sessions, dict) else None
+        today_is_planned_rest = bool(
+            today_cfg.get("is_default_rest")
+            or today_cfg.get("is_directive_rest")
+            or (
+                isinstance(today_chat_plan, dict)
+                and (
+                    today_chat_plan.get("is_rest")
+                    or int(today_chat_plan.get("duration_min") or 0) == 0
+                )
+            )
+        )
+
+        if has_trained_today or not today_is_planned_rest:
+            cand_days = list(rest_quota_status.get("candidate_days") or [])
+            future_cand_entries = []
+            for w in cand_days:
+                if w in weekday_keys:
+                    c_dt = week_monday + datetime.timedelta(days=weekday_keys.index(w))
+                    if c_dt > today:
+                        future_cand_entries.append((w, c_dt))
+
+            outlook_date_to_offset = {
+                (today + datetime.timedelta(days=o)): o for o in (1, 2, 3)
+            }
+            if future_cand_entries:
+                last_cand_dt = max(dt for _, dt in future_cand_entries)
+                if last_cand_dt in outlook_date_to_offset:
+                    already_rest_in_outlook = False
+                    open_candidates = []
+                    for w, c_dt in future_cand_entries:
+                        if c_dt not in outlook_date_to_offset:
+                            continue
+                        off = outlook_date_to_offset[c_dt]
+                        c_iso = c_dt.isoformat()
+                        c_plan = planned_sessions.get(c_iso) if isinstance(planned_sessions, dict) else None
+                        c_ovr = feedback_overrides.get(off)
+                        if isinstance(c_plan, dict):
+                            if c_plan.get("is_rest") or int(c_plan.get("duration_min") or 0) == 0:
+                                already_rest_in_outlook = True
+                                break
+                            continue
+                        if isinstance(c_ovr, dict):
+                            if c_ovr.get("type") in ("rest", "zone_2_or_rest") or int(c_ovr.get("duration_min") or 0) == 0:
+                                already_rest_in_outlook = True
+                                break
+                            continue
+                        if active_target_plan and active_target_plan.get("target_date") == c_iso:
+                            continue
+                        sched_w = weekly_schedule.get(w, DEFAULT_COACHING_PREFERENCES["weekly_schedule"].get(w, {}))
+                        is_pref_rest_cand = bool(sched_w.get("is_rest_candidate", False))
+                        open_candidates.append((w, c_dt, off, recoveries[off - 1], is_pref_rest_cand))
+
+                    if not already_rest_in_outlook and open_candidates:
+                        preferred = [c for c in open_candidates if c[4]] or open_candidates
+                        low_rec = [c for c in preferred if c[3] < 50]
+                        if low_rec:
+                            chosen = min(low_rec, key=lambda c: (c[3], c[1]))
+                        else:
+                            chosen = max(preferred, key=lambda c: c[1])
+                        planned_directive_rest_iso = chosen[1].isoformat()
+
     for offset in [1, 2, 3]:
         target_date = today + datetime.timedelta(days=offset)
         rec_est = recoveries[offset - 1]
@@ -548,12 +624,16 @@ def build_preference_aligned_outlook_days(
         min_dur = cfg.get("min_duration_min", 35)
         max_dur = cfg.get("max_duration_min", 45)
         preferred_dur = cfg.get("preferred_duration_min", 45)
+        tgt_iso = target_date.isoformat()
         same_week = (target_date.isocalendar()[:2] == today.isocalendar()[:2])
-        is_directive_rest = (same_week and (w_key in must_rest_days)) or cfg.get("is_directive_rest", False)
+        is_directive_rest = (
+            (same_week and (w_key in must_rest_days))
+            or cfg.get("is_directive_rest", False)
+            or (tgt_iso == planned_directive_rest_iso)
+        )
         is_default_rest = (cfg.get("is_default_rest", False) and not is_directive_rest) or (w_key == "saturday")
         mode = cfg.get("mode", "indoor_priority")
 
-        tgt_iso = target_date.isoformat()
         has_specific_planned_session = bool(planned_sessions and tgt_iso in planned_sessions)
 
         # CASE -1: Travel & Recovery Deload Week Active (when no explicit session is scheduled for this date)
@@ -648,12 +728,17 @@ def build_preference_aligned_outlook_days(
             outlook_days.append(item)
             continue
 
-        # CASE 0: Directive-Mandated Rest / Easy Day (e.g. Thursday when Mon/Tue/Wed workouts were logged)
+        # CASE 0: Directive-Mandated Rest / Easy Day (e.g. Thursday when Mon/Tue/Wed workouts are planned/logged)
         if is_directive_rest:
+            supercomp_tail = (
+                "to allow cellular supercompensation before Friday's ride."
+                if w_key == "thursday"
+                else "to satisfy your weekly rest-day directive and support cellular supercompensation for the rest of the week."
+            )
             desc = (
                 f"Expected Recovery: ~{max(78, rec_est)}% (Supercompensation). "
                 f"Per your forward directive, {day_name} is recommended as a full rest day or gentle active recovery spin "
-                f"(<55% FTP, <{int(ftp * 0.55)}W, ~15 Low XSS) to allow cellular supercompensation before Friday's ride."
+                f"(<55% FTP, <{int(ftp * 0.55)}W, ~15 Low XSS) {supercomp_tail}"
             )
             item = {
                 "day_offset": offset,
@@ -677,6 +762,8 @@ def build_preference_aligned_outlook_days(
                 "ai_rationale": desc,
                 "description": desc
             }
+            if offset < 3:
+                recoveries[offset] = min(88, recoveries[offset] + 8)
 
         # CASE A: Dedicated Rest Day (e.g. Saturday)
         elif is_default_rest or mode == "rest_day":
@@ -2097,7 +2184,7 @@ def build_daily_review_and_outlook_local(
         }
     }
 
-DEBRIEF_CACHE_VERSION = 6
+DEBRIEF_CACHE_VERSION = 7
 
 
 def _build_debrief_activity_signature(

@@ -3,6 +3,14 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.31.2] - 2026-12-07
+### Fixed
+- **Proactive Mon–Thu Directive Rest-Day Placement in 3-Day Forecast**:
+  - Updated [`build_preference_aligned_outlook_days()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/review_coach.py) so that when the athlete has not yet taken their weekly directive rest day (e.g., `"one rest day out of Monday, Tuesday, Wednesday, Thursday"`) and today is an active training day, the 3-day forecast proactively schedules one rest day inside the remaining Mon–Thu candidate window (preferring a fatigued candidate `<50%` recovery, or otherwise Thursday right before Friday's 60+ min ride while preserving Wednesday's 60+ min session and respecting Coach Chat plans). Bumped `DEBRIEF_CACHE_VERSION` to `7` so cached daily debriefs refresh automatically.
+  - Expanded directive parsing in [`get_weekday_rest_quota_and_status()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/preferences_service.py) to match both `"one of Mon/Tue/Wed/Thu as a rest day"` and `"one rest day out of Monday, Tuesday, Wednesday, Thursday"` phrasings.
+  - Added Guard 2A in [`build_adaptive_workout_local()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py) to automatically pivot away from a previously forecasted directive rest day (e.g. Thursday) if the athlete ended up taking their weekday rest day earlier in the week (e.g. Tuesday).
+  - Added regression tests in [`test_missed_workout_rest_day_fix.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_missed_workout_rest_day_fix.py).
+
 ## [2.31.1] - 2026-12-07
 ### Changed
 - **Continuous Physiological FTP Test Readiness Scoring**:
