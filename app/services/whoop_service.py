@@ -174,7 +174,9 @@ def get_trailing_whoop_stats(days: int = 7, user_id: Optional[str] = None) -> Di
     w_sum = sum(weights)
     recent_weighted_strain = round(sum(s * w for s, w in zip(strains, weights)) / w_sum, 1)
 
-    yesterday_strain = round(strains[0], 1) if strains else 0.0
+    yesterday_iso = (get_athlete_date(uid) - datetime.timedelta(days=1)).isoformat()
+    yest_rec = next((r for r in completed_days if str(r.get("date") or "")[:10] == yesterday_iso), None)
+    yesterday_strain = round(float(yest_rec["day_strain"] or 0.0), 1) if yest_rec else 0.0
 
     # Analyze load concentration across the 7-day cycle
     if yesterday_strain >= 14.0 or (avg_strain > 0 and yesterday_strain >= avg_strain * 1.25):
@@ -291,23 +293,28 @@ def fetch_latest_whoop_metrics(user_id: Optional[str] = None) -> Dict[str, Any]:
     for idx, cycle in enumerate(cycle_records):
         cid = cycle.get("id")
         strain = round(float(cycle.get("score", {}).get("strain", 0.0) or 0.0), 1)
-        
-        # Primary date: (today - idx days)
-        cycle_date = (get_athlete_date(user_id=uid) - datetime.timedelta(days=idx)).isoformat()
-        
+        is_completed_cycle = bool(cycle.get("end"))
+        parsed_start_date = parse_whoop_iso_date(cycle.get("start"), tz)
+
+        # Primary date: (today - idx days), unless idx == 0 is already a completed prior-day cycle
+        if idx == 0 and is_completed_cycle and parsed_start_date and parsed_start_date < today_iso:
+            cycle_date = parsed_start_date
+        else:
+            cycle_date = (get_athlete_date(user_id=uid) - datetime.timedelta(days=idx)).isoformat()
+
         # Cross-reference with matching recovery if available
         rec = rec_by_cycle.get(cid)
         if rec and rec.get("created_at"):
             parsed_rec_date = parse_whoop_iso_date(rec.get("created_at"), tz)
             if parsed_rec_date:
-                if idx == 0:
+                if idx == 0 and not (is_completed_cycle and parsed_rec_date < today_iso):
                     cycle_date = today_iso
                 elif parsed_rec_date != today_iso:
                     cycle_date = parsed_rec_date
 
         if cycle_date:
             day_entry = get_or_create_day(cycle_date)
-            if idx == 0 or day_entry["day_strain"] is None:
+            if (idx == 0 and cycle_date == today_iso) or day_entry["day_strain"] is None:
                 day_entry["day_strain"] = strain
 
     # Map sleeps

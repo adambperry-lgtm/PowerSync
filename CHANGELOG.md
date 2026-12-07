@@ -3,6 +3,16 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.29.13] - 2026-12-07
+### Fixed
+- **Missed-Workout Adaptation & Stale Rest-Day Guard in Workout Generator**:
+  - Added [`did_miss_prior_scheduled_workout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/forecast_service.py) to detect when yesterday's planned or scheduled training session (such as Sunday's long ride) was missed (`0` TSS logged and no high daytime strain).
+  - Fixed [`generate_workout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py) and [`build_adaptive_workout_local()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py) so a forecasted `0`-minute rest day on a non-rest weekday no longer short-circuits Section `0A` (`duration == 0`) before Section `0E` Forecast Continuity Integration can validate morning recovery and missed prior workouts.
+  - Updated Section `0E` in [`build_adaptive_workout_local()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py) to automatically pivot away from forecasted rest or `"Active Recovery or Rest"` days (and stale Travel & Recovery rest forecasts) into a recovery-calibrated active workout whenever yesterday's scheduled workout was missed.
+  - Fixed stale prior-day Whoop `day_strain` leakage in [`generate_workout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py), [`generate_outdoor_recommendation()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py), [`get_trailing_whoop_stats()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/whoop_service.py), and [`fetch_latest_whoop_metrics()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/whoop_service.py) so completed prior-day cycles never falsely trigger `"Daily Target Achieved — Rest & Recovery"` on a fresh morning.
+  - Fixed mock Strava fallback when a connected athlete has zero recent rides in [`generate_workout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py) and [`get_strava_trailing_stats()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/strava_service.py), date-scoped `USER_WORKOUT_CACHE` across calendar days, scoped directive rest quotas in [`preferences_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/preferences_service.py) and [`review_coach.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/review_coach.py) to the same ISO week without forcing rest on a 0-day streak, and pruned stale travel rest forecasts in [`plan_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/plan_service.py).
+  - Added regression coverage in [`test_missed_workout_rest_day_fix.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_missed_workout_rest_day_fix.py).
+
 ## [2.29.12] - 2026-12-04
 ### Fixed
 - **Top-Right Collapse Button Pinning on Collapsible Panels**:

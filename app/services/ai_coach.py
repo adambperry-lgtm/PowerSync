@@ -193,7 +193,7 @@ def build_adaptive_workout_local(
         pref_d = day_cfg.get("preferred_duration_min", 45)
         duration = pref_d if pref_d > 0 else 45
 
-    is_scheduled_rest_day = wants_rest_note or wants_rest_pill or ((is_default_rest or is_dir_rest or duration == 0) and not has_explicit_override)
+    is_scheduled_rest_day = wants_rest_note or wants_rest_pill or ((is_default_rest or is_dir_rest) and not has_explicit_override)
     
     if is_scheduled_rest_day:
         title = "Rest Day or Easy Spin" if is_dir_rest and not (wants_rest_note or wants_rest_pill) else "Rest & Recovery"
@@ -226,6 +226,10 @@ def build_adaptive_workout_local(
         workout_obj["zwo_content"] = generate_zwo_xml(workout_obj, ftp)
         workout_obj["intervals_icu_text"] = generate_intervals_icu_text(workout_obj)
         return enrich_workout_strain(workout_obj, ftp)
+
+    if duration is None or duration <= 0:
+        pref_d = day_cfg.get("preferred_duration_min", 45)
+        duration = pref_d if pref_d > 0 else 45
 
     # 0B. Check if athlete already trained today or reached target daily strain
     cur_eval_date = target_date or get_athlete_date()
@@ -581,22 +585,58 @@ def build_adaptive_workout_local(
     # Check if there is an active 3-day forward forecast stored for this date
     cur_date_iso = (target_date or get_athlete_date()).isoformat()
     uid = get_current_user_id()
-    from app.services.forecast_service import get_forecast_for_date, is_forecast_valid_for_recovery
+    from app.services.forecast_service import (
+        get_forecast_for_date,
+        is_forecast_valid_for_recovery,
+        did_miss_prior_scheduled_workout,
+    )
     forecast = get_forecast_for_date(cur_date_iso, user_id=uid)
     forecast_divergence_note = ""
 
     if forecast and not (note_clean and not wants_rest_note):
+        f_title = forecast.get("title") or "Endurance Session"
+        orig_f_dur = int(forecast.get("duration_min") if forecast.get("duration_min") is not None else duration)
+        f_focus = forecast.get("focus_area") or forecast.get("focus") or "Structured Training"
+        f_tss = int(forecast.get("estimated_tss") or int(orig_f_dur * 0.75))
+        f_intervals = list(forecast.get("intervals") or [])
+        f_rationale = forecast.get("ai_rationale") or forecast.get("description") or ""
+        f_title_lower = f_title.lower()
+        f_focus_lower = str(f_focus).lower()
+        is_forecast_rest = bool(orig_f_dur == 0 or forecast.get("is_directive_rest") or forecast.get("is_default_rest"))
+        is_forecast_rest_or_easy = bool(
+            is_forecast_rest
+            or "or rest" in f_title_lower
+            or "rest day" in f_title_lower
+            or "rest & recovery" in f_focus_lower
+            or "recovery or rest" in f_focus_lower
+        )
+
         is_valid, validation_msg = is_forecast_valid_for_recovery(forecast, recovery_score)
+
+        # Guard 1: Clear stale Travel & Recovery rest forecasts once travel mode is no longer active
+        if is_forecast_rest_or_easy and ("travel" in f_title_lower) and not is_travel_recovery:
+            is_valid = False
+            forecast_divergence_note = (
+                f"⚡ Forecast Adapted: Travel & Recovery Week is no longer active, so today pivots from stale "
+                f"'{f_title}' into an active training session aligned with your {recovery_score}% Whoop recovery. "
+            )
+        # Guard 2: Do not force a forecasted rest/recovery day if yesterday's scheduled workout was missed
+        elif is_valid and is_forecast_rest_or_easy and not has_explicit_override and recovery_score >= 34:
+            missed_yesterday, missed_reason = did_miss_prior_scheduled_workout(
+                cur_eval_date,
+                yesterday_tss=yesterday_tss,
+                yesterday_strain=yesterday_strain,
+                user_id=uid,
+            )
+            if missed_yesterday:
+                is_valid = False
+                forecast_divergence_note = (
+                    f"⚡ Forecast Adapted: {missed_reason} (0 TSS logged yesterday), so today pivots from forecasted "
+                    f"'{f_title}' into an active training session aligned with your {recovery_score}% Whoop recovery. "
+                )
+
         if is_valid:
             # The forecast assumptions hold true! Select the promised workout archetype and structure.
-            f_title = forecast.get("title") or "Endurance Session"
-            orig_f_dur = int(forecast.get("duration_min") if forecast.get("duration_min") is not None else duration)
-            f_focus = forecast.get("focus_area") or forecast.get("focus") or "Structured Training"
-            f_tss = int(forecast.get("estimated_tss") or int(orig_f_dur * 0.75))
-            f_intervals = list(forecast.get("intervals") or [])
-            f_rationale = forecast.get("ai_rationale") or forecast.get("description") or ""
-            is_forecast_rest = bool(orig_f_dur == 0 or forecast.get("is_directive_rest") or forecast.get("is_default_rest"))
-
             # Check if forecast prescribed rest or active recovery
             if is_forecast_rest and not has_explicit_override:
                 workout_obj = {
@@ -652,12 +692,17 @@ def build_adaptive_workout_local(
                     workout_obj["intervals_icu_text"] = generate_intervals_icu_text(workout_obj)
                 return enrich_workout_strain(workout_obj, ftp)
         else:
-            # Assumptions diverged (e.g. forecast anticipated Green 75% but athlete woke up Red 28%)
-            forecast_divergence_note = (
-                f"⚡ Forecast Adapted: Morning Whoop recovery ({recovery_score}%) diverged from projected "
-                f"{forecast.get('projected_recovery')}% ({validation_msg}). "
-                f"Pivoting today's session from forecasted '{forecast.get('title')}' to align with your actual physiological readiness. "
-            )
+            # Assumptions diverged (e.g. forecast anticipated Green 75% but athlete woke up Red 28%,
+            # or yesterday's expected workout was missed)
+            if not forecast_divergence_note:
+                forecast_divergence_note = (
+                    f"⚡ Forecast Adapted: Morning Whoop recovery ({recovery_score}%) diverged from projected "
+                    f"{forecast.get('projected_recovery')}% ({validation_msg}). "
+                    f"Pivoting today's session from forecasted '{forecast.get('title')}' to align with your actual physiological readiness. "
+                )
+            if duration is None or duration <= 0:
+                pref_d = day_cfg.get("preferred_duration_min", 45)
+                duration = pref_d if pref_d > 0 else 45
 
     # 1. Whoop Red Zone (< 34%)
     if recovery_score < 34:

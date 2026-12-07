@@ -202,31 +202,31 @@ def get_weekday_rest_quota_and_status(ref_date: Optional[datetime.date] = None) 
         candidate_days = ["monday", "tuesday", "thursday"]
         matched_directive = "Saturday is a dedicated rest day; plus one of Mon/Tue/Thu as an additional rest day."
 
-    # 2. Query activities from Sunday prior through today
+    # 2. Query activities from prior Saturday/Sunday through today (1-day buffer for UTC->local evening rides)
     from app.database import get_db_connection, get_setting, get_current_user_id
-    strava_tokens = get_setting("strava_tokens", None)
+    uid = get_current_user_id()
+    strava_tokens = get_setting("strava_tokens", None, user_id=uid)
+    query_start = (sunday_prior - datetime.timedelta(days=1)).isoformat()
     activities = []
-    if strava_tokens:
-        uid = get_current_user_id()
-        conn = get_db_connection()
-        c = conn.cursor()
-        c.execute("""
-            SELECT id, name, start_date, moving_time_sec, suffer_score
-            FROM strava_activities
-            WHERE user_id = ? AND date(start_date) >= date(?)
-            ORDER BY start_date ASC
-        """, (uid, sunday_prior.isoformat()))
-        activities = [dict(r) for r in c.fetchall()]
-        conn.close()
-    else:
+    conn = get_db_connection()
+    c = conn.cursor()
+    c.execute("""
+        SELECT user_id, id, name, sport_type, start_date, moving_time_sec, suffer_score, raw_json
+        FROM strava_activities
+        WHERE user_id = ? AND date(start_date) >= date(?)
+        ORDER BY start_date ASC
+    """, (uid, query_start))
+    activities = [dict(r) for r in c.fetchall()]
+    conn.close()
+    if not activities and not strava_tokens:
         from app.services.mock_data import get_mock_strava_activities
         activities = get_mock_strava_activities()
 
     from app.services.strava_service import resolve_strava_local_start
     acts_by_date = {}
     for a in activities:
-        act_uid = a.get("user_id") if isinstance(a, dict) else None
-        local_s = resolve_strava_local_start(a, user_id=act_uid) or a.get("start_date", "")
+        act_uid = a.get("user_id") if isinstance(a, dict) else uid
+        local_s = resolve_strava_local_start(a, user_id=act_uid or uid) or a.get("start_date", "")
         d_str = local_s[:10]
         if d_str:
             acts_by_date.setdefault(d_str, []).append(a)
@@ -277,6 +277,18 @@ def get_weekday_rest_quota_and_status(ref_date: Optional[datetime.date] = None) 
     sun_str = sunday_prior.isoformat()
     had_sunday_prior = (sun_str in acts_by_date and any((a.get("moving_time_sec") or 0) >= 600 or (a.get("suffer_score") or 0) > 0 for a in acts_by_date[sun_str]))
 
+    # Check if yesterday was a scheduled non-rest training day that was missed
+    yesterday_obj = today - datetime.timedelta(days=1)
+    yesterday_iso = yesterday_obj.isoformat()
+    had_yesterday_workout = (
+        yesterday_iso in acts_by_date
+        and any((a.get("moving_time_sec") or 0) >= 600 or (a.get("suffer_score") or 0) > 0 for a in acts_by_date[yesterday_iso])
+    )
+    y_wkey = weekday_keys[yesterday_obj.weekday()]
+    y_sched = prefs.get("weekly_schedule", {}).get(y_wkey, DEFAULT_COACHING_PREFERENCES["weekly_schedule"][y_wkey])
+    yesterday_was_default_rest = bool(y_sched.get("is_default_rest", False) or y_sched.get("mode") == "rest_day")
+    missed_yesterday_training = (not had_yesterday_workout) and (not yesterday_was_default_rest)
+
     # Remaining candidate days in current week:
     # A candidate day is still open/pending if it is in the future (> today),
     # or if it is today and the athlete has not logged a workout yet today.
@@ -287,8 +299,12 @@ def get_weekday_rest_quota_and_status(ref_date: Optional[datetime.date] = None) 
     ]
 
     must_rest_days = []
-    if len(rest_days_taken_in_candidates) == 0:
-        if len(remaining_candidates) == 1:
+    if len(rest_days_taken_in_candidates) == 0 and len(remaining_candidates) == 1:
+        sole_cand = remaining_candidates[0]
+        sole_cand_date = monday + datetime.timedelta(days=weekday_keys.index(sole_cand))
+        has_accumulated_streak = (len(worked_out_in_candidates) > 0 or had_sunday_prior)
+        # Never mandate today as a directive rest day on a 0-day streak or immediately after a missed training day
+        if has_accumulated_streak and not (sole_cand_date == today and missed_yesterday_training):
             must_rest_days = list(remaining_candidates)
 
     completed_streak_text = (
@@ -331,10 +347,11 @@ def get_day_target_config(target_date: Optional[datetime.date] = None, ref_date:
     wc = prefs.get("warmup_cooldown", DEFAULT_COACHING_PREFERENCES["warmup_cooldown"])
     intervals = prefs.get("interval_preferences", DEFAULT_COACHING_PREFERENCES["interval_preferences"])
 
-    # Check weekly rest directive quota from the perspective of today's completed workouts
+    # Check weekly rest directive quota from the perspective of today's completed workouts (same ISO week only)
     eval_date = ref_date or (d if d <= get_athlete_date() else get_athlete_date())
     status = get_weekday_rest_quota_and_status(ref_date=eval_date)
-    is_directive_rest = (w_key in status.get("must_rest_days", []))
+    same_iso_week = (d.isocalendar()[:2] == eval_date.isocalendar()[:2])
+    is_directive_rest = same_iso_week and (w_key in status.get("must_rest_days", []))
 
     if is_directive_rest:
         return {

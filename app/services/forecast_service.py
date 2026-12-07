@@ -80,6 +80,104 @@ def is_forecast_valid_for_recovery(forecast: Dict[str, Any], actual_recovery: in
 
     return False, f"Recovery shifted from {projected_zone.upper()} ({projected_recovery}%) to {actual_zone.upper()} ({actual_recovery}%)"
 
+
+def did_miss_prior_scheduled_workout(
+    target_date: datetime.date,
+    yesterday_tss: int = 0,
+    yesterday_strain: float = 0.0,
+    user_id: Optional[str] = None,
+) -> Tuple[bool, str]:
+    """
+    Determines whether the day immediately before `target_date` (e.g., Sunday before Monday)
+    was a scheduled/planned training day that the athlete missed (0 workout load logged and
+    no high physiological day strain).
+
+    Used to prevent stale rest/recovery forecasts or directive rest quotas from forcing
+    back-to-back rest days when the athlete already had an unintended off day yesterday.
+    """
+    uid = user_id or get_current_user_id()
+    yesterday = target_date - datetime.timedelta(days=1)
+    yesterday_iso = yesterday.isoformat()
+    yesterday_name = yesterday.strftime("%A")
+
+    # 1. If the athlete logged TSS or significant physiological strain yesterday, they did NOT miss it.
+    if (yesterday_tss or 0) > 0:
+        return False, ""
+    if float(yesterday_strain or 0.0) >= 12.5:
+        return False, ""
+
+    # Check persisted Strava activities for yesterday in athlete's local timezone
+    try:
+        from app.database import get_db_connection, resolve_strava_local_start
+        window_start = (yesterday - datetime.timedelta(days=1)).isoformat()
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("""
+            SELECT user_id, id, name, sport_type, start_date, moving_time_sec, suffer_score, raw_json
+            FROM strava_activities
+            WHERE user_id = ? AND date(start_date) >= date(?)
+            ORDER BY start_date DESC
+            LIMIT 20
+        """, (uid, window_start))
+        rows = c.fetchall()
+        conn.close()
+        for r in rows:
+            act = dict(r)
+            local_s = resolve_strava_local_start(act, user_id=uid) or str(act.get("start_date") or "")
+            if local_s[:10] == yesterday_iso:
+                if (act.get("moving_time_sec") or 0) >= 600 or (act.get("suffer_score") or 0) > 0:
+                    return False, ""
+    except Exception:
+        pass
+
+    # 2. Check whether yesterday was expected to be a training day (not a planned/dedicated rest day).
+    # Priority: explicit Coach Chat plan > stored forecast > weekly schedule preferences.
+    planned_sessions = get_athlete_planned_sessions(user_id=uid)
+    y_plan = planned_sessions.get(yesterday_iso) if isinstance(planned_sessions, dict) else None
+    if isinstance(y_plan, dict):
+        y_title = str(y_plan.get("title") or "")
+        y_is_rest = bool(
+            y_plan.get("is_rest")
+            or int(y_plan.get("duration_min") or 0) == 0
+            or any(k in y_title.lower() for k in ("rest", "day off", "off day", "skip"))
+        )
+        if y_is_rest:
+            return False, ""
+        return True, f"Yesterday's planned {yesterday_name} session ('{y_title or 'Workout'}') was missed"
+
+    y_forecast = get_forecast_for_date(yesterday_iso, user_id=uid)
+    if isinstance(y_forecast, dict):
+        y_f_dur = int(y_forecast.get("duration_min") or 0)
+        y_f_title = str(y_forecast.get("title") or "")
+        y_f_rest = bool(
+            y_f_dur == 0
+            or y_forecast.get("is_default_rest")
+            or y_forecast.get("is_directive_rest")
+        )
+        if y_f_rest:
+            return False, ""
+        if y_f_dur >= 25:
+            return True, f"Yesterday's scheduled {yesterday_name} workout ('{y_f_title or 'Session'}') was missed"
+
+    # Fall back to weekly schedule preferences for yesterday's weekday
+    try:
+        from app.services.preferences_service import get_coaching_preferences, DEFAULT_COACHING_PREFERENCES
+        weekday_keys = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+        y_wkey = weekday_keys[yesterday.weekday()]
+        prefs = get_coaching_preferences()
+        sched = prefs.get("weekly_schedule", {}).get(y_wkey, DEFAULT_COACHING_PREFERENCES["weekly_schedule"][y_wkey])
+        is_y_default_rest = bool(
+            sched.get("is_default_rest", False)
+            or sched.get("mode") == "rest_day"
+            or int(sched.get("preferred_duration_min") or 0) == 0
+        )
+        if is_y_default_rest:
+            return False, ""
+        return True, f"Yesterday's scheduled {yesterday_name} workout was missed"
+    except Exception:
+        return False, ""
+
+
 def save_athlete_planned_session(date_iso: str, plan_data: Dict[str, Any], user_id: Optional[str] = None) -> None:
     """
     Saves an athlete's upcoming planned session (communicated via Coach Chat or target plans)

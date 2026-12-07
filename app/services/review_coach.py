@@ -542,13 +542,14 @@ def build_preference_aligned_outlook_days(
         date_relative = "Tomorrow" if offset == 1 else f"Day +{offset}"
         date_formatted = target_date.strftime("%a, %b %-d")
 
-        cfg = get_day_target_config(target_date)
+        cfg = get_day_target_config(target_date, ref_date=today)
         w_key = cfg.get("weekday_key", "")
         day_name = cfg.get("day_name", w_key.capitalize())
         min_dur = cfg.get("min_duration_min", 35)
         max_dur = cfg.get("max_duration_min", 45)
         preferred_dur = cfg.get("preferred_duration_min", 45)
-        is_directive_rest = (w_key in must_rest_days) or cfg.get("is_directive_rest", False)
+        same_week = (target_date.isocalendar()[:2] == today.isocalendar()[:2])
+        is_directive_rest = (same_week and (w_key in must_rest_days)) or cfg.get("is_directive_rest", False)
         is_default_rest = (cfg.get("is_default_rest", False) and not is_directive_rest) or (w_key == "saturday")
         mode = cfg.get("mode", "indoor_priority")
 

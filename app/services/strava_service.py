@@ -493,8 +493,8 @@ def get_strava_trailing_stats(activities: Optional[List[Dict[str, Any]]] = None,
     """
     import math
     uid = user_id or get_current_user_id()
+    strava_tokens = get_setting("strava_tokens", None, user_id=uid)
     if activities is None:
-        strava_tokens = get_setting("strava_tokens", None, user_id=uid)
         if strava_tokens:
             conn = get_db_connection()
             c = conn.cursor()
@@ -506,8 +506,23 @@ def get_strava_trailing_stats(activities: Optional[List[Dict[str, Any]]] = None,
             activities = []
 
     if not activities:
-        from app.services.mock_data import get_mock_weekly_stats
-        return get_mock_weekly_stats()
+        if not strava_tokens:
+            from app.services.mock_data import get_mock_weekly_stats
+            return get_mock_weekly_stats()
+        return {
+            "total_hours": 0.0,
+            "total_distance_km": 0.0,
+            "total_distance_miles": 0.0,
+            "total_elevation_m": 0,
+            "total_elevation_ft": 0,
+            "total_tss": 0,
+            "acute_weighted_tss": 0,
+            "yesterday_tss": 0,
+            "yesterday_hours": 0.0,
+            "load_profile": "Evenly Distributed",
+            "form_status": "Fresh & Rested",
+            "form_description": "No recent cycling load logged over the past 7 days.",
+        }
 
     today = get_athlete_date(uid)
     ftp = int(get_setting("athlete_ftp", 250, user_id=uid) or 250)

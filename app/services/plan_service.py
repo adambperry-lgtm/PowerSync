@@ -564,14 +564,27 @@ def execute_clear_plan(user_id: Optional[str] = None, is_recovery_week: bool = T
     except Exception:
         athlete_ftp = 250
 
+    today_dt = get_athlete_date(uid)
+    if is_recovery_week:
+        clear_target_dur = 0
+    else:
+        from app.services.preferences_service import get_day_target_config
+        d_cfg = get_day_target_config(today_dt)
+        if d_cfg.get("is_default_rest") or d_cfg.get("is_directive_rest"):
+            clear_target_dur = 0
+        else:
+            p_dur = d_cfg.get("preferred_duration_min", 45)
+            clear_target_dur = p_dur if p_dur > 0 else 45
+
     bundle = build_workout_bundle(
         recovery_score=rec_score,
         hrv_rmssd=hrv_val,
         sleep_score=sleep_sc,
         recent_volume_hours=4.5,
         recent_high_intensity=False,
-        target_duration_min=0,
-        ftp=athlete_ftp
+        target_duration_min=clear_target_dur,
+        ftp=athlete_ftp,
+        target_date=today_dt
     )
 
     primary_w = bundle["primary"]
@@ -589,7 +602,6 @@ def execute_clear_plan(user_id: Optional[str] = None, is_recovery_week: bool = T
     # 4. Generate refreshed restorative 3-day forecast
     refreshed_outlook = []
     try:
-        today_dt = get_athlete_date(uid)
         refreshed_outlook = build_preference_aligned_outlook_days(
             today=today_dt,
             today_recovery=rec_score,
@@ -649,10 +661,18 @@ def execute_clear_travel_recovery_week(user_id: Optional[str] = None) -> Dict[st
     uid = user_id or get_current_user_id()
     today_dt = get_athlete_date(uid)
 
-    # 1. Clear Travel & Recovery Week flags
+    # 1. Clear Travel & Recovery Week flags and any stale travel-rest entries in coach_forecast_plan
     set_setting("travel_recovery_week_active", False, user_id=uid)
     set_setting("travel_recovery_week_start", "", user_id=uid)
     set_setting("travel_recovery_week_notes", "", user_id=uid)
+    existing_fc = get_setting("coach_forecast_plan", {}, user_id=uid)
+    if isinstance(existing_fc, dict):
+        cleaned_fc = {
+            k: v for k, v in existing_fc.items()
+            if not (isinstance(v, dict) and "travel" in str(v.get("title") or "").lower())
+        }
+        if len(cleaned_fc) != len(existing_fc):
+            set_setting("coach_forecast_plan", cleaned_fc, user_id=uid)
 
     # 2. Retrieve Whoop recovery baseline & athlete FTP
     conn = get_db_connection()

@@ -148,6 +148,7 @@ class FuelingPlanRequest(BaseModel):
 # In-memory caches for active selection scoped by user_id
 USER_OPTIONS_CACHE: Dict[str, Dict[str, Dict[str, Any]]] = {}
 USER_WORKOUT_CACHE: Dict[str, Dict[str, Any]] = {}
+USER_WORKOUT_CACHE_DATE: Dict[str, str] = {}
 USER_OUTDOOR_OPTIONS: Dict[str, Dict[str, Dict[str, Any]]] = {}
 USER_OUTDOOR_CACHE: Dict[str, Dict[str, Any]] = {}
 
@@ -204,13 +205,15 @@ def generate_workout(req: WorkoutGenerateRequest):
                 pass
 
     if row:
+        row_date = str(row["date"] or "")[:10]
+        is_today_whoop = (row_date == today_iso)
+        today_strain = float(row["day_strain"] or 0.0) if is_today_whoop else 0.0
         whoop = {
             "recovery_score": int(row["recovery_score"] or 50),
             "hrv_rmssd": float(row["hrv_rmssd"] or 35.0),
             "sleep_performance": int(row["sleep_performance"] or 85),
-            "day_strain": float(row["day_strain"] or 0.0)
+            "day_strain": today_strain
         }
-        today_strain = float(row["day_strain"] or 0.0)
     else:
         whoop = get_mock_whoop_data()
         today_strain = float(whoop.get("day_strain", 0.0))
@@ -240,6 +243,8 @@ def generate_workout(req: WorkoutGenerateRequest):
 
     if rows:
         recent_acts = [dict(r) for r in rows]
+    elif strava_tokens:
+        recent_acts = []
     else:
         recent_acts = get_mock_strava_activities()
 
@@ -281,7 +286,7 @@ def generate_workout(req: WorkoutGenerateRequest):
     load_profile = strava_trailing.get("load_profile", "Evenly Distributed")
 
     # Retrieve trailing Whoop strain stats
-    if whoop_tokens:
+    if whoop_tokens or row:
         from app.services.whoop_service import get_trailing_whoop_stats
         trailing_stats = get_trailing_whoop_stats(days=7)
         trailing_7d_strain_avg = float(trailing_stats.get("trailing_7d_strain_avg", 0.0))
@@ -325,15 +330,22 @@ def generate_workout(req: WorkoutGenerateRequest):
         (has_explicit_duration and req.duration_min is not None and req.duration_min > 0)
     )
 
+    pref_dur = day_cfg.get("preferred_duration_min", 45)
+    fallback_dur = pref_dur if pref_dur > 0 else 45
+
     if wants_rest or (is_rest_day and not has_explicit_override):
         target_dur = 0
     elif has_explicit_duration and req.duration_min is not None and req.duration_min > 0:
         target_dur = req.duration_min
-    elif forecast_entry and forecast_entry.get("duration_min") is not None and not has_explicit_override:
+    elif (
+        forecast_entry
+        and forecast_entry.get("duration_min") is not None
+        and int(forecast_entry["duration_min"]) > 0
+        and not has_explicit_override
+    ):
         target_dur = int(forecast_entry["duration_min"])
     else:
-        pref_dur = day_cfg.get("preferred_duration_min", 45)
-        target_dur = pref_dur if pref_dur > 0 else 45
+        target_dur = fallback_dur
 
     # Generate bundle (Primary + 2 Alternatives) with dual-load modeling
     bundle = build_workout_bundle(
@@ -445,8 +457,9 @@ def generate_workout(req: WorkoutGenerateRequest):
     for opt in bundle["all_options"]:
         options_cache[opt["id"]] = opt
 
-    # Determine active workout: check if athlete had selected an alternative option
-    chosen_id = req.selected_option_id or workout_cache.get("id")
+    # Determine active workout: check if athlete had selected an alternative option today
+    cached_id = workout_cache.get("id") if USER_WORKOUT_CACHE_DATE.get(uid) == cur_date_iso else None
+    chosen_id = req.selected_option_id or cached_id
     if note_clean or wants_rest:
         active_workout = bundle["primary"]
         is_adapted = True
@@ -472,6 +485,7 @@ def generate_workout(req: WorkoutGenerateRequest):
 
     workout_cache.clear()
     workout_cache.update(active_workout)
+    USER_WORKOUT_CACHE_DATE[uid] = cur_date_iso
 
     # Persist explicit duration adjustment into coach_forecast_plan for target date so subsequent loads stay synced
     if has_explicit_duration and forecast_entry:
@@ -968,6 +982,7 @@ def generate_outdoor_recommendation(req: OutdoorRecommendRequest):
     whoop_tokens = get_setting("whoop_tokens", None)
     
     uid = get_current_user_id()
+    today_iso = get_athlete_date(uid).isoformat()
     today_strain = 0.0
     if whoop_tokens:
         conn = get_db_connection()
@@ -976,13 +991,14 @@ def generate_outdoor_recommendation(req: OutdoorRecommendRequest):
         row = c.fetchone()
         conn.close()
         if row:
+            row_date = str(row["date"] or "")[:10]
+            today_strain = float(row["day_strain"] or 0.0) if (row_date == today_iso) else 0.0
             whoop = {
                 "recovery_score": int(row["recovery_score"]),
                 "hrv_rmssd": float(row["hrv_rmssd"]),
                 "sleep_performance": int(row["sleep_performance"] or 85),
-                "day_strain": float(row["day_strain"] or 0.0)
+                "day_strain": today_strain
             }
-            today_strain = float(row["day_strain"] or 0.0)
         else:
             whoop = get_mock_whoop_data()
             today_strain = float(whoop.get("day_strain", 0.0))

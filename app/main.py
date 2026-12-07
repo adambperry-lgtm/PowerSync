@@ -147,9 +147,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.12",
-        "release_name": "Top-Right Collapse Button Layout Fix",
-        "build_date": "2026-12-04",
+        "version": "2.29.13",
+        "release_name": "Missed-Workout Rest-Day Adaptation & Stale Strain Guard",
+        "build_date": "2026-12-07",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -160,6 +160,16 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.29.13",
+                "date": "2026-12-07",
+                "title": "Missed-Workout Rest-Day Adaptation & Stale Strain Guard",
+                "items": [
+                    "Missed-Workout Forecast Pivot: Added missed prior-day workout detection so forecasted rest or 'Active Recovery or Rest' days (and 0-minute forecast entries) automatically adapt into an active workout when yesterday's scheduled session (e.g., Sunday) was missed.",
+                    "Stale Whoop Strain & Cycle Protection: Prevented prior-day Whoop day_strain and completed previous cycles from leaking into today's live strain and falsely triggering 'Daily Target Achieved — Rest & Recovery'.",
+                    "Rest-Quota & Cache Hygiene: Scoped weekly directive rest quotas strictly to the current ISO week without forcing rest on a 0-day streak, fixed empty-ride mock Strava fallbacks for connected athletes, and date-scoped workout option caching."
+                ]
+            },
             {
                 "version": "v2.29.12",
                 "date": "2026-12-04",
