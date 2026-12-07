@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.31.0",
-        "release_name": "Daily Training First Fast-Boot Pipeline",
+        "version": "2.31.1",
+        "release_name": "Continuous FTP Test Readiness Scoring & Apple Health Recovery Fallback",
         "build_date": "2026-12-07",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,16 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.31.1",
+                "date": "2026-12-07",
+                "title": "Continuous FTP Test Readiness Scoring & Apple Health Recovery Fallback",
+                "items": [
+                    "Continuous 4-Pillar Readiness Model: Replaced coarse step-function buckets in evaluate_ftp_test_readiness() with smooth physiological curves across Block Timing & Staleness, Progress/eFTP Proximity, Recovery + Sleep + 7d HRV Baseline, and Acute Fatigue Clearance so daily scores accurately track day-to-day changes instead of snapping repeatedly to 77/100.",
+                    "Apple Health Recovery Fallback & Dynamic Labeling: Wired real Apple Health recovery records into FTP Test Readiness on both /api/dashboard and /api/power/ftp-test-readiness when Whoop is disconnected or disabled, preventing mock 78% Whoop fallback from pinning the readiness pillar to 25/25.",
+                    "Stale-Strain & Strava-Only Accuracy Guards: Prevented yesterday's Whoop day_strain from falsely flagging today as already trained, enabled Strava-only trained-today detection, guarded empty activity lists from mock Strava injection, and expanded dashboard Strava lookback to 60 activities."
+                ]
+            },
             {
                 "version": "v2.31.0",
                 "date": "2026-12-07",

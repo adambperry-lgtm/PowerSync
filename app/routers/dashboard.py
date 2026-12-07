@@ -158,7 +158,7 @@ def get_dashboard_data(request: Request = None, fast: bool = False):
     if enabled_conns["whoop"]:
         c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
         row = c.fetchone()
-    c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 30", (uid,))
+    c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 60", (uid,))
     rows = c.fetchall()
     conn.close()
 
@@ -239,7 +239,7 @@ def get_dashboard_data(request: Request = None, fast: bool = False):
             c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
             row = c.fetchone()
         if strava_synced_live:
-            c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 30", (uid,))
+            c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 60", (uid,))
             rows = c.fetchall()
         conn.close()
 
@@ -364,10 +364,19 @@ def get_dashboard_data(request: Request = None, fast: bool = False):
 
         from app.services.ftp_test_service import evaluate_ftp_test_readiness
         try:
+            ftp_whoop_data = None
+            if row:
+                ftp_whoop_data = {**whoop_data, "source": "whoop"}
+            elif enabled_conns["apple_health"] and apple_health_summary.get("has_records") and get_latest_apple_health_as_recovery:
+                ftp_whoop_data = get_latest_apple_health_as_recovery(user_id=uid)
+            elif demo_mode:
+                ftp_whoop_data = {**whoop_data, "source": "demo"}
+
+            ftp_activities = enriched_activities if (rows or demo_mode) else []
             ftp_test_readiness = evaluate_ftp_test_readiness(
                 user_id=uid,
-                activities=enriched_activities,
-                whoop_data=whoop_data,
+                activities=ftp_activities,
+                whoop_data=ftp_whoop_data,
                 program_data=program_data,
             )
         except Exception:

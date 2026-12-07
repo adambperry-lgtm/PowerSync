@@ -140,6 +140,7 @@ def get_trailing_whoop_stats(days: int = 7, user_id: Optional[str] = None) -> Di
     if not rows:
         return {
             "trailing_7d_strain_avg": 0.0,
+            "trailing_7d_hrv_avg": None,
             "trailing_7d_high_strain_count": 0,
             "trailing_strains": [],
             "days_analyzed": 0
@@ -152,10 +153,18 @@ def get_trailing_whoop_stats(days: int = 7, user_id: Optional[str] = None) -> Di
     if not target_records:
         target_records = all_records[:days]
 
+    hrv_values = [
+        float(r["hrv_rmssd"])
+        for r in target_records
+        if r.get("hrv_rmssd") is not None and float(r["hrv_rmssd"]) > 0
+    ]
+    avg_hrv = round(sum(hrv_values) / len(hrv_values), 1) if hrv_values else None
+
     strains = [float(r["day_strain"] or 0.0) for r in target_records]
     if not strains:
         return {
             "trailing_7d_strain_avg": 0.0,
+            "trailing_7d_hrv_avg": avg_hrv,
             "recent_weighted_strain": 0.0,
             "yesterday_strain": 0.0,
             "strain_profile": "No Data",
@@ -188,6 +197,7 @@ def get_trailing_whoop_stats(days: int = 7, user_id: Optional[str] = None) -> Di
 
     return {
         "trailing_7d_strain_avg": avg_strain,
+        "trailing_7d_hrv_avg": avg_hrv,
         "recent_weighted_strain": recent_weighted_strain,
         "yesterday_strain": yesterday_strain,
         "strain_profile": strain_profile,

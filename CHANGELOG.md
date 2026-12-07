@@ -3,6 +3,21 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.31.1] - 2026-12-07
+### Changed
+- **Continuous Physiological FTP Test Readiness Scoring**:
+  - Replaced coarse flat step-function buckets in [`evaluate_ftp_test_readiness()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ftp_test_service.py#L232) with continuous curves across all four pillars (0–100) so daily readiness no longer collapses repeatedly onto `77/100`:
+    - **Block Timing & Staleness (0–30)**: Scales smoothly with block `progress_pct` (6–20 pts + phase alignment) and days since last FTP test (0–10 pts across 14–56d), with recent-test recency damping (`< 14d` without breakthrough) and event-taper / deload caps.
+    - **Progress & eFTP Signal (0–25)**: Scales smoothly with 28-day ride frequency, 28-day average weekly TSS, recent 30-day `peak_recent_eftp` proximity to FTP (0–20 pts), and breakthrough wattage delta + consistency support (15–25 pts).
+    - **Physiological Readiness (0–25)**: Scales continuously across Yellow (`34–66%` → 3–14 pts) and Green (`67–98%+` → 15–22 pts) recovery with sleep performance (`-1` to `+2` pts) and 7-day HRV baseline delta (`-1` to `+1` pt) modifiers via [`get_trailing_whoop_stats()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/whoop_service.py#L112) and Apple Health history, while keeping Red recovery (`< 34%`) at a strict `0/25` safety floor.
+    - **Fatigue Clearance (0–20)**: Decays continuously from `20` based on 48h High XSS, yesterday's cycling TSS, yesterday's systemic Whoop strain, and 48h Peak XSS, plus load-proportional scoring when already trained today.
+
+### Fixed
+- **Apple Health Recovery Fallback & Stale-Strain / Mock-Data Guards in FTP Readiness**:
+  - Wired real Apple Health recovery ([`get_latest_apple_health_as_recovery()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/apple_health_service.py#L528)) into both [`get_dashboard_data()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/dashboard.py#L365) and [`evaluate_ftp_test_readiness()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ftp_test_service.py#L258) so non-Whoop users no longer get pinned to mock `78%` Whoop recovery (`25/25`), and updated [`renderFtpTestReadiness()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L760) (`app.js?v=183`) to display source-aware readiness labels.
+  - Added a prior-day `day_strain` date guard so yesterday's Whoop cycle never falsely flags `already_trained_today`, enabled Strava-only `already_trained_today` detection without Whoop strain, guarded empty activity lists against mock Strava fallback, and increased dashboard Strava query limit from 30 to 60 rows for complete 28-day windows.
+  - Expanded [`test_ftp_test_readiness.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_ftp_test_readiness.py) with continuous-scoring, Apple Health multi-user isolation, and stale-strain regression tests.
+
 ## [2.31.0] - 2026-12-07
 ### Changed
 - **Daily Training First Fast-Boot Pipeline**:

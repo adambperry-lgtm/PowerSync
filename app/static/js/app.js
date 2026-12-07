@@ -809,10 +809,13 @@ function renderFtpTestReadiness(r) {
   }
 
   if (pillarsGrid && r.pillars) {
+    const recLabel = r.recovery_source === "apple_health"
+      ? "Apple Health Readiness"
+      : (r.recovery_source === "none" ? "Physiological Readiness" : "Whoop Readiness");
     const pMeta = [
       { key: "block_timing", label: "Block Timing" },
       { key: "progress_signal", label: "Progress / eFTP" },
-      { key: "physiological_readiness", label: "Whoop Readiness" },
+      { key: "physiological_readiness", label: recLabel },
       { key: "fatigue_clearance", label: "Fatigue Clearance" }
     ];
     pillarsGrid.innerHTML = pMeta.map(m => {
