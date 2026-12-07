@@ -258,13 +258,66 @@ def parse_chat_schedule_directives(message: str, today: Optional[datetime.date] 
         return []
 
     # Strip complaint / bug report tails like 'but it still has rest tomorrow...'
-    complaint_match = re.search(r'\b(?:but\s+(?:it\s+still|it\s+shows|it\s+has)|why\s+does\s+it|it\s+still\s+shows|it\s+still\s+has)\b.*$', lower, re.IGNORECASE)
+    complaint_match = re.search(
+        r'\b(?:but\s+(?:it\s+still|it\s+shows|it\s+has)|why\s+does\s+it|it\s+still\s+shows|it\s+still\s+has)\b.*$',
+        lower,
+        re.IGNORECASE,
+    )
     working_text = lower[:complaint_match.start()].strip() if complaint_match else lower
+
+    # Whole-message check: is the user asking a question / seeking advice rather than stating a schedule?
+    is_advice_question = bool(
+        re.search(
+            r'^(?:should\s+i|can\s+i|could\s+i|would\s+you|do\s+i\s+need|how\s+should\s+i|what\s+should\s+i|is\s+it\s+okay|do\s+you\s+recommend)\b',
+            working_text,
+        )
+        or re.search(r'\b(?:ride\s+or\s+rest|rest\s+or\s+ride|train\s+or\s+rest|rest\s+or\s+train|workout\s+or\s+rest)\b', working_text)
+    )
+    if is_advice_question:
+        return []
 
     weekdays = {
         "monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3,
         "friday": 4, "saturday": 5, "sunday": 6
     }
+
+    # Explicit positive rest-day intent patterns (word-bounded so 'coffee', 'effort',
+    # 'rested', 'resting hr', 'rest of the week', 'interest' never trigger false positives).
+    explicit_rest_re = re.compile(
+        r'\b(?:'
+        r'rest\s+day|'
+        r'complete\s+rest|full\s+rest|passive\s+recovery|'
+        r'day\s+off|off\s+day|'
+        r'tak(?:e|ing)\s+(?:today|tomorrow|tmrw|it|monday|tuesday|wednesday|thursday|friday|saturday|sunday)?\s*off|'
+        r'(?:today|tomorrow|tmrw|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+off|'
+        r'no\s+rid(?:e|ing)|'
+        r'skip(?:ping)?\s+(?:today|tomorrow|tmrw|monday|tuesday|wednesday|thursday|friday|saturday|sunday|my\s+ride|the\s+ride|rid(?:e|ing)|training|workout)|'
+        r'resting(?!\s+(?:hr|heart\s*rate|pulse))|'
+        r'(?:plan(?:ning)?\s+to\s+|going\s+to\s+|gonna\s+|will\s+|need\s+to\s+|want\s+to\s+|just\s+)?rest(?=\s*(?:$|today|tomorrow|tmrw|on\s+\w+day|monday|tuesday|wednesday|thursday|friday|saturday|sunday))'
+        r')\b'
+    )
+
+    # Negated / observational rest mentions (e.g., "instead of rest", "don't want rest", "it says rest")
+    negated_or_observational_rest_re = re.compile(
+        r'\b(?:'
+        r'instead\s+of\s+(?:a\s+)?rest|'
+        r'rather\s+than\s+(?:a\s+)?rest|'
+        r'over(?:ride|riding)\s+(?:the\s+|my\s+)?rest|'
+        r'(?:don\'t|do\s+not|not|no)\s+(?:want\s+(?:a\s+|to\s+)?|need\s+(?:a\s+|to\s+)?)?rest(?:ing)?|'
+        r'skip(?:ping)?\s+(?:the\s+|my\s+)?rest|'
+        r'(?:it\s+|app\s+|dashboard\s+|forecast\s+|schedule\s+|today\s+)?(?:says|shows|showing|has|marked|prescribed|scheduled)\s+(?:a\s+)?rest|'
+        r'well[- ]?rested|feel(?:ing)?\s+rested|rest\s+of\s+(?:the|my)|resting\s+(?:hr|heart\s*rate|pulse)'
+        r')\b'
+    )
+
+    clause_question_re = re.compile(
+        r'\?|\b(?:should\s+i|do\s+i\s+need|can\s+i|what\s+about|how\s+about)\b'
+    )
+
+    active_workout_re = re.compile(
+        r'\b(?:give\s+me\s+a|prescribe|design|build|suggest|want\s+a\s+workout|do\s+a\s+workout|'
+        r'interval(?:s)?|sweet\s*spot|threshold|tempo|vo2|over[- ]?under|zone\s*[1-5]|z[1-5]|endurance|spin|workout)\b'
+    )
 
     # Split into clauses by common conjunctions or punctuation
     parts = re.split(r'[,;]|\band\b|\bthen\b|\bbut\b', working_text)
@@ -275,16 +328,20 @@ def parse_chat_schedule_directives(message: str, today: Optional[datetime.date] 
         if not part_str:
             continue
 
+        # Skip interrogative clauses (asking for advice, not dictating a plan)
+        if clause_question_re.search(part_str):
+            continue
+
         target_date = None
         day_label = ""
 
         # Check relative days
-        if "tomorrow" in part_str or "tmrw" in part_str:
-            target_date = today + datetime.timedelta(days=1)
-            day_label = "Tomorrow"
-        elif "day after tomorrow" in part_str:
+        if "day after tomorrow" in part_str:
             target_date = today + datetime.timedelta(days=2)
             day_label = "Day After Tomorrow"
+        elif "tomorrow" in part_str or "tmrw" in part_str:
+            target_date = today + datetime.timedelta(days=1)
+            day_label = "Tomorrow"
         elif "today" in part_str:
             target_date = today
             day_label = "Today"
@@ -305,12 +362,17 @@ def parse_chat_schedule_directives(message: str, today: Optional[datetime.date] 
         date_iso = target_date.isoformat()
         weekday_name = target_date.strftime("%A")
 
-        # Check for rest intent
-        is_rest = any(k in part_str for k in ["rest", "resting", "off", "day off", "take off", "skip", "no ride", "passive"])
         dist_match = re.search(r'(\d+(?:\.\d+)?)\s*[-–—]?\s*(?:miles|mile|mi)\b', part_str)
-        dur_match = re.search(r'\b(20|25|30|35|40|45|50|60|75|90|120|150|180)\s*(?:m|min|mins|minutes)?\b', part_str)
+        dur_match = re.search(r'\b(20|25|30|35|40|45|50|60|75|90|120|150|180)\s*(?:m|min|mins|minutes)\b', part_str)
+        has_active_workout = bool(dist_match or dur_match or active_workout_re.search(part_str))
 
-        if is_rest and not dist_match:
+        is_rest = (
+            bool(explicit_rest_re.search(part_str))
+            and not bool(negated_or_observational_rest_re.search(part_str))
+            and not has_active_workout
+        )
+
+        if is_rest:
             assigned_dates[date_iso] = {
                 "date_iso": date_iso,
                 "target_date": date_iso,
@@ -343,7 +405,7 @@ def parse_chat_schedule_directives(message: str, today: Optional[datetime.date] 
                 "is_rest": False,
                 "description": f"Planned {int(dist)}-mile {weekday_name} endurance ride (~{dur}m, ~{tss} TSS)."
             }
-        elif dur_match or any(k in part_str for k in ["interval", "sweet spot", "threshold", "tempo", "vo2", "over-under", "spin", "ride"]):
+        elif target_date > today and (dur_match or any(k in part_str for k in ["interval", "sweet spot", "threshold", "tempo", "vo2", "over-under", "spin"])):
             dur = int(dur_match.group(1)) if dur_match else 45
             focus = "Sweet Spot" if "sweet spot" in part_str else ("Threshold" if "threshold" in part_str or "over" in part_str else "Aerobic Base")
             assigned_dates[date_iso] = {

@@ -156,5 +156,78 @@ class TestMultiDayChatPlans(unittest.TestCase):
         self.assertGreaterEqual(workout["duration_minutes"], 50)
         self.assertNotEqual(workout["option_type"], "rest")
 
+    def test_no_false_positive_rest_directive_from_substrings_questions_or_workout_requests(self):
+        """Ensures words like 'coffee', 'effort', 'rested', 'resting HR', questions, or 'instead of rest' never schedule Rest & Recovery."""
+        today = datetime.date(2026, 12, 7)  # Monday
+        non_rest_prompts = [
+            "How should I train today based on my recovery?",
+            "Should I ride or rest today?",
+            "Do I need a rest day today?",
+            "Give me a workout today instead of rest",
+            "I don't want a rest day today, give me 45m sweet spot",
+            "I feel well-rested today, give me a hard workout",
+            "My resting HR is 48 today, give me a threshold ride",
+            "Today is showing rest, give me a workout",
+            "Let's kick off the week today with a 45 min sweet spot session",
+            "Give me a coffee ride workout today",
+            "Give me a 45m workout today and tell me about the rest of the week",
+        ]
+        for prompt in non_rest_prompts:
+            directives = parse_chat_schedule_directives(prompt, today=today)
+            rest_for_today = [d for d in directives if d.get("is_rest") and d.get("target_date") == "2026-12-07"]
+            self.assertEqual(
+                rest_for_today,
+                [],
+                f"Prompt falsely scheduled Rest & Recovery for today: {prompt!r} -> {directives}",
+            )
+
+        # Genuine rest directives must still work
+        genuine_rest = parse_chat_schedule_directives("Taking tomorrow off and 40 miles Sunday", today=today)
+        self.assertTrue(any(d["target_date"] == "2026-12-08" and d["is_rest"] for d in genuine_rest))
+        self.assertTrue(any(d["target_date"] == "2026-12-13" and not d["is_rest"] for d in genuine_rest))
+
+    def test_active_workout_contradiction_guard_clears_conflicting_rest_banner(self):
+        """If Gemini proposes an active workout for today, any conflicting rest directive is dropped and cleared."""
+        from app.services.coach_chat_service import _finalize_gemini_chat_reply
+
+        today_iso = get_athlete_date(self.user_id).isoformat()
+        conflicting_rest = {
+            "date_iso": today_iso,
+            "target_date": today_iso,
+            "title": "Rest & Recovery",
+            "duration_min": 0,
+            "duration_minutes": 0,
+            "estimated_tss": 0,
+            "focus_area": "Rest & Recovery",
+            "is_rest": True,
+        }
+        save_athlete_planned_session(today_iso, conflicting_rest, user_id=self.user_id)
+
+        ctx = {
+            "uid": self.user_id,
+            "user_message": "Give me a 45m sweet spot workout today",
+            "learned_notice": "",
+            "key_saved_notice": "",
+            "snapshot": {
+                "athlete": {"ftp_watts": 250},
+                "whoop_readiness_today": {"recovery_score_pct": 80, "hrv_rmssd_ms": 62},
+                "today_prescribed_workout": {"title": "Sweet Spot 3x10"},
+            },
+            "chat_directives": [conflicting_rest],
+            "effective_history": [],
+            "conversation_memory": {},
+            "api_key": "",
+        }
+        gemini_reply = (
+            "Here is a 45-minute Sweet Spot session tailored to your 80% recovery.\n"
+            '<action_json>{"action_type": "apply_today_workout", "title": "Sweet Spot 3x10", '
+            '"duration_minutes": 45, "estimated_tss": 48, "focus_area": "Sweet Spot", "intervals": []}</action_json>'
+        )
+        res = _finalize_gemini_chat_reply(ctx, gemini_reply, [], "gemini-4-hydrogen")
+        self.assertNotIn("3-Day Forecast Updated", res["reply"])
+        self.assertNotIn("Rest & Recovery", res["reply"])
+        self.assertNotIn(today_iso, get_athlete_planned_sessions(user_id=self.user_id))
+
+
 if __name__ == "__main__":
     unittest.main()

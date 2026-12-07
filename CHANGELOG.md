@@ -3,6 +3,13 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.30.1] - 2026-12-07
+### Fixed
+- **Coach Chat False-Positive `Rest & Recovery` Forecast Override**:
+  - Replaced loose substring checks (`"rest"`, `"off"`, `"skip"`) in [`parse_chat_schedule_directives()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/forecast_service.py#L234) with word-bounded rest-intent matching plus guards for advice questions, negated/observational rest mentions (e.g., `"instead of rest"`, `"today is showing rest"`, `"well-rested"`, `"resting HR"`, `"coffee"`, `"kick off"`, `"rest of the week"`), and active workout requests.
+  - Added a contradiction guard in [`_finalize_gemini_chat_reply()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py#L1364) so when Gemini proposes an active workout for a date, any conflicting heuristic `Rest & Recovery` directive for that date is cleared from `coach_upcoming_plans` and never appended as `🎯 3-Day Forecast Updated: <date>: Rest & Recovery.`.
+  - Added regression coverage in [`test_multi_day_chat_plans.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_multi_day_chat_plans.py).
+
 ## [2.30.0] - 2026-12-07
 ### Added
 - **Unified Google Gemini Interactions API Client (`google-genai >= 3.5.0`)**:

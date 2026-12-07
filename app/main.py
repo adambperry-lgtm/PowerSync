@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.30.0",
-        "release_name": "Gemini 4 Interactions API, Live SSE Streaming & Modern Web Modernization",
+        "version": "2.30.1",
+        "release_name": "Coach Chat Rest-Directive False-Positive & Contradiction Guard",
         "build_date": "2026-12-07",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.30.1",
+                "date": "2026-12-07",
+                "title": "Coach Chat Rest-Directive False-Positive & Contradiction Guard",
+                "items": [
+                    "Strict Rest-Day Directive Parsing: Replaced loose 'rest'/'off' substring matching in parse_chat_schedule_directives() with word-bounded intent regexes and guards against advice questions, negated/observational rest mentions ('instead of rest', 'well-rested', 'resting HR', 'kick off', 'rest of the week'), and active workout prompts.",
+                    "Active-Workout Contradiction Guard: Automatically drops and clears any heuristic Rest & Recovery directive when Gemini prescribes an active workout for the same date so chat never appends a contradictory '3-Day Forecast Updated: Rest & Recovery' banner."
+                ]
+            },
             {
                 "version": "v2.30.0",
                 "date": "2026-12-07",

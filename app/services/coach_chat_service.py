@@ -1431,6 +1431,34 @@ def _finalize_gemini_chat_reply(
         from app.services.plan_service import execute_clear_travel_recovery_week
         applied_clear = execute_clear_travel_recovery_week(user_id=uid)
 
+    # Contradiction guard: if Gemini proposed an active workout for a date, never keep
+    # or announce a conflicting heuristically-parsed 'Rest & Recovery' directive for that date.
+    if proposed_action and chat_directives:
+        act_type = proposed_action.get("action_type")
+        is_active_workout_action = (
+            act_type in ("apply_today_workout", "schedule_workout", "schedule_upcoming_plan")
+            and not proposed_action.get("is_rest")
+            and int(proposed_action.get("duration_minutes") or 0) > 0
+        )
+        if is_active_workout_action:
+            active_date = (
+                get_athlete_date(uid).isoformat()
+                if act_type == "apply_today_workout"
+                else str(proposed_action.get("target_date") or "")[:10]
+            )
+            if active_date:
+                conflicting_rest = [
+                    d for d in chat_directives
+                    if d.get("is_rest") and str(d.get("target_date") or "")[:10] == active_date
+                ]
+                if conflicting_rest:
+                    from app.services.forecast_service import clear_athlete_planned_session
+                    clear_athlete_planned_session(active_date, user_id=uid)
+                    chat_directives = [
+                        d for d in chat_directives
+                        if not (d.get("is_rest") and str(d.get("target_date") or "")[:10] == active_date)
+                    ]
+
     reply_text = clean_reply
     if learned_notice and not any(w in clean_reply.lower() for w in ["saved", "remembered", "profile", "coaching directives"]):
         reply_text = learned_notice + reply_text
