@@ -142,30 +142,24 @@ class TestDebriefTimelineAccuracy(unittest.TestCase):
             "outlook_days": [{"title": "Recovery Spin", "estimated_xss": 25, "focus": "Zone 1"}]
         }
 
-        # Mock requests.post to capture the prompt payload sent to Gemini
+        # Mock Interactions API client to capture the prompt payload sent to Gemini
         captured_payloads = []
-        def mock_post(url, json=None, headers=None, timeout=None):
-            captured_payloads.append(json)
-            class MockResponse:
-                status_code = 200
-                def json(self):
-                    return {
-                        "candidates": [{
-                            "content": {
-                                "parts": [{
-                                    "text": '{"insights": "Yesterday was an overreach.", "tomorrow_guidance": "Rest well."}'
-                                }]
-                            }
-                        }]
-                    }
-            return MockResponse()
+        def mock_create(**kwargs):
+            captured_payloads.append(kwargs)
+            class MockInteraction:
+                output_text = '{"insights": "Yesterday was an overreach.", "tomorrow_guidance": "Rest well."}'
+            return MockInteraction()
 
-        with patch("requests.post", side_effect=mock_post):
+        class MockClient:
+            class interactions:
+                create = staticmethod(mock_create)
+
+        with patch("app.services.gemini_client.create_genai_client", return_value=MockClient()):
             result = call_gemini_coach_review("mock_key", review_data, {"recovery_score": 80})
 
         self.assertIsNotNone(result)
         self.assertTrue(len(captured_payloads) > 0)
-        sent_prompt = captured_payloads[0]["contents"][0]["parts"][0]["text"]
+        sent_prompt = captured_payloads[0]["input"]
 
         # Ensure prompt contains strict timeline instructions
         self.assertIn("CRITICAL TIMELINE NOTICE", sent_prompt)
@@ -220,11 +214,16 @@ class TestDebriefTimelineAccuracy(unittest.TestCase):
             '"tomorrow_guidance": "Focus on low-intensity flush."}'
         )
 
-        with patch("requests.post") as mock_post:
-            mock_post.return_value.status_code = 200
-            mock_post.return_value.json.return_value = {
-                "candidates": [{"content": {"parts": [{"text": mock_gemini_text}]}}]
-            }
+        class MockInteraction:
+            output_text = mock_gemini_text
+
+        class MockClient:
+            class interactions:
+                @staticmethod
+                def create(**kwargs):
+                    return MockInteraction()
+
+        with patch("app.services.gemini_client.create_genai_client", return_value=MockClient()):
             review = generate_ai_review_and_outlook()
 
         sess = review["today_assessment"]

@@ -2,7 +2,9 @@
 <html lang="en" data-theme="light" data-theme-mode="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="PowerSync is an adaptive AI cycling coach integrating WHOOP recovery, Strava training load, 3-tier physiological strain tracking, and Zwift workout sync.">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="PowerSync">
@@ -15,12 +17,14 @@
     document.documentElement.setAttribute("data-theme", "light");
     document.documentElement.setAttribute("data-theme-mode", "light");
   </script>
-  <link rel="stylesheet" href="/static/css/style.css?v=77">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/static/css/style.css?v=78">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
   <link rel="icon" type="image/jpeg" href="/static/img/logo.jpg?v=25">
   <link rel="apple-touch-icon" href="/static/img/logo.jpg?v=25">
 </head>
 <body>
+  <a href="#mainContent" class="skip-link visually-hidden">Skip to main content</a>
 
   <!-- Pull to Reload Indicator (PWA & Mobile) -->
   <div id="pullToReloadIndicator" class="pull-to-reload" aria-live="polite">
@@ -175,11 +179,11 @@
         </div>
       </div>
 
-      <button class="btn btn-secondary" id="btnOpenSettings" style="display:inline-flex;align-items:center;gap:0.4rem;">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      <button class="btn btn-secondary" id="btnOpenSettings" type="button" aria-label="Settings" style="display:inline-flex;align-items:center;gap:0.4rem;">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
         <span>Settings</span>
       </button>
-      <button class="btn btn-secondary" id="btnUserAccount" style="display:flex;align-items:center;gap:0.45rem;padding:0.45rem 0.85rem;border-color:rgba(0,82,255,0.35);" title="Account & Google Sign-In">
+      <button class="btn btn-secondary" id="btnUserAccount" type="button" style="display:flex;align-items:center;gap:0.45rem;padding:0.45rem 0.85rem;border-color:rgba(0,82,255,0.35);" title="Account & Google Sign-In">
         <span id="navUserAvatar" style="width:20px;height:20px;border-radius:50%;background:rgba(0,82,255,0.12);display:inline-flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;color:#0052FF;">👤</span>
         <span id="navUserName" style="font-size:0.85rem;font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Sign In</span>
       </button>
@@ -187,7 +191,7 @@
   </header>
 
   <!-- Main Container -->
-  <main class="container">
+  <main class="container" id="mainContent" tabindex="-1">
 
     <!-- Unauthenticated Visitor Landing Gate (Shown when not signed in) -->
     <div id="unauthenticatedGate" style="display:none;margin:2.5rem auto;max-width:520px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:2.5rem 2rem;box-shadow:var(--shadow-md);text-align:center;">
@@ -757,12 +761,12 @@
           <div class="weather-control-bar" style="margin-top:0.85rem;">
             <div style="display:flex;align-items:center;gap:0.4rem;font-size:0.8rem;">
               <span>🌡️ Temp:</span>
-              <input type="range" id="fuelingTempSlider" min="40" max="100" value="74" style="width:90px;" />
+              <input type="range" id="fuelingTempSlider" min="40" max="100" value="74" style="width:90px;"  aria-label="Ambient temperature in Fahrenheit" />
               <b id="fuelingTempLabel" style="color:var(--text-primary);width:38px;">74°F</b>
             </div>
             <div style="display:flex;align-items:center;gap:0.4rem;font-size:0.8rem;">
               <span>💧 Humidity:</span>
-              <input type="range" id="fuelingHumiditySlider" min="20" max="95" value="50" style="width:80px;" />
+              <input type="range" id="fuelingHumiditySlider" min="20" max="95" value="50" style="width:80px;"  aria-label="Ambient relative humidity percentage" />
               <b id="fuelingHumidityLabel" style="color:var(--text-primary);width:34px;">50%</b>
             </div>
             <div style="display:flex;align-items:center;gap:0.5rem;font-size:0.8rem;">
@@ -968,7 +972,7 @@
           <!-- Route Uploader & Coach Chat Shortcut -->
           <div class="control-group route-uploader-control" style="margin-left:auto;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
             <label class="btn btn-secondary route-upload-btn" id="lblInlineGpxUpload" title="Upload GPX Route File (.gpx)" style="margin:0;cursor:pointer;padding:0.42rem 0.85rem;font-size:0.8rem;white-space:nowrap;display:flex;align-items:center;gap:0.45rem;border-color:rgba(0,82,255,0.35);color:var(--accent-cyan);background:rgba(0,82,255,0.06);border-radius:6px;transition:all 0.15s ease;">
-              <input type="file" id="inputInlineGpxUpload" accept=".gpx" style="display:none;" />
+              <input type="file" id="inputInlineGpxUpload" accept=".gpx" style="display:none;"  aria-label="Input inline gpx upload" />
               🗺️ Upload Route (.gpx)
             </label>
             <span id="chipAttachedRoute" style="display:none;background:rgba(0,82,255,0.1);color:var(--accent-cyan);border:1px solid rgba(0,82,255,0.3);padding:0.3rem 0.75rem;border-radius:14px;font-size:0.78rem;align-items:center;gap:0.45rem;">
@@ -1057,7 +1061,7 @@
                 <button class="btn-pill" id="btnMapModeSilhouette" style="font-size:0.75rem;padding:0.25rem 0.6rem;">✨ Vector Track</button>
               </div>
               <!-- Google Maps Layer Dropdown Switcher -->
-              <select id="selectMapBaseLayer" class="select-map-layer" title="Choose Google Maps Layer" style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;padding:0.25rem 0.5rem;color:var(--text-primary);font-size:0.74rem;cursor:pointer;">
+              <select id="selectMapBaseLayer" class="select-map-layer" title="Choose Google Maps Layer" style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;padding:0.25rem 0.5rem;color:var(--text-primary);font-size:0.74rem;cursor:pointer;" aria-label="Map base layer style">
                 <option value="google_roads" selected>🗺️ Google Roadmap</option>
                 <option value="google_hybrid">🛰️ Google Satellite Hybrid</option>
                 <option value="google_terrain">⛰️ Google Terrain</option>
@@ -1153,7 +1157,7 @@
 
           <div class="control-group" style="flex:1;min-width:0;width:100%;">
             <input type="text" id="inputOutdoorUserNote" placeholder="Outdoor notes (e.g. 'Looking for flat recovery', 'Rolling hills')..." 
-                   style="width:100%;background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;padding:0.4rem 0.75rem;color:var(--text-primary);font-size:0.85rem;" />
+                   style="width:100%;background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;padding:0.4rem 0.75rem;color:var(--text-primary);font-size:0.85rem;"  aria-label="Outdoor route preference notes" />
           </div>
 
           <button class="btn btn-strava" id="btnRegenerateOutdoor">
@@ -1216,7 +1220,7 @@
 
       <!-- Subjective Athlete Feedback Bar -->
       <div style="display:flex;align-items:center;gap:0.6rem;padding:0.6rem 1rem;background:#FFFFFF;border:1px solid var(--border-color);border-radius:8px;flex-wrap:wrap;">
-        <input type="text" id="inputDebriefUserNote" placeholder="Subjective feedback for coach (e.g., 'RPE felt high on climbs', 'Legs felt fresh', 'Tired from poor sleep')..." style="flex:1 1 200px;min-width:0;background:#F4F7FA;border:1px solid var(--border-color);border-radius:6px;padding:0.45rem 0.75rem;color:var(--text-primary);font-size:0.8rem;" />
+        <input type="text" id="inputDebriefUserNote" placeholder="Subjective feedback for coach (e.g., 'RPE felt high on climbs', 'Legs felt fresh', 'Tired from poor sleep')..." style="flex:1 1 200px;min-width:0;background:#F4F7FA;border:1px solid var(--border-color);border-radius:6px;padding:0.45rem 0.75rem;color:var(--text-primary);font-size:0.8rem;"  aria-label="Subjective feedback for AI coach" />
         <button class="btn btn-primary" style="padding:0.45rem 0.85rem;font-size:0.8rem;" id="btnAnalyzeDebrief">
           ⚡ Assess &amp; Update Forecast
         </button>
@@ -1986,7 +1990,7 @@
           <!-- Search & Context Controls -->
           <div class="archive-toolbar">
             <div class="archive-search-box">
-              <input type="text" id="archiveSearchInput" placeholder="Search workouts (e.g. Criss-Cross, Over-Under, 40/20, Tempo)..." autocomplete="off" />
+              <input type="text" id="archiveSearchInput" placeholder="Search workouts (e.g. Criss-Cross, Over-Under, 40/20, Tempo)..." autocomplete="off"  aria-label="Search workout archive" />
             </div>
             <div class="archive-duration-control" id="archiveIndoorDurationWrap" title="Filter archive by duration and scale Coach Library templates">
               <label for="archiveLibraryDuration" style="font-size:0.75rem;font-weight:700;color:var(--text-secondary);white-space:nowrap;">Duration:</label>
@@ -2343,8 +2347,8 @@
           </div>
         </div>
         <div class="card-header-actions" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center;">
-          <input type="search" id="historyRideSearch" class="archive-input" placeholder="Search ride title..." style="width:200px;padding:0.35rem 0.65rem;font-size:0.8rem;" />
-          <select id="historyRideSort" class="archive-input" style="width:auto;padding:0.35rem 0.6rem;font-size:0.8rem;">
+          <input type="search" id="historyRideSearch" class="archive-input" placeholder="Search ride title..." style="width:200px;padding:0.35rem 0.65rem;font-size:0.8rem;"  aria-label="Search ride history by title" />
+          <select id="historyRideSort" class="archive-input" style="width:auto;padding:0.35rem 0.6rem;font-size:0.8rem;" aria-label="Sort ride history">
             <option value="date_desc">Newest First</option>
             <option value="tss_desc">Highest TSS</option>
             <option value="dist_desc">Longest Distance</option>
@@ -2381,7 +2385,7 @@
   </div> <!-- end viewHistoryContainer -->
 
   <!-- Single-Ride Inspector Modal -->
-  <div id="modalRideInspector" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="rideInspectorTitle">
+  <dialog id="modalRideInspector" class="modal-overlay" closedby="any" aria-labelledby="rideInspectorTitle">
     <div class="modal-dialog history-inspector-modal" style="max-width:720px;">
       <div class="modal-header">
         <div>
@@ -2394,12 +2398,12 @@
         Loading...
       </div>
     </div>
-  </div>
+  </dialog>
 
   </main>
 
   <!-- Outdoor Route Inspector Modal Pop-up -->
-  <div id="modalOutdoorRouteInspector" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="archiveOutdoorModalTitle" style="z-index:9999;">
+  <dialog id="modalOutdoorRouteInspector" class="modal-overlay" closedby="any" aria-labelledby="archiveOutdoorModalTitle">
     <div class="modal-dialog" style="max-width:640px;">
       <div class="modal-header">
         <div>
@@ -2452,7 +2456,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Version Tracker Footer -->
   <footer class="version-footer">
@@ -2502,13 +2506,14 @@
   </footer>
 
   <!-- Settings & Apple TV Zwift Bridge Modal -->
-  <div class="modal-overlay" id="settingsModal">
+  <dialog id="settingsModal" class="modal-overlay" closedby="any" aria-labelledby="settingsModalTitle">
     <div class="modal-dialog">
       <div class="modal-header">
-        <h3>Settings &amp; Connections</h3>
+        <h3 id="settingsModalTitle">Settings &amp; Connections</h3>
         <button class="modal-close" id="btnCloseSettings" type="button" aria-label="Close" title="Close">&times;</button>
       </div>
       <div class="modal-body">
+      <form id="settingsForm" onsubmit="return false;" style="display:contents;">
 
         <!-- Long-Term Fitness Goal & Program (Xert Alternative) -->
         <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(0, 82, 255, 0.25);padding:1rem;border-radius:8px;">
@@ -2521,7 +2526,7 @@
           </p>
           <div class="settings-form-grid" style="margin-top:0.75rem;">
             <div class="grid-col-span-2">
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Program Focus / Goal Archetype</label>
+              <label for="settingProgramGoal" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Program Focus / Goal Archetype</label>
               <select id="settingProgramGoal">
                 <optgroup label="Rider Type Transformation &amp; Target Envelope">
                   <option value="PURSUITER">🫁 Pursuiter / VO2 Specialist (+12W • 5m MAP &amp; High Ceiling)</option>
@@ -2540,19 +2545,19 @@
               </select>
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:#FF5E00;margin-bottom:0.35rem;display:block;">Target FTP (Watts)</label>
+              <label for="settingProgramTargetFtp" style="font-size:0.82rem;font-weight:600;color:#FF5E00;margin-bottom:0.35rem;display:block;">Target FTP (Watts)</label>
               <input type="number" id="settingProgramTargetFtp" placeholder="265" />
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Target Event / Completion Date</label>
+              <label for="settingProgramTargetDate" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Target Event / Completion Date</label>
               <input type="date" id="settingProgramTargetDate" />
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Weekly Target TSS</label>
+              <label for="settingProgramWeeklyTss" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Weekly Target TSS</label>
               <input type="number" id="settingProgramWeeklyTss" placeholder="360" />
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Weekly Target XSS (3-Tier Strain)</label>
+              <label for="settingProgramWeeklyXss" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Weekly Target XSS (3-Tier Strain)</label>
               <input type="number" id="settingProgramWeeklyXss" placeholder="360" />
             </div>
           </div>
@@ -2569,7 +2574,7 @@
           </p>
           <div class="settings-form-grid" style="margin-top:0.5rem;">
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Threshold Power (FTP)</label>
+              <label for="settingFtp" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Threshold Power (FTP)</label>
               <input type="number" id="settingFtp" placeholder="250" style="width:100%;box-sizing:border-box;" />
             </div>
             <div>
@@ -2577,21 +2582,21 @@
                 <label style="font-size:0.82rem;font-weight:600;color:#00C896;margin:0;">Body Weight (lbs)</label>
                 <span id="settingLiveWkgBadge" style="font-size:0.72rem;font-weight:700;color:#0052FF;background:rgba(0,82,255,0.08);padding:0.1rem 0.45rem;border-radius:999px;">3.57 W/kg</span>
               </div>
-              <input type="number" step="0.1" id="settingAthleteWeightLbs" placeholder="154.3" style="width:100%;box-sizing:border-box;" title="Displayed in lbs across the UI; converted to kg automatically for W/kg power references" />
+              <input type="number" step="0.1" id="settingAthleteWeightLbs" placeholder="154.3" style="width:100%;box-sizing:border-box;" title="Displayed in lbs across the UI; converted to kg automatically for W/kg power references"  aria-label="Athlete weight in pounds" />
             </div>
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
                 <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin:0;">W' Anaerobic Work (kJ)</label>
                 <button type="button" id="btnToggleWPrimeHelper" style="background:none;border:none;color:var(--accent-cyan);font-size:0.75rem;cursor:pointer;padding:0;text-decoration:underline;display:inline-flex;align-items:center;gap:0.2rem;" title="Open W' Anaerobic Work Estimator">📐 Estimate</button>
               </div>
-              <input type="number" step="0.5" id="settingAthleteWPrime" placeholder="20.0" style="width:100%;box-sizing:border-box;" />
+              <input type="number" step="0.5" id="settingAthleteWPrime" placeholder="20.0" style="width:100%;box-sizing:border-box;"  aria-label="Anaerobic work capacity W prime in kilojoules" />
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Peak Power P_max (W)</label>
+              <label for="settingAthletePeakPower" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Peak Power P_max (W)</label>
               <input type="number" id="settingAthletePeakPower" placeholder="1050" style="width:100%;box-sizing:border-box;" />
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Max Heart Rate (BPM)</label>
+              <label for="settingMaxHr" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Max Heart Rate (BPM)</label>
               <input type="number" id="settingMaxHr" placeholder="185" style="width:100%;box-sizing:border-box;" />
             </div>
           </div>
@@ -2610,17 +2615,17 @@
             <div style="font-size:0.74rem;font-weight:600;color:var(--accent-cyan);margin-bottom:0.35rem;">Option A: Calculate from 2 Max Efforts</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:0.5rem;align-items:end;margin-bottom:0.6rem;">
               <div>
-                <label style="font-size:0.68rem;color:var(--text-muted);display:block;margin-bottom:0.25rem;">Effort 1 (e.g. 3m / 180s)</label>
+                <label for="calcWpDur1" style="font-size:0.68rem;color:var(--text-muted);display:block;margin-bottom:0.25rem;">Effort 1 (e.g. 3m / 180s)</label>
                 <div style="display:flex;gap:0.3rem;">
                   <input type="number" id="calcWpDur1" placeholder="Sec (180)" value="180" style="flex:1;min-width:0;box-sizing:border-box;font-size:0.75rem;padding:0.35rem 0.45rem;" />
-                  <input type="number" id="calcWpWatts1" placeholder="Watts" style="flex:1;min-width:0;box-sizing:border-box;font-size:0.75rem;padding:0.35rem 0.45rem;" />
+                  <input type="number" id="calcWpWatts1" placeholder="Watts" style="flex:1;min-width:0;box-sizing:border-box;font-size:0.75rem;padding:0.35rem 0.45rem;"  aria-label="First maximal effort power in watts" />
                 </div>
               </div>
               <div>
-                <label style="font-size:0.68rem;color:var(--text-muted);display:block;margin-bottom:0.25rem;">Effort 2 (e.g. 10m / 600s)</label>
+                <label for="calcWpDur2" style="font-size:0.68rem;color:var(--text-muted);display:block;margin-bottom:0.25rem;">Effort 2 (e.g. 10m / 600s)</label>
                 <div style="display:flex;gap:0.3rem;">
                   <input type="number" id="calcWpDur2" placeholder="Sec (600)" value="600" style="flex:1;min-width:0;box-sizing:border-box;font-size:0.75rem;padding:0.35rem 0.45rem;" />
-                  <input type="number" id="calcWpWatts2" placeholder="Watts" style="flex:1;min-width:0;box-sizing:border-box;font-size:0.75rem;padding:0.35rem 0.45rem;" />
+                  <input type="number" id="calcWpWatts2" placeholder="Watts" style="flex:1;min-width:0;box-sizing:border-box;font-size:0.75rem;padding:0.35rem 0.45rem;"  aria-label="Second maximal effort power in watts" />
                 </div>
               </div>
               <button type="button" id="btnCalculateWPrime" class="btn btn-secondary" style="font-size:0.74rem;padding:0.4rem 0.75rem;white-space:nowrap;border-color:var(--accent-cyan);color:var(--accent-cyan);">Compute</button>
@@ -2729,7 +2734,7 @@
               <!-- Populated dynamically -->
             </div>
             <div style="display:flex;gap:0.4rem;">
-              <input type="text" id="inputNewDirective" placeholder="Add custom directive (e.g. 'Prefer outdoor hills on Friday')" style="flex:1;font-size:0.78rem;padding:0.4rem 0.6rem;background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);" />
+              <input type="text" id="inputNewDirective" placeholder="Add custom directive (e.g. 'Prefer outdoor hills on Friday')" style="flex:1;font-size:0.78rem;padding:0.4rem 0.6rem;background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);"  aria-label="Add custom coaching directive" />
               <button type="button" id="btnAddDirective" class="btn btn-secondary" style="font-size:0.75rem;padding:0.4rem 0.8rem;white-space:nowrap;color:#0052FF;border-color:rgba(0,82,255,0.35);">
                 + Add Directive
               </button>
@@ -2766,7 +2771,7 @@
             Course map views use official <b>Google Maps</b> (Roadmap, Satellite Hybrid, and Terrain). Select your default Google Maps layer below:
           </p>
           <div style="margin-top:0.75rem;">
-            <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Default Google Maps Layer</label>
+            <label for="settingPreferredMapLayer" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Default Google Maps Layer</label>
             <select id="settingPreferredMapLayer">
               <option value="google_roads" selected>🗺️ Google Roadmap (Default)</option>
               <option value="google_hybrid">🛰️ Google Satellite Hybrid</option>
@@ -2893,23 +2898,23 @@
 
           <div class="settings-form-grid" style="margin-top:0.75rem;">
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Wyze Account Email (Apple ID Email)</label>
+              <label for="settingWyzeEmail" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Wyze Account Email (Apple ID Email)</label>
               <input type="email" id="settingWyzeEmail" placeholder="you@icloud.com" autocomplete="off" />
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Wyze API Password</label>
+              <label for="settingWyzePassword" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Wyze API Password</label>
               <input type="password" id="settingWyzePassword" placeholder="Wyze password" autocomplete="new-password" />
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Wyze Developer Key ID</label>
+              <label for="settingWyzeKeyId" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Wyze Developer Key ID</label>
               <input type="text" id="settingWyzeKeyId" placeholder="e.g. a1b2c3d4-e5f6-..." autocomplete="off" />
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Wyze Developer API Key</label>
+              <label for="settingWyzeApiKey" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Wyze Developer API Key</label>
               <input type="password" id="settingWyzeApiKey" placeholder="Wyze API Key" autocomplete="new-password" />
             </div>
             <div class="grid-col-span-2">
-              <label style="font-size:0.78rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.3rem;display:block;">2FA Code or TOTP Secret <span style="font-weight:400;color:var(--text-muted);">(Optional — only if Authenticator App 2FA is enabled on Wyze)</span></label>
+              <label for="settingWyzeTotp" style="font-size:0.78rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.3rem;display:block;">2FA Code or TOTP Secret <span style="font-weight:400;color:var(--text-muted);">(Optional — only if Authenticator App 2FA is enabled on Wyze)</span></label>
               <input type="text" id="settingWyzeTotp" placeholder="6-digit code (or base32 TOTP secret for automatic 2FA)" autocomplete="off" />
             </div>
           </div>
@@ -2966,14 +2971,14 @@
             </div>
             <div class="settings-form-grid" style="gap:0.6rem;">
               <div class="grid-col-span-2">
-                <label style="font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.25rem;display:block;">Your Personal Webhook URL (POST)</label>
+                <label for="appleHealthWebhookUrl" style="font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.25rem;display:block;">Your Personal Webhook URL (POST)</label>
                 <div style="display:flex;gap:0.4rem;align-items:center;">
                   <input type="text" id="appleHealthWebhookUrl" readonly style="font-family:monospace;font-size:0.75rem;background:#F8FAFC;" placeholder="Loading webhook URL..." />
                   <button type="button" id="btnCopyAppleHealthUrl" class="btn btn-secondary" style="font-size:0.74rem;padding:0.4rem 0.65rem;white-space:nowrap;">Copy URL</button>
                 </div>
               </div>
               <div class="grid-col-span-2">
-                <label style="font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.25rem;display:block;">Your Personal Bearer Token</label>
+                <label for="appleHealthToken" style="font-size:0.76rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.25rem;display:block;">Your Personal Bearer Token</label>
                 <div style="display:flex;gap:0.4rem;align-items:center;">
                   <input type="text" id="appleHealthToken" readonly style="font-family:monospace;font-size:0.75rem;background:#F8FAFC;" placeholder="Loading token..." />
                   <button type="button" id="btnCopyAppleHealthToken" class="btn btn-secondary" style="font-size:0.74rem;padding:0.4rem 0.65rem;white-space:nowrap;">Copy Token</button>
@@ -3015,35 +3020,35 @@
             </div>
             <div class="settings-form-grid" style="gap:0.55rem;">
               <div>
-                <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Date</label>
+                <label for="ahManualDate" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Date</label>
                 <input type="date" id="ahManualDate" />
               </div>
               <div>
-                <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Resting HR (bpm)</label>
+                <label for="ahManualRhr" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Resting HR (bpm)</label>
                 <input type="number" id="ahManualRhr" min="25" max="140" step="1" placeholder="e.g. 54" />
               </div>
               <div>
-                <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">HRV SDNN (ms)</label>
+                <label for="ahManualHrv" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">HRV SDNN (ms)</label>
                 <input type="number" id="ahManualHrv" min="5" max="300" step="0.1" placeholder="e.g. 58.5" />
               </div>
               <div>
-                <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Sleep Duration (hrs)</label>
+                <label for="ahManualSleep" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Sleep Duration (hrs)</label>
                 <input type="number" id="ahManualSleep" min="0" max="24" step="0.1" placeholder="e.g. 7.5" />
               </div>
               <div>
-                <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Weight (lbs)</label>
+                <label for="ahManualWeightLbs" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Weight (lbs)</label>
                 <input type="number" id="ahManualWeightLbs" min="50" max="500" step="0.1" placeholder="e.g. 165.0" />
               </div>
               <div>
-                <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Body Fat (%)</label>
+                <label for="ahManualBodyFat" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Body Fat (%)</label>
                 <input type="number" id="ahManualBodyFat" min="3" max="60" step="0.1" placeholder="Optional" />
               </div>
               <div>
-                <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">VO2 Max</label>
+                <label for="ahManualVo2Max" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">VO2 Max</label>
                 <input type="number" id="ahManualVo2Max" min="15" max="95" step="0.1" placeholder="Optional" />
               </div>
               <div>
-                <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Readiness (1–100)</label>
+                <label for="ahManualRecovery" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.2rem;display:block;">Readiness (1–100)</label>
                 <input type="number" id="ahManualRecovery" min="1" max="100" step="1" placeholder="Auto if blank" />
               </div>
             </div>
@@ -3081,11 +3086,11 @@
           </p>
           <div class="settings-form-grid" style="margin-top:0.75rem;">
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Intervals Athlete ID</label>
+              <label for="settingIntervalsAthleteId" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Intervals Athlete ID</label>
               <input type="text" id="settingIntervalsAthleteId" placeholder="e.g. i12345" />
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Intervals API Key</label>
+              <label for="settingIntervalsApiKey" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Intervals API Key</label>
               <input type="password" id="settingIntervalsApiKey" placeholder="API Key" />
             </div>
           </div>
@@ -3107,7 +3112,7 @@
             Restricts the Primary Athlete account (Intervals.icu credentials <code>i748824</code>, master settings, and history) exclusively to your email. All other users receive their own private isolated athlete databases.
           </p>
           <div style="display:flex;gap:0.6rem;margin-top:0.65rem;">
-            <input type="email" id="settingPrimaryOwnerEmail" placeholder="e.g. your.email@domain.com" style="flex:1;font-size:0.85rem;" />
+            <input type="email" id="settingPrimaryOwnerEmail" placeholder="e.g. your.email@domain.com" style="flex:1;font-size:0.85rem;"  aria-label="e.g. your.email@domain.com" />
             <button type="button" class="btn btn-primary" id="btnSaveOwnerLock" style="font-size:0.8rem;white-space:nowrap;padding:0.45rem 0.85rem;background:#0052FF;border:none;">
               🔒 Set Owner
             </button>
@@ -3131,11 +3136,11 @@
           </p>
           <div class="settings-form-grid" style="margin-top:0.75rem;">
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Google Client ID</label>
+              <label for="settingGoogleClientId" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Google Client ID</label>
               <input type="text" id="settingGoogleClientId" placeholder="e.g. 123456789-xyz.apps.googleusercontent.com" />
             </div>
             <div>
-              <label style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Google Client Secret</label>
+              <label for="settingGoogleClientSecret" style="font-size:0.82rem;font-weight:600;color:var(--text-primary);margin-bottom:0.35rem;display:block;">Google Client Secret</label>
               <input type="password" id="settingGoogleClientSecret" placeholder="••••••••••••" />
             </div>
           </div>
@@ -3151,7 +3156,7 @@
             <label style="margin:0;">Demo / Preview Mode</label>
             <div class="form-hint">Uses realistic Whoop recovery &amp; Strava training metrics to test features right away.</div>
           </div>
-          <input type="checkbox" id="settingDemoMode" style="width:20px;height:20px;cursor:pointer;" />
+          <input type="checkbox" id="settingDemoMode" style="width:20px;height:20px;cursor:pointer;"  aria-label="Setting demo mode" />
         </div>
 
         <div style="display:flex;justify-content:flex-end;gap:0.75rem;margin-top:1rem;">
@@ -3159,12 +3164,13 @@
           <button class="btn btn-primary" id="btnSaveSettings">Save Changes</button>
         </div>
 
+            </form>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Spiderweb Axis Detail Popup Modal -->
-  <div class="modal-overlay" id="spiderwebAxisModal">
+  <dialog id="spiderwebAxisModal" class="modal-overlay" closedby="any" aria-labelledby="spiderwebAxisModalTitle">
     <div class="modal-dialog" style="max-width:460px;">
       <div class="modal-header">
         <div style="display:flex;align-items:center;gap:0.6rem;">
@@ -3180,15 +3186,15 @@
         <!-- Populated dynamically when clicking a spiderweb number -->
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Athlete Sign-In & Multi-User Accounts Modal -->
-  <div class="modal-overlay" id="authModal">
+  <dialog id="authModal" class="modal-overlay" closedby="any" aria-labelledby="authModalTitle">
     <div class="modal-dialog" style="max-width:480px;">
       <div class="modal-header">
         <div style="display:flex;align-items:center;gap:0.6rem;">
           <span style="font-size:1.3rem;">👤</span>
-          <h3 style="margin:0;">Athlete Account</h3>
+          <h3 id="authModalTitle" style="margin:0;">Athlete Account</h3>
         </div>
         <button class="modal-close" id="btnCloseAuthModal" type="button" aria-label="Close" title="Close">&times;</button>
       </div>
@@ -3281,15 +3287,15 @@
 
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Changelog Modal -->
-  <div class="modal-overlay" id="changelogModal">
+  <dialog id="changelogModal" class="modal-overlay" closedby="any" aria-labelledby="changelogModalTitle">
     <div class="modal-dialog" style="max-width:640px;">
       <div class="modal-header">
         <div style="display:flex;align-items:center;gap:0.6rem;">
           <span style="font-size:1.3rem;">🚀</span>
-          <h3>PowerSync Version History &amp; Changelog</h3>
+          <h3 id="changelogModalTitle">PowerSync Version History &amp; Changelog</h3>
         </div>
         <button class="modal-close" id="btnCloseChangelog" type="button" aria-label="Close" title="Close">&times;</button>
       </div>
@@ -3297,15 +3303,15 @@
         <!-- Populated dynamically from /api/version -->
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Upcoming Target Plan Builder Modal -->
-  <div class="modal-overlay" id="modalUpcomingPlan">
+  <dialog id="modalUpcomingPlan" class="modal-overlay" closedby="any" aria-labelledby="upcomingPlanModalTitle">
     <div class="modal-dialog" style="max-width:680px;">
       <div class="modal-header">
         <div style="display:flex;align-items:center;gap:0.6rem;">
           <span style="font-size:1.3rem;">🎯</span>
-          <h3 style="margin:0;">Schedule Upcoming Target Ride / Event</h3>
+          <h3 id="upcomingPlanModalTitle" style="margin:0;">Schedule Upcoming Target Ride / Event</h3>
         </div>
         <button class="modal-close" id="btnClosePlanModal" type="button" aria-label="Close" title="Close">&times;</button>
       </div>
@@ -3316,7 +3322,7 @@
 
         <!-- Natural Language Quick-Describe Bar -->
         <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(0,82,255,0.25);padding:0.85rem;border-radius:8px;">
-          <label style="color:var(--accent-cyan);font-weight:700;">Describe Your Planned Ride</label>
+          <label for="inputPlanDescribe" style="color:var(--accent-cyan);font-weight:700;">Describe Your Planned Ride</label>
           <div style="display:flex;gap:0.5rem;margin-top:0.35rem;">
             <input type="text" id="inputPlanDescribe" placeholder="e.g. 'a 50 mile ride on Sunday with 3,000 ft climbing' or 'hard 45mi Saturday group ride'" style="flex:1;" />
             <button class="btn btn-secondary" id="btnAutoParsePlan" style="font-size:0.78rem;padding:0.4rem 0.75rem;border-color:var(--accent-cyan);color:var(--accent-cyan);white-space:nowrap;">
@@ -3339,11 +3345,11 @@
           <div id="planSourceManual" class="plan-source-panel">
             <div class="settings-form-grid" style="gap:0.75rem;">
               <div>
-                <label style="font-size:0.75rem;">Distance (Miles)</label>
+                <label for="inputPlanDistance" style="font-size:0.75rem;">Distance (Miles)</label>
                 <input type="number" step="0.5" id="inputPlanDistance" placeholder="50.0" />
               </div>
               <div>
-                <label style="font-size:0.75rem;">Elevation Gain (Feet)</label>
+                <label for="inputPlanElevation" style="font-size:0.75rem;">Elevation Gain (Feet)</label>
                 <input type="number" id="inputPlanElevation" placeholder="3200" />
               </div>
             </div>
@@ -3351,7 +3357,7 @@
 
           <!-- Tab Content: Strava Candidate Selector -->
           <div id="planSourceStrava" class="plan-source-panel" style="display:none;">
-            <label style="font-size:0.75rem;">Select from your synced Strava outdoor rides:</label>
+            <label for="selectStravaRouteCandidate" style="font-size:0.75rem;">Select from your synced Strava outdoor rides:</label>
             <select id="selectStravaRouteCandidate" style="width:100%;padding:0.5rem;background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);font-size:0.82rem;margin-top:0.35rem;">
               <option value="">-- Choose a Strava Route --</option>
             </select>
@@ -3360,7 +3366,7 @@
           <!-- Tab Content: GPX Upload -->
           <div id="planSourceGpx" class="plan-source-panel" style="display:none;">
             <div style="border:2px dashed var(--border-color);padding:1.25rem;border-radius:8px;text-align:center;background:#F4F7FA;">
-              <input type="file" id="inputPlanGpxFile" accept=".gpx" style="display:none;" />
+              <input type="file" id="inputPlanGpxFile" accept=".gpx" style="display:none;"  aria-label="Input plan gpx file" />
               <button class="btn btn-secondary" type="button" onclick="document.getElementById('inputPlanGpxFile').click()">
                 📁 Choose .gpx Route File
               </button>
@@ -3372,11 +3378,11 @@
         <!-- Date & Intensity Grid -->
         <div class="settings-form-grid" style="gap:0.75rem;margin-top:0.75rem;">
           <div>
-            <label style="font-size:0.75rem;">Target Event Date</label>
+            <label for="inputPlanDate" style="font-size:0.75rem;">Target Event Date</label>
             <input type="date" id="inputPlanDate" />
           </div>
           <div>
-            <label style="font-size:0.75rem;">Pacing / Intensity</label>
+            <label for="selectPlanIntensity" style="font-size:0.75rem;">Pacing / Intensity</label>
             <select id="selectPlanIntensity" style="width:100%;padding:0.5rem;background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);font-size:0.82rem;">
               <option value="Endurance">Zone 2 Aerobic Base</option>
               <option value="Tempo / Group Ride">Moderate Tempo / Group Ride</option>
@@ -3394,15 +3400,15 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Replace with Custom Ride & Fueling Modal -->
-  <div class="modal-overlay" id="modalReplaceRide">
+  <dialog id="modalReplaceRide" class="modal-overlay" closedby="any" aria-labelledby="replaceRideModalTitle">
     <div class="modal-dialog" style="max-width:640px;">
       <div class="modal-header">
         <div style="display:flex;align-items:center;gap:0.6rem;">
           <span style="font-size:1.3rem;">⚡</span>
-          <h3 style="margin:0;">Replace Today's Ride &amp; Generate Fueling Plan</h3>
+          <h3 id="replaceRideModalTitle" style="margin:0;">Replace Today's Ride &amp; Generate Fueling Plan</h3>
         </div>
         <button class="modal-close" id="btnCloseReplaceRide" type="button" aria-label="Close" title="Close">&times;</button>
       </div>
@@ -3413,29 +3419,29 @@
 
         <!-- Quick Input -->
         <div class="form-group">
-          <label>Describe Your Custom Ride</label>
+          <label for="inputCustomRideDescribe">Describe Your Custom Ride</label>
           <input type="text" id="inputCustomRideDescribe" placeholder="e.g. 'planning a 40 mile ride with 2,200 ft climbing at tempo pace'" />
           <span class="form-hint">Or specify exact miles, duration, and elevation below:</span>
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:0.65rem;">
           <div>
-            <label style="font-size:0.75rem;">Distance (Miles)</label>
+            <label for="inputCustomRideDist" style="font-size:0.75rem;">Distance (Miles)</label>
             <input type="number" step="0.5" id="inputCustomRideDist" placeholder="40.0" />
           </div>
           <div>
-            <label style="font-size:0.75rem;">Duration (Min)</label>
+            <label for="inputCustomRideDur" style="font-size:0.75rem;">Duration (Min)</label>
             <input type="number" id="inputCustomRideDur" placeholder="140" />
           </div>
           <div>
-            <label style="font-size:0.75rem;">Elevation (Ft)</label>
+            <label for="inputCustomRideElev" style="font-size:0.75rem;">Elevation (Ft)</label>
             <input type="number" id="inputCustomRideElev" placeholder="2200" />
           </div>
         </div>
 
         <!-- Optional GPX Upload -->
         <div class="form-group" style="background:#F4F7FA;border:1px solid var(--border-color);padding:0.75rem;border-radius:6px;">
-          <label style="font-size:0.75rem;color:var(--text-secondary);">Or Upload Route File (.GPX)</label>
+          <label for="inputCustomRideGpx" style="font-size:0.75rem;color:var(--text-secondary);">Or Upload Route File (.GPX)</label>
           <input type="file" id="inputCustomRideGpx" accept=".gpx" style="font-size:0.78rem;margin-top:0.25rem;" />
         </div>
 
@@ -3468,11 +3474,11 @@
           </div>
           <div class="settings-form-grid" style="gap:0.75rem;">
             <div>
-              <label style="font-size:0.75rem;">Temperature: <b id="lblCustomTemp">78°F</b></label>
+              <label for="sliderCustomTemp" style="font-size:0.75rem;">Temperature: <b id="lblCustomTemp">78°F</b></label>
               <input type="range" id="sliderCustomTemp" min="40" max="100" value="78" style="width:100%;" />
             </div>
             <div>
-              <label style="font-size:0.75rem;">Humidity: <b id="lblCustomHumidity">60%</b></label>
+              <label for="sliderCustomHumidity" style="font-size:0.75rem;">Humidity: <b id="lblCustomHumidity">60%</b></label>
               <input type="range" id="sliderCustomHumidity" min="20" max="95" value="60" style="width:100%;" />
             </div>
           </div>
@@ -3486,10 +3492,10 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Forecasted Workout Preview Modal -->
-  <div class="modal-overlay" id="modalForecastPreview">
+  <dialog id="modalForecastPreview" class="modal-overlay" closedby="any" aria-labelledby="forecastModalTitle">
     <div class="modal-dialog" style="max-width: 680px;">
       <div class="modal-header">
         <div style="display:flex;align-items:center;gap:0.6rem;">
@@ -3593,16 +3599,16 @@
 
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- 3-Day Forecast Accuracy Backtest Modal -->
-  <div class="modal-overlay" id="modalForecastAccuracy" style="z-index:9999;">
+  <dialog id="modalForecastAccuracy" class="modal-overlay" closedby="any" aria-labelledby="forecastAccuracyModalTitle">
     <div class="modal-dialog" style="max-width: 900px; max-height: 90vh; display:flex; flex-direction:column;">
       <div class="modal-header">
         <div style="display:flex;align-items:center;gap:0.6rem;">
           <span style="font-size:1.35rem;">📊</span>
           <div>
-            <h3 style="margin:0;font-size:1.1rem;font-weight:700;">3-Day Forecast Accuracy Backtest</h3>
+            <h3 id="forecastAccuracyModalTitle" style="margin:0;font-size:1.1rem;font-weight:700;">3-Day Forecast Accuracy Backtest</h3>
             <span id="backtestModalSubtitle" style="font-size:0.75rem;color:var(--text-muted);font-weight:500;">Walk-forward audit of the Active Calibrated Hybrid 3-Branch model vs. Legacy v1 &amp; baselines</span>
           </div>
         </div>
@@ -3613,7 +3619,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem;background:#F4F7FA;border:1px solid var(--border-color);border-radius:10px;padding:0.65rem 0.85rem;">
           <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
             <span style="font-size:0.76rem;font-weight:600;color:var(--text-secondary);">Lookback:</span>
-            <select id="backtestDaysSelect" onchange="loadForecastAccuracyBacktest(false)" style="font-size:0.78rem;padding:0.28rem 0.55rem;border-radius:6px;border:1px solid var(--border-color);background:#FFFFFF;color:var(--text-primary);font-weight:600;">
+            <select id="backtestDaysSelect" onchange="loadForecastAccuracyBacktest(false)" style="font-size:0.78rem;padding:0.28rem 0.55rem;border-radius:6px;border:1px solid var(--border-color);background:#FFFFFF;color:var(--text-primary);font-weight:600;" aria-label="Backtest days select">
               <option value="30">Last 30 Days</option>
               <option value="60">Last 60 Days</option>
               <option value="90" selected>Last 90 Days</option>
@@ -3636,7 +3642,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Floating Coach Chat Action Button (Mobile & Desktop) -->
   <button class="floating-coach-fab" id="btnFloatingCoachChat" title="Chat with PowerSync Coach">
@@ -3712,19 +3718,19 @@
     <!-- Input Bar -->
     <div class="coach-chat-input-bar">
       <form id="formCoachChat">
-        <textarea id="inputCoachMessage" rows="1" placeholder="Ask your Directeur Sportive anything, or describe an upcoming ride..."></textarea>
-        <button type="submit" id="btnSendCoachMessage" class="btn btn-primary btn-chat-send" title="Send message">
-          <span>➤</span>
+        <textarea id="inputCoachMessage" rows="1" aria-label="Ask your Directeur Sportive" placeholder="Ask your Directeur Sportive anything, or describe an upcoming ride..."></textarea>
+        <button type="submit" id="btnSendCoachMessage" class="btn btn-primary btn-chat-send" aria-label="Send message" title="Send message">
+          <span aria-hidden="true">➤</span>
         </button>
       </form>
     </div>
   </div>
 
   <!-- Toast Notification -->
-  <div class="banner-toast" id="bannerToast"></div>
+  <div class="banner-toast" id="bannerToast" role="status" aria-live="polite"></div>
 
-  <!-- Leaflet Interactive Map -->
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="/static/js/app.js?v=179"></script>
+  <!-- Leaflet Interactive Map (deferred for non-blocking initial paint) -->
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script defer src="/static/js/app.js?v=180"></script>
 </body>
 </html>

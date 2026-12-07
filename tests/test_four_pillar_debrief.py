@@ -276,33 +276,23 @@ class TestFourPillarDebrief(unittest.TestCase):
     def test_gemini_prompt_includes_four_pillars_and_applies_pillar_notes(self):
         captured = []
 
-        def fake_post(url, json=None, timeout=20):
-            captured.append(json["contents"][0]["parts"][0]["text"])
-            resp = MagicMock()
-            resp.status_code = 200
-            resp.json.return_value = {
-                "candidates": [
-                    {
-                        "content": {
-                            "parts": [
-                                {
-                                    "text": (
-                                        '{"insights": "Your 195W NP ride showed solid aerobic efficiency (+4% EF vs baseline) '
-                                        'while staying aligned with your 78% recovery and Build Phase weekly pace.", '
-                                        '"tomorrow_guidance": "Follow with a 45m Zone 2 flush tomorrow.", '
-                                        '"pillar_notes": {'
-                                        '"physiological": "EF climbed 4% above baseline with tight cardiac coupling.", '
-                                        '"readiness": "Well-matched to 78% Green recovery and steady HRV.", '
-                                        '"execution": "ERG held power flat; steady 90 rpm cadence confirms low muscular fade.", '
-                                        '"goal": "Moves you to 62% of weekly Build Phase TSS toward 265W FTP."}}'
-                                    )
-                                }
-                            ]
-                        }
-                    }
-                ]
-            }
-            return resp
+        def fake_create(**kwargs):
+            captured.append(kwargs["input"])
+            interaction = MagicMock()
+            interaction.output_text = (
+                '{"insights": "Your 195W NP ride showed solid aerobic efficiency (+4% EF vs baseline) '
+                'while staying aligned with your 78% recovery and Build Phase weekly pace.", '
+                '"tomorrow_guidance": "Follow with a 45m Zone 2 flush tomorrow.", '
+                '"pillar_notes": {'
+                '"physiological": "EF climbed 4% above baseline with tight cardiac coupling.", '
+                '"readiness": "Well-matched to 78% Green recovery and steady HRV.", '
+                '"execution": "ERG held power flat; steady 90 rpm cadence confirms low muscular fade.", '
+                '"goal": "Moves you to 62% of weekly Build Phase TSS toward 265W FTP."}}'
+            )
+            return interaction
+
+        fake_client = MagicMock()
+        fake_client.interactions.create.side_effect = fake_create
 
         today_iso = get_athlete_date(self.user_a).isoformat()
         set_setting("strava_tokens", {"access_token": "tok"}, user_id=self.user_a)
@@ -324,7 +314,7 @@ class TestFourPillarDebrief(unittest.TestCase):
         conn.commit()
         conn.close()
 
-        with patch("requests.post", side_effect=fake_post):
+        with patch("app.services.gemini_client.create_genai_client", return_value=fake_client):
             res = generate_ai_review_and_outlook(force_refresh=True)
 
         self.assertEqual(len(captured), 1)
@@ -689,16 +679,16 @@ class TestFourPillarDebrief(unittest.TestCase):
         # 4. Verify Gemini prompt receives BOTH the Non-ERG rule AND explicit ALL-TIME POWER PRs
         captured_prompts = []
 
-        def fake_post(url, json=None, timeout=20):
-            captured_prompts.append(json["contents"][0]["parts"][0]["text"])
-            resp = MagicMock()
-            resp.status_code = 200
-            resp.json.return_value = {
-                "candidates": [{"content": {"parts": [{"text": '{"insights": "Great self-paced session with new All-Time PRs across 15s, 1m, 5m, and 20m.", "tomorrow_guidance": "Spin easy Zone 2 tomorrow."}'}]}}]
-            }
-            return resp
+        def fake_create(**kwargs):
+            captured_prompts.append(kwargs["input"])
+            interaction = MagicMock()
+            interaction.output_text = '{"insights": "Great self-paced session with new All-Time PRs across 15s, 1m, 5m, and 20m.", "tomorrow_guidance": "Spin easy Zone 2 tomorrow."}'
+            return interaction
 
-        with patch("requests.post", side_effect=fake_post):
+        fake_client = MagicMock()
+        fake_client.interactions.create.side_effect = fake_create
+
+        with patch("app.services.gemini_client.create_genai_client", return_value=fake_client):
             call_gemini_coach_review("fake-key", review, {"recovery_score": 84})
 
         self.assertEqual(len(captured_prompts), 1)

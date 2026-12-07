@@ -69,24 +69,14 @@ class TestDebriefNormalizedPowerLabels(unittest.TestCase):
     def test_gemini_prompt_explicitly_labels_np_and_forbids_avg_power(self):
         captured_prompts = []
 
-        def fake_post(url, json=None, timeout=20):
-            captured_prompts.append(json["contents"][0]["parts"][0]["text"])
-            resp = MagicMock()
-            resp.status_code = 200
-            resp.json.return_value = {
-                "candidates": [
-                    {
-                        "content": {
-                            "parts": [
-                                {
-                                    "text": '{"insights": "Strong 195W NP execution.", "tomorrow_guidance": "Easy Zone 2."}'
-                                }
-                            ]
-                        }
-                    }
-                ]
-            }
-            return resp
+        def fake_create(**kwargs):
+            captured_prompts.append(kwargs["input"])
+            interaction = MagicMock()
+            interaction.output_text = '{"insights": "Strong 195W NP execution.", "tomorrow_guidance": "Easy Zone 2."}'
+            return interaction
+
+        fake_client = MagicMock()
+        fake_client.interactions.create.side_effect = fake_create
 
         review_data = {
             "macrocycle_context": {"current_ftp": 260},
@@ -139,7 +129,7 @@ class TestDebriefNormalizedPowerLabels(unittest.TestCase):
             ],
         }
 
-        with patch("requests.post", side_effect=fake_post):
+        with patch("app.services.gemini_client.create_genai_client", return_value=fake_client):
             res = call_gemini_coach_review("fake-key", review_data, {"recovery_score": 78, "strain": 10.2})
 
         self.assertIsNotNone(res)

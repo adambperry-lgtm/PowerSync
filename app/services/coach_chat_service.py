@@ -575,33 +575,33 @@ def distill_conversation_memory(
                 f"EXISTING KEY FACTS: {json.dumps(prev_facts)}\n\n"
                 f"NEW CONVERSATION TURNS:\n{transcript}"
             )
-            model = _CACHED_WORKING_MODEL[1] if _CACHED_WORKING_MODEL else "gemini-3.8-flash"
-            api_ver = _CACHED_WORKING_MODEL[0] if _CACHED_WORKING_MODEL else "v1beta"
-            url = f"https://generativelanguage.googleapis.com/{api_ver}/models/{model}:generateContent?key={api_key}"
-            res = requests.post(
-                url,
-                headers={"Content-Type": "application/json"},
-                json={
-                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                    "generationConfig": {"temperature": 0.2, "maxOutputTokens": 600}
+            from app.services.gemini_client import generate_structured_json
+
+            memory_schema = {
+                "type": "object",
+                "properties": {
+                    "summary": {"type": "string", "description": "2-3 sentence rolling summary, max 500 chars."},
+                    "key_facts": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Up to 10 concise durable coaching facts.",
+                    },
                 },
-                timeout=8
+                "required": ["summary", "key_facts"],
+            }
+            parsed, _ = generate_structured_json(
+                api_key=api_key,
+                prompt=prompt,
+                schema=memory_schema,
+                timeout=12.0,
+                thinking_level="low",
             )
-            if res.status_code == 200:
-                cands = res.json().get("candidates", [])
-                if cands:
-                    parts = cands[0].get("content", {}).get("parts", [])
-                    raw_text = "\n".join(p.get("text", "") for p in parts if "text" in p).strip()
-                    # Strip optional markdown code fences
-                    raw_text = re.sub(r'^```(?:json)?\s*', '', raw_text)
-                    raw_text = re.sub(r'\s*```$', '', raw_text)
-                    parsed = json.loads(raw_text)
-                    if isinstance(parsed, dict):
-                        summary = str(parsed.get("summary") or prev_summary)[:600]
-                        facts = parsed.get("key_facts")
-                        if isinstance(facts, list):
-                            clean_facts = [str(f).strip() for f in facts if str(f).strip()][:12]
-                            return {"summary": summary, "key_facts": clean_facts}
+            if isinstance(parsed, dict):
+                summary = str(parsed.get("summary") or prev_summary)[:600]
+                facts = parsed.get("key_facts")
+                if isinstance(facts, list):
+                    clean_facts = [str(f).strip() for f in facts if str(f).strip()][:12]
+                    return {"summary": summary, "key_facts": clean_facts}
         except Exception as e:
             print(f"Memory distillation Gemini fallback triggered: {e}")
 
@@ -923,12 +923,20 @@ def clean_model_output(text: str) -> str:
     cleaned = re.sub(r"\$\s*(FTP|NP|IF|TSS|XSS|HRV|VO2max)\s*\$", r"\1", cleaned)
     return cleaned.strip()
 
-_CACHED_WORKING_MODEL: Optional[Tuple[str, str]] = ("v1beta", "gemini-2.5-flash")
-_LAST_GEMINI_ERROR_BY_USER: Dict[str, str] = {}
+from app.services.gemini_client import (
+    PRIMARY_GEMINI_MODEL,
+    get_active_gemini_model,
+    get_last_gemini_error as _get_client_last_gemini_error,
+    run_coach_interaction,
+    stream_coach_interaction,
+)
+
+_CACHED_WORKING_MODEL: Optional[Tuple[str, str]] = ("v1", PRIMARY_GEMINI_MODEL)
+
 
 def get_last_gemini_error(user_id: Optional[str] = None) -> str:
-    uid = user_id or get_current_user_id()
-    return _LAST_GEMINI_ERROR_BY_USER.get(uid, "")
+    return _get_client_last_gemini_error(user_id=user_id)
+
 
 def call_gemini_api(
     api_key: str,
@@ -938,185 +946,28 @@ def call_gemini_api(
     user_id: Optional[str] = None
 ) -> Tuple[Optional[str], List[Dict[str, Any]]]:
     """
-    Calls Google Gemini API with multi-turn conversation support,
-    integrated Strava & Whoop function calling tools, and model fallbacks.
+    Calls Google Gemini Interactions API via the official ``google-genai`` SDK
+    with multi-turn conversation support, integrated Strava & Whoop function
+    calling tools, and Gemini 4 / 3.5 model fallbacks.
     """
     global _CACHED_WORKING_MODEL
 
     from app.services.coach_tools import COACH_TOOL_DECLARATIONS, execute_coach_tool
 
     uid = user_id or get_current_user_id()
-    _LAST_GEMINI_ERROR_BY_USER.pop(uid, None)
-
-    models_to_try = [
-        ("v1beta", "gemini-2.5-flash"),
-        ("v1beta", "gemini-3-flash-preview"),
-        ("v1beta", "gemini-flash-latest"),
-        ("v1beta", "gemini-2.5-flash-lite"),
-    ]
-
-    if _CACHED_WORKING_MODEL and _CACHED_WORKING_MODEL in models_to_try:
-        models_to_try.remove(_CACHED_WORKING_MODEL)
-        models_to_try.insert(0, _CACHED_WORKING_MODEL)
-    elif _CACHED_WORKING_MODEL:
-        models_to_try.insert(0, _CACHED_WORKING_MODEL)
-
-    # Clean and structure conversation history so turns strictly alternate user -> model
-    contents = []
-    clean_history = []
-    for msg in history:
-        text = (msg.get("text") or msg.get("content") or "").strip()
-        role = "user" if msg.get("role") in ["user", "athlete"] else "model"
-        if text and text != user_message:
-            if len(text) > 1200:
-                text = text[:1197] + "..."
-            clean_history.append({"role": role, "text": text})
-
-    for msg in clean_history[-10:]:
-        role = msg["role"]
-        text = msg["text"]
-        if contents and contents[-1]["role"] == role:
-            contents[-1]["parts"][0]["text"] += f"\n\n{text}"
-        else:
-            contents.append({"role": role, "parts": [{"text": text}]})
-
-    if contents and contents[-1]["role"] == "user":
-        contents.pop()
-
-    # Append current user message
-    contents.append({"role": "user", "parts": [{"text": user_message}]})
-
-    headers = {"Content-Type": "application/json"}
-    tools_config = [{"functionDeclarations": COACH_TOOL_DECLARATIONS}]
-    deadline = time.monotonic() + 38.0
-    model_errors: List[str] = []
-
-    for api_ver, model in models_to_try:
-        remaining = deadline - time.monotonic()
-        if remaining <= 4.0:
-            model_errors.append("deadline exceeded (38s)")
-            print("Gemini API deadline reached; returning to fallback.")
-            break
-
-        url = f"https://generativelanguage.googleapis.com/{api_ver}/models/{model}:generateContent?key={api_key}"
-        cur_contents = [dict(c) for c in contents]
-        executed_tools = []
-        max_tool_turns = 4
-
-        gen_config: Dict[str, Any] = {
-            "temperature": 0.7,
-            "maxOutputTokens": 2048
-        }
-        # Disable/minimize hidden thinking tokens so Flash responds in 2-5s instead of 20s+
-        if model in ("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"):
-            gen_config["thinkingConfig"] = {"thinkingBudget": 0}
-        elif model in ("gemini-3-flash-preview", "gemini-3.1-flash-lite"):
-            gen_config["thinkingConfig"] = {"thinkingLevel": "low"}
-
-        try:
-            for turn_idx in range(max_tool_turns):
-                remaining = deadline - time.monotonic()
-                if remaining <= 4.0:
-                    break
-                is_final_turn = (turn_idx == max_tool_turns - 1)
-                payload = {
-                    "systemInstruction": {
-                        "parts": [{"text": system_instruction}]
-                    },
-                    "contents": cur_contents,
-                    "generationConfig": gen_config
-                }
-                if not is_final_turn:
-                    payload["tools"] = tools_config
-
-                req_timeout = min(15.0, max(4.0, remaining))
-                res = requests.post(url, headers=headers, json=payload, timeout=req_timeout)
-                if res.status_code == 400 and "thinkingConfig" in gen_config:
-                    gen_config.pop("thinkingConfig", None)
-                    payload["generationConfig"] = gen_config
-                    res = requests.post(url, headers=headers, json=payload, timeout=req_timeout)
-                if res.status_code != 200:
-                    err_snippet = res.text[:140].replace("\n", " ")
-                    try:
-                        err_json = res.json().get("error", {})
-                        err_snippet = err_json.get("message", err_snippet)[:120]
-                    except Exception:
-                        pass
-                    model_errors.append(f"{model}: HTTP {res.status_code} ({err_snippet})")
-                    print(f"Gemini {api_ver}/{model} returned HTTP {res.status_code}: {err_snippet}")
-                    break
-
-                data = res.json()
-                candidates = data.get("candidates", [])
-                if not candidates:
-                    model_errors.append(f"{model}: empty candidates")
-                    print(f"Gemini {api_ver}/{model} returned empty candidates: {str(data)[:200]}")
-                    break
-
-                cand = candidates[0]
-                content = cand.get("content", {})
-                parts = content.get("parts", [])
-
-                # Check for functionCall parts
-                function_calls = [p for p in parts if "functionCall" in p]
-                if not function_calls or is_final_turn:
-                    # Model provided final text answer
-                    text_parts = [p.get("text", "") for p in parts if "text" in p and p.get("text") and not p.get("thought")]
-                    full_text = "\n".join(text_parts).strip()
-                    clean_text = clean_model_output(full_text)
-                    if clean_text:
-                        _CACHED_WORKING_MODEL = (api_ver, model)
-                        _LAST_GEMINI_ERROR_BY_USER.pop(uid, None)
-                        print(f"Gemini API success using {api_ver}/{model} with {len(executed_tools)} tool call(s)")
-                        return clean_text, executed_tools
-                    if not function_calls:
-                        model_errors.append(f"{model}: empty text (finishReason={cand.get('finishReason')})")
-                        break
-
-                # Model wants to call one or more tools
-                # Preserve the model's message exactly (including thoughtSignature if present)
-                cur_contents.append({
-                    "role": "model",
-                    "parts": parts
-                })
-
-                # Execute each function call and bundle response parts into a single user turn
-                fn_resp_parts = []
-                for fc_part in function_calls:
-                    fn_call = fc_part["functionCall"]
-                    fn_name = fn_call.get("name")
-                    fn_args = fn_call.get("args") or {}
-
-                    tool_result = execute_coach_tool(fn_name, fn_args, user_id=uid)
-                    executed_tools.append({
-                        "name": fn_name,
-                        "args": fn_args,
-                        "summary": tool_result.get("tool_summary", f"Executed {fn_name}")
-                    })
-
-                    fn_resp_part = {
-                        "functionResponse": {
-                            "name": fn_name,
-                            "response": {
-                                "name": fn_name,
-                                "content": tool_result
-                            }
-                        }
-                    }
-                    fn_resp_parts.append(fn_resp_part)
-
-                cur_contents.append({
-                    "role": "user",
-                    "parts": fn_resp_parts
-                })
-
-        except Exception as e:
-            model_errors.append(f"{model}: {type(e).__name__}")
-            print(f"Gemini API error with {api_ver}/{model}: {e}")
-
-    if model_errors:
-        _LAST_GEMINI_ERROR_BY_USER[uid] = " | ".join(model_errors[-3:])
-    return None, []
+    reply, executed_tools, model_used = run_coach_interaction(
+        api_key=api_key,
+        system_instruction=system_instruction,
+        history=history,
+        user_message=user_message,
+        tool_declarations=COACH_TOOL_DECLARATIONS,
+        tool_executor=lambda name, args, u: execute_coach_tool(name, args, user_id=u),
+        output_cleaner=clean_model_output,
+        user_id=uid,
+    )
+    if model_used:
+        _CACHED_WORKING_MODEL = ("v1", model_used)
+    return reply, executed_tools
 
 def generate_sports_science_fallback_response(user_message: str, snapshot: Dict[str, Any]) -> str:
     """
@@ -1421,36 +1272,28 @@ def generate_sports_science_fallback_response(user_message: str, snapshot: Dict[
         f"For today, our scheduled session is **{prescribed}** ({prescribed_dur} mins, ~{tss} TSS)."
     )
 
-def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -> Dict[str, Any]:
+def _prepare_coach_chat_turn(user_message: str, history: Optional[List[Dict[str, str]]] = None) -> Dict[str, Any]:
     """
-    Main entry point for Chat with Coach:
-    1. Checks if user pasted an API key -> auto-saves to settings.
-    2. Compiles full athlete telemetry snapshot.
-    3. Calls Google Gemini (if key configured).
-    4. Seamlessly falls back to deep sports-science engine if key is absent.
+    Shared pre-processing for both synchronous and streaming Coach Chat turns:
+    learns athlete preferences, saves inline API keys, compiles telemetry,
+    parses multi-day directives, loads history/memory, and persists the user turn.
     """
     history = history or []
     user_message = user_message.strip()
 
-    # 1. Check for athlete preferences learning trigger
     from app.services.preferences_service import extract_and_learn_preferences_from_text
     learned_directive = extract_and_learn_preferences_from_text(user_message)
-    learned_notice = ""
-    if learned_directive:
-        learned_notice = f"🧠 **Saved to Coaching Profile:** *\"{learned_directive}\"*\n\n"
+    learned_notice = f"🧠 **Saved to Coaching Profile:** *\"{learned_directive}\"*\n\n" if learned_directive else ""
 
-    # 2. Check for inline API key configuration
     detected_key = extract_gemini_key_from_text(user_message)
     key_saved_notice = ""
     if detected_key:
         set_setting("gemini_api_key", detected_key)
-        key_saved_notice = "✨ **Google Gemini API Key saved successfully!** Connecting to Gemini Flash...\n\n"
+        key_saved_notice = "✨ **Google Gemini API Key saved successfully!** Connecting to Gemini 4 Hydrogen...\n\n"
 
-    # 3. Retrieve athlete context snapshot (reflects newly saved preference)
     snapshot = compile_athlete_context()
 
-    # 3B. Parse multi-day schedule directives from user message (e.g. '50 miles tomorrow and resting sunday')
-    from app.services.forecast_service import parse_chat_schedule_directives, save_athlete_planned_session, clear_athlete_planned_session, save_coach_forecast_plan
+    from app.services.forecast_service import parse_chat_schedule_directives, save_athlete_planned_session, save_coach_forecast_plan
     uid = get_current_user_id()
     ftp_val = int(snapshot.get("athlete", {}).get("ftp_watts", 250))
     today_dt = get_athlete_date(uid)
@@ -1480,7 +1323,6 @@ def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -
         except Exception as e:
             print(f"Error updating forecast plan from chat directives: {e}")
 
-    # 4. Load persistent conversation history & long-term memory for this user
     persisted_rows = get_coach_chat_messages(limit=20, user_id=uid)
     if persisted_rows:
         effective_history = []
@@ -1494,137 +1336,163 @@ def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -
         effective_history = history
     conversation_memory = get_coach_conversation_memory(user_id=uid)
 
-    # Persist the incoming user message
     try:
         save_coach_chat_message(role="user", content=user_message, user_id=uid)
     except Exception as e:
         print(f"Error persisting user chat message: {e}")
 
-    # 5. Retrieve API Key & active user
     api_key = get_gemini_api_key()
+    return {
+        "uid": uid,
+        "user_message": user_message,
+        "learned_notice": learned_notice,
+        "key_saved_notice": key_saved_notice,
+        "snapshot": snapshot,
+        "chat_directives": chat_directives,
+        "effective_history": effective_history,
+        "conversation_memory": conversation_memory,
+        "api_key": api_key,
+    }
 
-    if api_key:
-        system_prompt = build_system_prompt(snapshot, memory=conversation_memory)
-        gemini_reply, executed_tools = call_gemini_api(api_key, system_prompt, effective_history, user_message, user_id=uid)
-        if gemini_reply:
-            model_used = _CACHED_WORKING_MODEL[1] if _CACHED_WORKING_MODEL else "gemini-2.5-flash"
-            clean_reply, proposed_action = extract_action_from_response(gemini_reply)
-            if not proposed_action:
-                has_action_request = any(k in user_message.lower() for k in [
-                    "give me a", "schedule", "create a", "make a", "prescribe", "suggest a workout",
-                    "change to", "swap to", "switch to", "put together", "plan a ride", "upcoming ride",
-                    "cancel plan", "clear plan", "cancel my plan", "clear my plan", "cancel the plan", "clear the plan",
-                    "what workout should i do", "what should i do today",
-                    "clear that tag", "clear the tag", "remove that tag", "clear travel", "remove travel",
-                    "not a travel", "never marked"
-                ])
-                if has_action_request:
-                    proposed_action = build_sports_science_action(user_message, snapshot)
 
-            if not proposed_action and chat_directives:
-                active_cd = next((c for c in chat_directives if not c.get("is_rest")), chat_directives[0])
-                proposed_action = {
-                    "action_type": "schedule_workout",
-                    "title": active_cd["title"],
-                    "target_date": active_cd["target_date"],
-                    "duration_minutes": active_cd["duration_min"],
-                    "estimated_tss": active_cd["estimated_tss"],
-                    "focus_area": active_cd["focus_area"],
-                    "distance_miles": active_cd.get("distance_miles", 0.0),
-                    "is_indoor": active_cd.get("distance_miles", 0.0) == 0.0,
-                    "description": active_cd.get("description", f"Scheduled for {active_cd['target_date']}"),
-                    "intervals": active_cd.get("intervals", [])
-                }
+def _finalize_gemini_chat_reply(
+    ctx: Dict[str, Any],
+    gemini_reply: str,
+    executed_tools: List[Dict[str, Any]],
+    model_used: str,
+) -> Dict[str, Any]:
+    """Post-process, reconcile actions/intervals, persist, and build API response for Gemini replies."""
+    uid = ctx["uid"]
+    user_message = ctx["user_message"]
+    snapshot = ctx["snapshot"]
+    chat_directives = ctx["chat_directives"]
+    learned_notice = ctx["learned_notice"]
+    key_saved_notice = ctx["key_saved_notice"]
+    api_key = ctx["api_key"]
 
-            if proposed_action and "intervals" in proposed_action and "duration_minutes" in proposed_action:
-                from app.services.zwift_service import reconcile_workout_intervals
-                proposed_action["intervals"] = reconcile_workout_intervals(
-                    proposed_action["intervals"],
-                    int(proposed_action["duration_minutes"]),
-                    ftp=snapshot["athlete"]["ftp_watts"]
-                )
+    clean_reply, proposed_action = extract_action_from_response(gemini_reply)
+    if not proposed_action:
+        has_action_request = any(k in user_message.lower() for k in [
+            "give me a", "schedule", "create a", "make a", "prescribe", "suggest a workout",
+            "change to", "swap to", "switch to", "put together", "plan a ride", "upcoming ride",
+            "cancel plan", "clear plan", "cancel my plan", "clear my plan", "cancel the plan", "clear the plan",
+            "what workout should i do", "what should i do today",
+            "clear that tag", "clear the tag", "remove that tag", "clear travel", "remove travel",
+            "not a travel", "never marked"
+        ])
+        if has_action_request:
+            proposed_action = build_sports_science_action(user_message, snapshot)
 
-            # Auto-persist planned upcoming sessions or auto-apply plan/travel cancellation
-            applied_clear = None
-            tool_cleared_travel = any(t.get("name") == "clear_travel_recovery_week" for t in (executed_tools or []))
-            if proposed_action:
-                act_type = proposed_action.get("action_type")
-                t_date = proposed_action.get("target_date")
-                if act_type in ("schedule_workout", "schedule_upcoming_plan") and t_date:
-                    _persist_coach_scheduled_workout(
-                        proposed_action,
-                        t_date,
-                        user_id=uid,
-                        ftp=int(snapshot["athlete"].get("ftp_watts") or 250),
-                    )
-                elif act_type == "clear_upcoming_plan":
-                    from app.services.plan_service import execute_clear_plan
-                    is_rec_wk = bool(proposed_action.get("is_recovery_week", True))
-                    applied_clear = execute_clear_plan(user_id=uid, is_recovery_week=is_rec_wk, notes=user_message)
-                    proposed_action["already_applied"] = True
-                elif act_type == "clear_travel_recovery_week":
-                    from app.services.plan_service import execute_clear_travel_recovery_week
-                    applied_clear = execute_clear_travel_recovery_week(user_id=uid)
-                    proposed_action["already_applied"] = True
-            elif tool_cleared_travel:
-                from app.services.plan_service import execute_clear_travel_recovery_week
-                applied_clear = execute_clear_travel_recovery_week(user_id=uid)
+    if not proposed_action and chat_directives:
+        active_cd = next((c for c in chat_directives if not c.get("is_rest")), chat_directives[0])
+        proposed_action = {
+            "action_type": "schedule_workout",
+            "title": active_cd["title"],
+            "target_date": active_cd["target_date"],
+            "duration_minutes": active_cd["duration_min"],
+            "estimated_tss": active_cd["estimated_tss"],
+            "focus_area": active_cd["focus_area"],
+            "distance_miles": active_cd.get("distance_miles", 0.0),
+            "is_indoor": active_cd.get("distance_miles", 0.0) == 0.0,
+            "description": active_cd.get("description", f"Scheduled for {active_cd['target_date']}"),
+            "intervals": active_cd.get("intervals", [])
+        }
 
-            # Prepend learned notice if Gemini didn't mention saving it
-            reply_text = clean_reply
-            if learned_notice and not any(w in clean_reply.lower() for w in ["saved", "remembered", "profile", "coaching directives"]):
-                reply_text = learned_notice + reply_text
+    if proposed_action and "intervals" in proposed_action and "duration_minutes" in proposed_action:
+        from app.services.zwift_service import reconcile_workout_intervals
+        proposed_action["intervals"] = reconcile_workout_intervals(
+            proposed_action["intervals"],
+            int(proposed_action["duration_minutes"]),
+            ftp=snapshot["athlete"]["ftp_watts"]
+        )
 
-            if chat_directives and not any(w in reply_text.lower() for w in ["forecast", "updated your plan", "3-day"]):
-                desc_list = [f"**{d['target_date']}**: {d['title']}" for d in chat_directives]
-                reply_text += f"\n\n🎯 **3-Day Forecast Updated:** {', '.join(desc_list)}."
+    applied_clear = None
+    tool_cleared_travel = any(t.get("name") == "clear_travel_recovery_week" for t in (executed_tools or []))
+    if proposed_action:
+        act_type = proposed_action.get("action_type")
+        t_date = proposed_action.get("target_date")
+        if act_type in ("schedule_workout", "schedule_upcoming_plan") and t_date:
+            _persist_coach_scheduled_workout(
+                proposed_action,
+                t_date,
+                user_id=uid,
+                ftp=int(snapshot["athlete"].get("ftp_watts") or 250),
+            )
+        elif act_type == "clear_upcoming_plan":
+            from app.services.plan_service import execute_clear_plan
+            is_rec_wk = bool(proposed_action.get("is_recovery_week", True))
+            applied_clear = execute_clear_plan(user_id=uid, is_recovery_week=is_rec_wk, notes=user_message)
+            proposed_action["already_applied"] = True
+        elif act_type == "clear_travel_recovery_week":
+            from app.services.plan_service import execute_clear_travel_recovery_week
+            applied_clear = execute_clear_travel_recovery_week(user_id=uid)
+            proposed_action["already_applied"] = True
+    elif tool_cleared_travel:
+        from app.services.plan_service import execute_clear_travel_recovery_week
+        applied_clear = execute_clear_travel_recovery_week(user_id=uid)
 
-            full_reply = key_saved_notice + reply_text
-            try:
-                save_coach_chat_message(
-                    role="model",
-                    content=full_reply,
-                    proposed_action=proposed_action,
-                    executed_tools=executed_tools,
-                    provider="gemini",
-                    model=model_used,
-                    user_id=uid
-                )
-                threading.Thread(
-                    target=maybe_update_conversation_memory,
-                    args=(uid,),
-                    kwargs={"api_key": api_key},
-                    daemon=True,
-                ).start()
-            except Exception as e:
-                print(f"Error persisting coach chat reply/memory: {e}")
+    reply_text = clean_reply
+    if learned_notice and not any(w in clean_reply.lower() for w in ["saved", "remembered", "profile", "coaching directives"]):
+        reply_text = learned_notice + reply_text
 
-            return {
-                "success": True,
-                "reply": full_reply,
-                "provider": "gemini",
-                "model": model_used,
-                "gemini_configured": True,
-                "proposed_action": proposed_action,
-                "cleared_plan": bool(applied_clear),
-                "cleared_travel_week": bool(tool_cleared_travel or (applied_clear and applied_clear.get("travel_week_cleared"))),
-                "active_workout": applied_clear.get("active_workout") if applied_clear else None,
-                "options": applied_clear.get("options") if applied_clear else None,
-                "forecast": applied_clear.get("forecast") if applied_clear else None,
-                "program": applied_clear.get("program") if applied_clear else None,
-                "scheduled_plans": chat_directives,
-                "executed_tools": executed_tools,
-                "athlete_snapshot": {
-                    "ftp": snapshot["athlete"]["ftp_watts"],
-                    "recovery_score": snapshot["whoop_readiness_today"]["recovery_score_pct"],
-                    "hrv": snapshot["whoop_readiness_today"]["hrv_rmssd_ms"],
-                    "active_workout": snapshot["today_prescribed_workout"]["title"]
-                }
-            }
-        else:
-            print("Gemini API call returned null or failed, using sports science fallback.")
+    if chat_directives and not any(w in reply_text.lower() for w in ["forecast", "updated your plan", "3-day"]):
+        desc_list = [f"**{d['target_date']}**: {d['title']}" for d in chat_directives]
+        reply_text += f"\n\n🎯 **3-Day Forecast Updated:** {', '.join(desc_list)}."
 
-    # 6. Sports-science rule-based fallback
+    full_reply = key_saved_notice + reply_text
+    try:
+        save_coach_chat_message(
+            role="model",
+            content=full_reply,
+            proposed_action=proposed_action,
+            executed_tools=executed_tools,
+            provider="gemini",
+            model=model_used,
+            user_id=uid
+        )
+        threading.Thread(
+            target=maybe_update_conversation_memory,
+            args=(uid,),
+            kwargs={"api_key": api_key},
+            daemon=True,
+        ).start()
+    except Exception as e:
+        print(f"Error persisting coach chat reply/memory: {e}")
+
+    return {
+        "success": True,
+        "reply": full_reply,
+        "provider": "gemini",
+        "model": model_used,
+        "gemini_configured": True,
+        "proposed_action": proposed_action,
+        "cleared_plan": bool(applied_clear),
+        "cleared_travel_week": bool(tool_cleared_travel or (applied_clear and applied_clear.get("travel_week_cleared"))),
+        "active_workout": applied_clear.get("active_workout") if applied_clear else None,
+        "options": applied_clear.get("options") if applied_clear else None,
+        "forecast": applied_clear.get("forecast") if applied_clear else None,
+        "program": applied_clear.get("program") if applied_clear else None,
+        "scheduled_plans": chat_directives,
+        "executed_tools": executed_tools,
+        "athlete_snapshot": {
+            "ftp": snapshot["athlete"]["ftp_watts"],
+            "recovery_score": snapshot["whoop_readiness_today"]["recovery_score_pct"],
+            "hrv": snapshot["whoop_readiness_today"]["hrv_rmssd_ms"],
+            "active_workout": snapshot["today_prescribed_workout"]["title"]
+        }
+    }
+
+
+def _finalize_fallback_chat_reply(ctx: Dict[str, Any]) -> Dict[str, Any]:
+    """Generate, persist, and return the local sports-science fallback response."""
+    uid = ctx["uid"]
+    user_message = ctx["user_message"]
+    snapshot = ctx["snapshot"]
+    chat_directives = ctx["chat_directives"]
+    learned_notice = ctx["learned_notice"]
+    key_saved_notice = ctx["key_saved_notice"]
+    api_key = ctx["api_key"]
+
     fallback_reply = generate_sports_science_fallback_response(user_message, snapshot)
     if api_key:
         err_detail = get_last_gemini_error(uid)
@@ -1656,7 +1524,6 @@ def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -
             ftp=snapshot["athlete"]["ftp_watts"]
         )
 
-    # Auto-persist planned upcoming sessions or auto-apply plan/travel cancellation
     applied_clear = None
     if proposed_action:
         act_type = proposed_action.get("action_type")
@@ -1683,7 +1550,6 @@ def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -
         desc_list = [f"**{d['target_date']}**: {d['title']}" for d in chat_directives]
         reply_out += f"\n\n🎯 **3-Day Forecast Updated:** {', '.join(desc_list)}."
 
-    # Check if fallback used direct tool lookup
     fallback_tools = []
     if any(k in user_message.lower() for k in ["lap", "split", "power numbers", "breakdown", "telemetry"]):
         fallback_tools.append({
@@ -1732,3 +1598,124 @@ def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -
             "active_workout": snapshot["today_prescribed_workout"]["title"]
         }
     }
+
+
+def handle_coach_chat(user_message: str, history: List[Dict[str, str]] = None) -> Dict[str, Any]:
+    """
+    Main entry point for Chat with Coach:
+    1. Checks if user pasted an API key -> auto-saves to settings.
+    2. Compiles full athlete telemetry snapshot.
+    3. Calls Google Gemini Interactions API (if key configured).
+    4. Seamlessly falls back to deep sports-science engine if key is absent.
+    """
+    ctx = _prepare_coach_chat_turn(user_message, history)
+    api_key = ctx["api_key"]
+
+    if api_key:
+        system_prompt = build_system_prompt(ctx["snapshot"], memory=ctx["conversation_memory"])
+        gemini_reply, executed_tools = call_gemini_api(
+            api_key,
+            system_prompt,
+            ctx["effective_history"],
+            ctx["user_message"],
+            user_id=ctx["uid"],
+        )
+        if gemini_reply:
+            model_used = get_active_gemini_model()
+            return _finalize_gemini_chat_reply(ctx, gemini_reply, executed_tools, model_used)
+        print("Gemini API call returned null or failed, using sports science fallback.")
+
+    return _finalize_fallback_chat_reply(ctx)
+
+
+def stream_coach_chat(user_message: str, history: List[Dict[str, str]] = None):
+    """
+    Streaming entry point for Chat with Coach (SSE).
+    Yields ``(event_name, payload_dict)`` tuples:
+      - ``("status", {"message": ...})``
+      - ``("tool", {"phase": "start"|"done", "name": ..., "summary": ...})``
+      - ``("delta", {"text": ...})``
+      - ``("done", <full handle_coach_chat response payload>)``
+    """
+    global _CACHED_WORKING_MODEL
+
+    yield ("status", {"message": "Compiling athlete telemetry..."})
+    ctx = _prepare_coach_chat_turn(user_message, history)
+    api_key = ctx["api_key"]
+
+    if not api_key:
+        final_payload = _finalize_fallback_chat_reply(ctx)
+        yield ("done", final_payload)
+        return
+
+    from app.services.coach_tools import COACH_TOOL_DECLARATIONS, execute_coach_tool
+
+    system_prompt = build_system_prompt(ctx["snapshot"], memory=ctx["conversation_memory"])
+    yield ("status", {"message": f"Consulting {get_active_gemini_model()}..."})
+
+    # Buffer potential <action_json> / ```json action fence tail so raw JSON never flashes live
+    suppressing_action_block = False
+    pending_tail = ""
+
+    for ev in stream_coach_interaction(
+        api_key=api_key,
+        system_instruction=system_prompt,
+        history=ctx["effective_history"],
+        user_message=ctx["user_message"],
+        tool_declarations=COACH_TOOL_DECLARATIONS,
+        tool_executor=lambda name, args, u: execute_coach_tool(name, args, user_id=u),
+        output_cleaner=clean_model_output,
+        user_id=ctx["uid"],
+    ):
+        ev_type = ev.get("type")
+        if ev_type == "tool_start":
+            fn_name = ev.get("name", "tool")
+            yield ("tool", {"phase": "start", "name": fn_name, "summary": f"Running {fn_name}..."})
+        elif ev_type == "tool_done":
+            yield ("tool", {"phase": "done", "name": ev.get("name", "tool"), "summary": ev.get("summary", "")})
+        elif ev_type == "delta":
+            chunk = ev.get("text") or ""
+            if not chunk or suppressing_action_block:
+                continue
+            combined = pending_tail + chunk
+            # Detect start of structured action tag or fenced json action block
+            marker_idx = -1
+            for marker in ("<action_json", "```action_json", "```json"):
+                pos = combined.find(marker)
+                if pos != -1 and (marker_idx == -1 or pos < marker_idx):
+                    marker_idx = pos
+            if marker_idx != -1:
+                visible = combined[:marker_idx]
+                if visible:
+                    yield ("delta", {"text": visible})
+                suppressing_action_block = True
+                pending_tail = ""
+                continue
+            # Hold back up to 12 trailing chars in case a marker spans chunk boundaries
+            if len(combined) > 12:
+                emit_part = combined[:-12]
+                pending_tail = combined[-12:]
+                if emit_part:
+                    yield ("delta", {"text": emit_part})
+            else:
+                pending_tail = combined
+        elif ev_type == "complete":
+            if pending_tail and not suppressing_action_block:
+                yield ("delta", {"text": pending_tail})
+                pending_tail = ""
+            model_used = ev.get("model") or get_active_gemini_model()
+            _CACHED_WORKING_MODEL = ("v1", model_used)
+            final_payload = _finalize_gemini_chat_reply(
+                ctx,
+                ev.get("text") or "",
+                ev.get("executed_tools") or [],
+                model_used,
+            )
+            yield ("done", final_payload)
+            return
+        elif ev_type == "error":
+            break
+
+    final_payload = _finalize_fallback_chat_reply(ctx)
+    yield ("done", final_payload)
+

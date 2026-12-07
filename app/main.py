@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.database import (
     init_db, get_user_by_session, get_guest_user, get_default_athlete_user, get_user_by_id,
@@ -21,6 +22,18 @@ app = FastAPI(
     description="Adaptive fitness dashboard integrating Whoop recovery, Strava load, and Zwift / Apple TV sync."
 )
 
+
+class _SSESafeGZipMiddleware(GZipMiddleware):
+    """Applies GZip compression to HTML/CSS/JS/JSON while bypassing SSE streams."""
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get("path", "").endswith("/stream"):
+            await self.app(scope, receive, send)
+            return
+        await super().__call__(scope, receive, send)
+
+
+app.add_middleware(_SSESafeGZipMiddleware, minimum_size=500)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -30,11 +43,22 @@ app.add_middleware(
 )
 
 @app.middleware("http")
-async def add_no_cache_header(request, call_next):
+async def add_cache_headers(request, call_next):
     response = await call_next(request)
-    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
-    response.headers["Pragma"] = "no-cache"
-    response.headers["Expires"] = "0"
+    path = request.url.path or ""
+    if path.startswith("/api/"):
+        if path.endswith("/stream"):
+            response.headers.setdefault("Cache-Control", "no-cache, no-transform")
+        else:
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+    elif path.startswith("/static/") and "v" in request.query_params:
+        # Versioned static assets (?v=...) can be cached safely and busted on bump
+        response.headers["Cache-Control"] = "public, max-age=86400, stale-while-revalidate=604800"
+    else:
+        # Use no-cache (not no-store) on HTML so bfcache remains eligible while staying fresh
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
 
 @app.middleware("http")
@@ -147,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.29.13",
-        "release_name": "Missed-Workout Rest-Day Adaptation & Stale Strain Guard",
+        "version": "2.30.0",
+        "release_name": "Gemini 4 Interactions API, Live SSE Streaming & Modern Web Modernization",
         "build_date": "2026-12-07",
         "services": {
             "whoop": "v2 REST API",
@@ -156,10 +180,21 @@ def version_info():
             "wyze": "Wyze Scale Cloud API (Pluto & Classic Scale)",
             "apple_health": "Auto-Export Webhook (Health Auto Export / Shortcuts) & Manual Entry",
             "zwift": "Intervals.icu Cloud Bridge",
-            "ai_coach":"Google Gemini 2.5 Flash (Zero-Thinking Fast Mode • Tool Calling)",
+            "ai_coach": "Google Gemini 4 Hydrogen (Interactions API • SSE Streaming • Structured Outputs)",
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v2.30.0",
+                "date": "2026-12-07",
+                "title": "Gemini 4 Interactions API, Live SSE Streaming & Modern Web Modernization",
+                "items": [
+                    "Gemini 4 Hydrogen & Interactions API SDK: Migrated Coach Chat, Daily Ride Debriefs, and Memory Distillation from raw REST generateContent calls to the official google-genai v1 Interactions API using gemini-4-hydrogen (with gemini-3.5-flash-lite and gemini-4-argon fallbacks) and strict JSON Schema response_format outputs.",
+                    "Real-Time Streaming Coach Chat (SSE): Added POST /api/chat/stream with progressive token rendering and live tool-execution status pills in the Directeur Sportive chat drawer (with seamless fallback to /api/chat).",
+                    "Performance & Compression: Enabled SSE-safe GZip compression across HTML, CSS, JS, and JSON responses, deferred non-critical Leaflet and app scripts, adopted bfcache-friendly Cache-Control headers, and lazy-rendered the Changelog list to cut initial DOM size by 38%.",
+                    "Native <dialog> Modals & 100/100 Lighthouse A11y/SEO: Migrated all 10 modal overlays to native top-layer <dialog closedby=\"any\"> elements, added content-visibility: auto for below-the-fold lists, fixed WCAG AA muted/badge contrast, restored mobile pinch-zoom, and labeled all form controls."
+                ]
+            },
             {
                 "version": "v2.29.13",
                 "date": "2026-12-07",

@@ -10,7 +10,7 @@
   --text-bright: #111625;
   --text-normal: #111625;
   --text-secondary: #475569;
-  --text-muted: #64748B;
+  --text-muted: #526075;
 
   --accent-cyan: #0052FF;
   --accent-cyan-glow: rgba(0, 82, 255, 0.16);
@@ -1765,8 +1765,56 @@ canvas#intervalCanvas {
   contain: paint;
 }
 
-/* Modal */
-.modal-overlay {
+/* Native <dialog> Modal Top-Layer Styling (Modern Web Guidance) */
+dialog.modal-overlay {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  margin: auto;
+  width: min(calc(100vw - 2rem), 680px);
+  max-width: calc(100vw - 2rem);
+  max-height: calc(100dvh - max(3rem, env(safe-area-inset-top, 20px) + env(safe-area-inset-bottom, 20px)));
+  overflow: visible;
+  box-sizing: border-box;
+}
+
+dialog.modal-overlay#modalForecastAccuracy {
+  width: min(calc(100vw - 2rem), 900px);
+}
+
+dialog.modal-overlay#modalRideInspector {
+  width: min(calc(100vw - 2rem), 720px);
+}
+
+dialog.modal-overlay#spiderwebAxisModal {
+  width: min(calc(100vw - 2rem), 460px);
+}
+
+dialog.modal-overlay#authModal {
+  width: min(calc(100vw - 2rem), 480px);
+}
+
+dialog.modal-overlay[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Mandatory scroll containment: prevent underlying page scroll while modal is open */
+dialog.modal-overlay:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.modal-overlay::backdrop {
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Legacy fallback for any non-dialog .modal-overlay containers */
+div.modal-overlay {
   display: none;
   position: fixed;
   inset: 0;
@@ -1782,8 +1830,8 @@ canvas#intervalCanvas {
   box-sizing: border-box;
 }
 
-.modal-overlay.open,
-.modal-overlay.active {
+div.modal-overlay.open,
+div.modal-overlay.active {
   display: flex;
 }
 
@@ -4844,7 +4892,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   --text-bright: #111625;
   --text-normal: #111625;
   --text-secondary: #475569;
-  --text-muted: #64748B;
+  --text-muted: #526075;
 
   --accent-cyan: #0052FF;
   --accent-cyan-glow: rgba(0, 82, 255, 0.16);
@@ -5244,7 +5292,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 /* Modals Light Mode */
-[data-theme="light"] .modal-overlay {
+[data-theme="light"] dialog.modal-overlay {
+  background: transparent;
+}
+
+[data-theme="light"] dialog.modal-overlay::backdrop,
+[data-theme="light"] div.modal-overlay {
   background: rgba(15, 23, 42, 0.45);
 }
 
@@ -6491,8 +6544,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 [data-theme="light"] .connections-count-badge {
-  background: rgba(0, 82, 255, 0.12);
-  color: #0052FF;
+  background: rgba(0, 82, 255, 0.10);
+  color: #003ECC;
   border-color: rgba(0, 82, 255, 0.28);
 }
 
@@ -8020,5 +8073,60 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: #1E293B;
 }
 
+/* ==========================================================================
+   Modern Web Guidance: Accessibility & Rendering Performance Utilities
+   ========================================================================== */
 
+/* Visually hidden utility (reveals on :focus-within / :active for skip links) */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
 
+.skip-link:focus,
+.skip-link:focus-visible {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 1000;
+  padding: 0.6rem 1rem;
+  background: #003ECC;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.875rem;
+  border-radius: 8px;
+  text-decoration: none;
+  box-shadow: 0 6px 20px rgba(0, 62, 204, 0.35);
+}
+
+/* High-contrast keyboard focus rings (:focus-visible only) */
+:where(button, a[href], input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #003ECC;
+  outline-offset: 2px;
+}
+
+/* Defer layout/paint for heavy below-the-fold sections & list items */
+.changelog-entry {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 9rem;
+}
+
+.archive-workout-card,
+.history-ride-row,
+.history-chart-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 12rem;
+}
+
+/* Isolate heavy SVG chart containers to prevent page-wide layout reflows */
+.history-svg-chart-wrap,
+.spiderweb-svg-wrap {
+  contain: layout style paint;
+}

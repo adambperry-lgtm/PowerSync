@@ -195,22 +195,19 @@ class TestWeeklyTssVsRolling(unittest.TestCase):
         # Verify Gemini prompt separates current-week actual (43/400) from rolling 7d (233)
         captured_prompts = []
 
-        def fake_post(url, json=None, timeout=20):
-            captured_prompts.append(json["contents"][0]["parts"][0]["text"])
-            resp = MagicMock()
-            resp.status_code = 200
-            resp.json.return_value = {
-                "candidates": [{
-                    "content": {
-                        "parts": [{
-                            "text": '{"insights": "Controlled 200W NP tempo effort puts Week 3 at 43/400 TSS so far.", "tomorrow_guidance": "Spin easy Zone 2 tomorrow."}'
-                        }]
-                    }
-                }]
-            }
-            return resp
+        def fake_create(**kwargs):
+            captured_prompts.append(kwargs["input"])
+            interaction = MagicMock()
+            interaction.output_text = (
+                '{"insights": "Controlled 200W NP tempo effort puts Week 3 at 43/400 TSS so far.", '
+                '"tomorrow_guidance": "Spin easy Zone 2 tomorrow."}'
+            )
+            return interaction
 
-        with patch("requests.post", side_effect=fake_post):
+        fake_client = MagicMock()
+        fake_client.interactions.create.side_effect = fake_create
+
+        with patch("app.services.gemini_client.create_genai_client", return_value=fake_client):
             call_gemini_coach_review("fake-key", review, {"recovery_score": 78})
 
         self.assertEqual(len(captured_prompts), 1)

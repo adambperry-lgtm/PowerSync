@@ -1,18 +1,22 @@
+import json
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 
 from app.database import (
     get_setting, set_setting, get_current_user_id, get_athlete_date, GUEST_USER_ID,
+    set_current_user_context, reset_current_user_context,
     get_coach_chat_messages, clear_coach_chat_messages,
     get_coach_conversation_memory, clear_coach_conversation_memory,
     mark_coach_chat_action_applied, get_upcoming_scheduled_workouts
 )
 from app.routers.settings import require_authenticated_user
 from app.services.coach_chat_service import (
-    handle_coach_chat, compile_athlete_context, get_gemini_api_key,
+    handle_coach_chat, stream_coach_chat, compile_athlete_context, get_gemini_api_key,
     maybe_update_conversation_memory
 )
+from app.services.gemini_client import get_active_gemini_model
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
@@ -27,7 +31,7 @@ class SaveApiKeyPayload(BaseModel):
 def chat_with_coach_endpoint(payload: ChatMessagePayload):
     """
     Interactive chat with PowerSync AI Coach:
-    Injects full athlete telemetry into Google Gemini or the sports-science engine.
+    Injects full athlete telemetry into Google Gemini Interactions API or the sports-science engine.
     """
     if not payload.message or not payload.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
@@ -38,6 +42,47 @@ def chat_with_coach_endpoint(payload: ChatMessagePayload):
     except Exception as e:
         print(f"Error handling coach chat: {e}")
         raise HTTPException(status_code=500, detail=f"Coach chatbot error: {str(e)}")
+
+
+@router.post("/stream")
+def stream_chat_with_coach_endpoint(payload: ChatMessagePayload):
+    """
+    Real-time Server-Sent Events (SSE) endpoint for the Directeur Sportive chat.
+    Streams ``status``, ``tool``, ``delta``, and ``done`` events using the
+    official ``google-genai`` Interactions API with per-user context isolation.
+    """
+    if not payload.message or not payload.message.strip():
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+
+    uid = get_current_user_id()
+    msg_clean = payload.message.strip()
+    history = payload.history or []
+
+    def event_generator():
+        gen = stream_coach_chat(msg_clean, history)
+        while True:
+            token = set_current_user_context(uid)
+            try:
+                event_name, data = next(gen)
+            except StopIteration:
+                break
+            except Exception as e:
+                print(f"Error streaming coach chat: {e}")
+                yield f"event: error\ndata: {json.dumps({'detail': str(e)})}\n\n"
+                break
+            finally:
+                reset_current_user_context(token)
+            yield f"event: {event_name}\ndata: {json.dumps(data, default=str)}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 @router.get("/history")
 def get_chat_history_endpoint(limit: int = 50):
@@ -126,8 +171,7 @@ def get_chat_status():
     dur = snapshot["today_prescribed_workout"]["duration_minutes"]
     workout = snapshot["today_prescribed_workout"]["title"]
 
-    from app.services.coach_chat_service import _CACHED_WORKING_MODEL
-    model_name = _CACHED_WORKING_MODEL[1] if _CACHED_WORKING_MODEL else "gemini-2.5-flash"
+    model_name = get_active_gemini_model()
 
     suggested = [
         f"🎯 How should I tackle today's {workout} with my {rec}% recovery?",
@@ -162,8 +206,7 @@ def test_gemini_connection_endpoint(payload: Optional[TestConnectionPayload] = N
     from app.services.coach_chat_service import call_gemini_api, get_last_gemini_error
     reply, _ = call_gemini_api(key, "You are a cycling coach.", [], "Ping test")
     if reply:
-        from app.services.coach_chat_service import _CACHED_WORKING_MODEL
-        model = _CACHED_WORKING_MODEL[1] if _CACHED_WORKING_MODEL else "gemini-2.5-flash"
+        model = get_active_gemini_model()
         return {
             "success": True,
             "model": model,

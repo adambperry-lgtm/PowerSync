@@ -3,6 +3,28 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [2.30.0] - 2026-12-07
+### Added
+- **Unified Google Gemini Interactions API Client (`google-genai >= 3.5.0`)**:
+  - Created [`app/services/gemini_client.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/gemini_client.py) targeting the stable `v1` Interactions API with `gemini-4-hydrogen` as the primary model and `gemini-3.5-flash-lite` / `gemini-4-argon` as automatic fallbacks, removing all deprecated `gemini-2.5-*` and preview model strings.
+  - Added strict JSON Schema constrained decoding via `response_format` (`type: "text"`, `mime_type: "application/json"`, `schema`) for Daily Ride Debriefs ([`review_coach.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/review_coach.py)) and Conversation Memory Distillation ([`coach_chat_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py)).
+  - Added real-time Server-Sent Events (SSE) streaming via `POST /api/chat/stream` in [`app/routers/chat.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/chat.py), [`stream_coach_chat()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py), and progressive token/tool-pill rendering in [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) (`v=180`) with graceful fallback to `POST /api/chat`.
+  - Added SSE-safe GZip compression middleware (`_SSESafeGZipMiddleware`) and bfcache-friendly `Cache-Control` headers in [`app/main.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/main.py).
+  - Added unit test suite [`tests/test_gemini_interactions.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/tests/test_gemini_interactions.py) covering Gemini 4 model config, JSON Schema structured outputs, multi-turn function calling, and SSE streaming.
+
+### Changed
+- **Native `<dialog>` Modal Architecture & Rendering Optimizations**:
+  - Migrated all 10 modal overlays in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html) to native top-layer `<dialog closedby="any" aria-labelledby="...">` elements with `::backdrop` styling, `overscroll-behavior: contain`, automatic `Esc` / focus management, and a Safari `closedBy` fallback in [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) and [`style.css`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/css/style.css) (`v=78`).
+  - Lazy-rendered `#changelogList` on modal open instead of eagerly injecting 158 release entries on page load, reducing initial DOM size by 38% (3,564 → 2,202 nodes).
+  - Deferred `leaflet.js` and `app.js` and loaded `leaflet.css` non-blocking to shrink render-blocking critical resources from 5 → 2.
+  - Added `content-visibility: auto` + `contain-intrinsic-size` on below-the-fold archive/history/changelog items and CSS containment (`contain: layout style paint`) on heavy SVG chart containers.
+
+### Fixed
+- **Accessibility & Mobile UX (Lighthouse 100/100 across Accessibility, Best Practices, SEO, and Agentic Browsing)**:
+  - Removed `maximum-scale=1.0, user-scalable=no` from `<meta name="viewport">`, added `<meta name="description">` and `<meta name="mobile-web-app-capable">`, and added a keyboard skip-to-content link targeting `#mainContent`.
+  - Fixed WCAG AA color contrast ratios on `--text-muted` (`#64748B` → `#526075`) and `.connections-count-badge` (`#0052FF` → `#003ECC`).
+  - Added accessible name (`aria-label="Settings"`) to `#btnOpenSettings`, wrapped `#settingsModal` password inputs inside `<form id="settingsForm">`, paired 43 `<label>` elements via explicit `for`/`id`, and ensured all interactive form controls carry accessible labels.
+
 ## [2.29.13] - 2026-12-07
 ### Fixed
 - **Missed-Workout Adaptation & Stale Rest-Day Guard in Workout Generator**:

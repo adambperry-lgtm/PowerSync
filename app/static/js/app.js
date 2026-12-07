@@ -176,6 +176,102 @@ function showToast(message, duration = 4000) {
   }, duration);
 }
 
+// ============================================================================
+// Native <dialog> Modal Architecture (Modern Web Guidance)
+// ============================================================================
+function openModalDialog(el) {
+  if (!el) return;
+  if (el instanceof HTMLDialogElement) {
+    el.style.display = "";
+    el.classList.add("open", "active");
+    if (!el.open) {
+      try {
+        el.showModal();
+      } catch (err) {
+        console.warn("showModal fallback:", err);
+      }
+    }
+  } else {
+    el.classList.add("open", "active");
+  }
+}
+
+function closeModalDialog(el) {
+  if (!el) return;
+  if (el instanceof HTMLDialogElement) {
+    el.classList.remove("open", "active");
+    el.style.display = "";
+    if (el.open) {
+      try {
+        el.close();
+      } catch (_) {}
+    }
+  } else {
+    el.classList.remove("open", "active");
+  }
+}
+
+window.openModalDialog = openModalDialog;
+window.closeModalDialog = closeModalDialog;
+
+(function initNativeModalDialogs() {
+  const dialogs = document.querySelectorAll("dialog.modal-overlay");
+  const supportsClosedBy = typeof HTMLDialogElement !== "undefined" && ("closedBy" in HTMLDialogElement.prototype);
+  const isOutsideDialog = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+
+  dialogs.forEach((dialog) => {
+    // Sync classes & reset returnValue whenever browser closes dialog (Esc, closedby="any", or close())
+    dialog.addEventListener("close", () => {
+      dialog.classList.remove("open", "active");
+      dialog.style.display = "";
+      dialog.returnValue = "";
+      if (dialog.id === "modalRideInspector" && typeof historyState !== "undefined" && historyState && historyState.inspectorMap) {
+        try { historyState.inspectorMap.remove(); } catch (_) {}
+        historyState.inspectorMap = null;
+      }
+    });
+
+    // Safari / legacy fallback for light-dismiss when closedby="any" is unsupported
+    if (!supportsClosedBy && dialog.getAttribute("closedby") === "any") {
+      let pressedOutside = false;
+      dialog.addEventListener("pointerdown", (e) => {
+        pressedOutside = dialog.open && isOutsideDialog(e, dialog);
+      });
+      dialog.addEventListener("pointerup", (e) => {
+        if (pressedOutside && dialog.open && isOutsideDialog(e, dialog)) {
+          dialog.close();
+        }
+        pressedOutside = false;
+      });
+    }
+
+    // Bridge any legacy classList.add("open") / style.display toggles into native showModal()/close()
+    let syncing = false;
+    const observer = new MutationObserver(() => {
+      if (syncing) return;
+      syncing = true;
+      try {
+        const wantsOpen = dialog.classList.contains("open") || dialog.classList.contains("active");
+        if (dialog.style.display) {
+          dialog.style.display = "";
+        }
+        if (wantsOpen && !dialog.open) {
+          dialog.showModal();
+        } else if (!wantsOpen && dialog.open) {
+          dialog.close();
+        }
+      } catch (_) {
+      } finally {
+        syncing = false;
+      }
+    });
+    observer.observe(dialog, { attributes: true, attributeFilter: ["class", "style"] });
+  });
+})();
+
 // 1. Fetch Dashboard Data
 async function loadDashboard() {
   const isAuthUser = Boolean(currentAthleteUser && !currentAthleteUser.is_guest);
@@ -4353,14 +4449,48 @@ const footerVersionBadge = document.getElementById("footerVersionBadge");
 
 let isVersionLoading = false;
 let versionDataLoaded = false;
+let cachedChangelogEntries = null;
+let changelogRendered = false;
 
-async function loadVersionInfo(force = false) {
-  if (versionDataLoaded && !force && changelogList && changelogList.querySelector(".changelog-entry")) {
+function renderChangelogEntries() {
+  if (!changelogList) return;
+  if (Array.isArray(cachedChangelogEntries) && cachedChangelogEntries.length > 0) {
+    changelogList.innerHTML = cachedChangelogEntries.map(entry => `
+      <div class="changelog-entry">
+        <div class="changelog-header">
+          <span class="changelog-ver">${entry.version || ""}</span>
+          <span class="changelog-date">${entry.date || ""}</span>
+        </div>
+        <div class="changelog-title">${entry.title || ""}</div>
+        <ul class="changelog-items">
+          ${(entry.items || []).map(item => `<li>${item}</li>`).join("")}
+        </ul>
+      </div>
+    `).join("");
+    changelogRendered = true;
+  } else if (versionDataLoaded) {
+    changelogList.innerHTML = `
+      <div style="text-align:center;padding:2.5rem 1rem;color:var(--text-muted);">
+        No release notes available at this time.
+      </div>
+    `;
+    changelogRendered = true;
+  }
+}
+
+async function loadVersionInfo(force = false, renderNow = false) {
+  const isModalOpen = Boolean(changelogModal && (changelogModal.open || changelogModal.classList.contains("open")));
+  const shouldRender = renderNow || isModalOpen;
+
+  if (versionDataLoaded && !force) {
+    if (shouldRender && !changelogRendered) {
+      renderChangelogEntries();
+    }
     return;
   }
   if (isVersionLoading) return;
 
-  if (changelogList && (!changelogList.querySelector(".changelog-entry") || force)) {
+  if (shouldRender && changelogList && (!changelogRendered || force)) {
     changelogList.innerHTML = `
       <div style="text-align:center;padding:2.5rem 1rem;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:0.75rem;">
         <div style="width:26px;height:26px;border:3px solid rgba(6,182,212,0.2);border-top-color:var(--accent-cyan,#06b6d4);border-radius:50%;animation:pullSpinnerRotate 0.8s linear infinite;"></div>
@@ -4377,30 +4507,15 @@ async function loadVersionInfo(force = false) {
     if (footerVersionBadge && data.version) {
       footerVersionBadge.textContent = `v${data.version}`;
     }
-    if (changelogList && Array.isArray(data.changelog) && data.changelog.length > 0) {
-      changelogList.innerHTML = data.changelog.map(entry => `
-        <div class="changelog-entry">
-          <div class="changelog-header">
-            <span class="changelog-ver">${entry.version || ""}</span>
-            <span class="changelog-date">${entry.date || ""}</span>
-          </div>
-          <div class="changelog-title">${entry.title || ""}</div>
-          <ul class="changelog-items">
-            ${(entry.items || []).map(item => `<li>${item}</li>`).join("")}
-          </ul>
-        </div>
-      `).join("");
-      versionDataLoaded = true;
-    } else if (changelogList) {
-      changelogList.innerHTML = `
-        <div style="text-align:center;padding:2.5rem 1rem;color:var(--text-muted);">
-          No release notes available at this time.
-        </div>
-      `;
+    cachedChangelogEntries = Array.isArray(data.changelog) ? data.changelog : [];
+    versionDataLoaded = true;
+    changelogRendered = false;
+    if (shouldRender || (changelogModal && changelogModal.open)) {
+      renderChangelogEntries();
     }
   } catch (err) {
     console.error("Failed to load version info:", err);
-    if (changelogList && (!changelogList.querySelector(".changelog-entry") || force)) {
+    if (shouldRender && changelogList && (!changelogRendered || force)) {
       changelogList.innerHTML = `
         <div style="text-align:center;padding:2.5rem 1rem;color:var(--text-muted);display:flex;flex-direction:column;align-items:center;gap:0.75rem;">
           <span style="color:#ef4444;font-size:0.875rem;">⚠️ Unable to load release notes right now.</span>
@@ -4411,7 +4526,7 @@ async function loadVersionInfo(force = false) {
       `;
       const btnRetry = document.getElementById("btnRetryChangelog");
       if (btnRetry) {
-        btnRetry.addEventListener("click", () => loadVersionInfo(true));
+        btnRetry.addEventListener("click", () => loadVersionInfo(true, true));
       }
     }
   } finally {
@@ -4421,13 +4536,17 @@ async function loadVersionInfo(force = false) {
 
 function openChangelogModal() {
   if (!changelogModal) return;
-  changelogModal.classList.add("open", "active");
-  loadVersionInfo();
+  openModalDialog(changelogModal);
+  if (versionDataLoaded && !changelogRendered) {
+    renderChangelogEntries();
+  } else {
+    loadVersionInfo(false, true);
+  }
 }
 
 function closeChangelogModal() {
   if (!changelogModal) return;
-  changelogModal.classList.remove("open", "active");
+  closeModalDialog(changelogModal);
 }
 
 window.openChangelogModal = openChangelogModal;
@@ -4454,24 +4573,6 @@ if (btnCloseChangelog) {
     closeChangelogModal();
   });
 }
-
-// Close modals when clicking backdrop or pressing ESC
-if (changelogModal) {
-  changelogModal.addEventListener("click", (e) => {
-    if (e.target === changelogModal) closeChangelogModal();
-  });
-}
-if (settingsModal) {
-  settingsModal.addEventListener("click", (e) => {
-    if (e.target === settingsModal) closeSettingsModal();
-  });
-}
-window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    closeChangelogModal();
-    closeSettingsModal();
-  }
-});
 
 // -------------------------------------------------------------
 // AI COACH DAILY DEBRIEF & MULTI-DAY OUTLOOK
@@ -7306,6 +7407,125 @@ function removeCoachTypingIndicator() {
   if (indicator) indicator.remove();
 }
 
+function createCoachStreamingBubble() {
+  if (!coachChatMessages) return null;
+  const msgDiv = document.createElement("div");
+  msgDiv.className = "chat-msg chat-msg-coach chat-msg-streaming";
+  msgDiv.id = "coachStreamingBubble";
+
+  const avatar = document.createElement("div");
+  avatar.className = "chat-msg-avatar";
+  avatar.textContent = "🧠";
+
+  const content = document.createElement("div");
+  content.className = "chat-msg-content";
+
+  const toolsEl = document.createElement("div");
+  toolsEl.className = "chat-tools-container";
+  toolsEl.style.cssText = "display:none;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.65rem;";
+
+  const statusEl = document.createElement("div");
+  statusEl.className = "chat-stream-status";
+  statusEl.style.cssText = "font-size:0.78rem;color:var(--text-muted);margin-bottom:0.35rem;";
+  statusEl.textContent = "Thinking...";
+
+  const bodyEl = document.createElement("div");
+  bodyEl.className = "chat-stream-body";
+
+  content.appendChild(toolsEl);
+  content.appendChild(statusEl);
+  content.appendChild(bodyEl);
+  msgDiv.appendChild(avatar);
+  msgDiv.appendChild(content);
+  coachChatMessages.appendChild(msgDiv);
+  scrollCoachChatToBottom();
+
+  return { msgDiv, toolsEl, statusEl, bodyEl };
+}
+
+async function fetchCoachChatWithStreaming(cleanMsg, historySlice, signal, callbacks) {
+  const res = await fetch("/api/chat/stream", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Accept": "text/event-stream"
+    },
+    signal,
+    body: JSON.stringify({
+      message: cleanMsg,
+      history: historySlice
+    })
+  });
+
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const errJson = await res.json();
+      if (errJson && errJson.detail) detail = `HTTP ${res.status}: ${errJson.detail}`;
+    } catch (_) {}
+    const httpErr = new Error(detail);
+    httpErr.isHttpError = true;
+    httpErr.status = res.status;
+    throw httpErr;
+  }
+
+  const contentType = res.headers.get("content-type") || "";
+  if (!contentType.includes("text/event-stream") || !res.body) {
+    return await res.json();
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let finalData = null;
+
+  const processBlock = (block) => {
+    if (!block || !block.trim()) return;
+    let eventName = "message";
+    const dataLines = [];
+    for (const rawLine of block.split(/\r?\n/)) {
+      if (rawLine.startsWith("event:")) {
+        eventName = rawLine.slice(6).trim();
+      } else if (rawLine.startsWith("data:")) {
+        dataLines.push(rawLine.slice(5).trim());
+      }
+    }
+    if (!dataLines.length) return;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(dataLines.join("\n"));
+    } catch (_) {
+      return;
+    }
+    if (eventName === "status" && callbacks.onStatus) {
+      callbacks.onStatus(parsed.message || "");
+    } else if (eventName === "tool" && callbacks.onTool) {
+      callbacks.onTool(parsed);
+    } else if (eventName === "delta" && callbacks.onDelta) {
+      callbacks.onDelta(parsed.text || "");
+    } else if (eventName === "done") {
+      finalData = parsed;
+    } else if (eventName === "error") {
+      throw new Error(parsed.detail || "Streaming error");
+    }
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split(/\r?\n\r?\n/);
+    buffer = parts.pop() || "";
+    for (const part of parts) {
+      processBlock(part);
+    }
+  }
+  if (buffer.trim()) {
+    processBlock(buffer);
+  }
+  return finalData;
+}
+
 async function sendCoachMessage(text) {
   if (!text || !text.trim() || isCoachChatLoading) return;
   const cleanMsg = text.trim();
@@ -7323,35 +7543,129 @@ async function sendCoachMessage(text) {
   showCoachTypingIndicator();
 
   let chatTimeoutId = null;
+  let streamBubble = null;
+  let streamedText = "";
+  const liveTools = new Map();
+
   try {
     const controller = new AbortController();
     chatTimeoutId = setTimeout(() => controller.abort(), 65000);
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        message: cleanMsg,
-        history: coachChatHistory.slice(-10)
-      })
-    });
-    clearTimeout(chatTimeoutId);
 
-    if (!res.ok) {
-      let detail = `HTTP ${res.status}`;
-      try {
-        const errJson = await res.json();
-        if (errJson && errJson.detail) detail = `HTTP ${res.status}: ${errJson.detail}`;
-      } catch (_) {}
-      const httpErr = new Error(detail);
-      httpErr.isHttpError = true;
-      httpErr.status = res.status;
-      throw httpErr;
+    const ensureStreamBubble = () => {
+      if (!streamBubble) {
+        removeCoachTypingIndicator();
+        streamBubble = createCoachStreamingBubble();
+      }
+      return streamBubble;
+    };
+
+    const renderLiveTools = () => {
+      const bubble = ensureStreamBubble();
+      if (!bubble || liveTools.size === 0) return;
+      bubble.toolsEl.style.display = "flex";
+      bubble.toolsEl.replaceChildren();
+      for (const tool of liveTools.values()) {
+        const pill = document.createElement("div");
+        pill.className = "chat-tool-pill";
+        pill.title = `Gemini Function Call: ${tool.name}`;
+        const icon = document.createElement("span");
+        icon.className = "chat-tool-icon";
+        icon.textContent = tool.done ? "⚡" : "⏳";
+        const label = document.createElement("span");
+        label.className = "chat-tool-label";
+        label.textContent = tool.summary || tool.name;
+        pill.appendChild(icon);
+        pill.appendChild(label);
+        bubble.toolsEl.appendChild(pill);
+      }
+    };
+
+    let data = null;
+    try {
+      data = await fetchCoachChatWithStreaming(
+        cleanMsg,
+        coachChatHistory.slice(-10),
+        controller.signal,
+        {
+          onStatus: (msg) => {
+            if (!msg) return;
+            if (streamBubble) {
+              streamBubble.statusEl.textContent = msg;
+            } else {
+              const typingContent = document.querySelector("#coachTypingIndicator .chat-msg-content");
+              if (typingContent) {
+                let lbl = typingContent.querySelector(".typing-status-label");
+                if (!lbl) {
+                  lbl = document.createElement("span");
+                  lbl.className = "typing-status-label";
+                  lbl.style.cssText = "font-size:0.76rem;color:var(--text-muted);margin-left:0.5rem;";
+                  typingContent.appendChild(lbl);
+                }
+                lbl.textContent = msg;
+              }
+            }
+          },
+          onTool: (toolEvt) => {
+            const key = toolEvt.name || `tool_${liveTools.size}`;
+            liveTools.set(key, {
+              name: key,
+              summary: toolEvt.summary || `Running ${key}...`,
+              done: toolEvt.phase === "done"
+            });
+            renderLiveTools();
+            scrollCoachChatToBottom();
+          },
+          onDelta: (chunk) => {
+            if (!chunk) return;
+            const bubble = ensureStreamBubble();
+            if (!bubble) return;
+            bubble.statusEl.style.display = "none";
+            streamedText += chunk;
+            bubble.bodyEl.innerHTML = formatCoachMarkdown(streamedText);
+            scrollCoachChatToBottom();
+          }
+        }
+      );
+    } catch (streamErr) {
+      if (streamErr && (streamErr.name === "AbortError" || streamErr.isHttpError)) {
+        throw streamErr;
+      }
+      // Graceful fallback to non-streaming /api/chat if SSE stream failed before completion
+      if (streamBubble && streamBubble.msgDiv) {
+        streamBubble.msgDiv.remove();
+        streamBubble = null;
+      }
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          message: cleanMsg,
+          history: coachChatHistory.slice(-10)
+        })
+      });
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson && errJson.detail) detail = `HTTP ${res.status}: ${errJson.detail}`;
+        } catch (_) {}
+        const httpErr = new Error(detail);
+        httpErr.isHttpError = true;
+        httpErr.status = res.status;
+        throw httpErr;
+      }
+      data = await res.json();
     }
-    const data = await res.json();
-    removeCoachTypingIndicator();
 
-    if (data.success && data.reply) {
+    clearTimeout(chatTimeoutId);
+    removeCoachTypingIndicator();
+    if (streamBubble && streamBubble.msgDiv) {
+      streamBubble.msgDiv.remove();
+      streamBubble = null;
+    }
+
+    if (data && data.success && data.reply) {
       appendCoachChatMessage("coach", data.reply, data.proposed_action, data.executed_tools);
       coachChatHistory.push({ role: "model", text: data.reply });
 
@@ -7395,8 +7709,9 @@ async function sendCoachMessage(text) {
       const subtitle = document.getElementById("coachChatSubtitle");
       if (subtitle) {
         if (data.provider === "gemini") {
+          const modelLabel = data.model || "gemini-4-hydrogen";
           subtitle.textContent = "Google Gemini • Strava & Whoop Tools";
-          subtitle.title = `Model: ${data.model || "Gemini 3 Flash"} • Live Strava & Whoop function calling enabled`;
+          subtitle.title = `Model: ${modelLabel} • Live streaming & Strava/Whoop function calling enabled`;
           subtitle.style.color = "var(--accent-cyan)";
         } else {
           subtitle.textContent = "Sports-Science Engine • Built-in Rules";
@@ -7410,6 +7725,10 @@ async function sendCoachMessage(text) {
   } catch (err) {
     if (chatTimeoutId) clearTimeout(chatTimeoutId);
     removeCoachTypingIndicator();
+    if (streamBubble && streamBubble.msgDiv) {
+      streamBubble.msgDiv.remove();
+      streamBubble = null;
+    }
     console.error("Coach chat error:", err);
     let msg;
     if (err && err.name === "AbortError") {

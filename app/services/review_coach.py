@@ -2352,9 +2352,34 @@ def generate_ai_review_and_outlook(custom_prompt: str = "", force_refresh: bool 
 
     return base_review
 
+DEBRIEF_RESPONSE_SCHEMA: Dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "insights": {
+            "type": "string",
+            "description": "2 tight paragraphs synthesizing physiological response, readiness fit, execution nuances, and long-term goal progress (plus any new Power PRs), under 190 words.",
+        },
+        "tomorrow_guidance": {
+            "type": "string",
+            "description": "Short 1-2 sentence guidance for tomorrow, under 40 words.",
+        },
+        "pillar_notes": {
+            "type": "object",
+            "properties": {
+                "physiological": {"type": "string", "description": "1 concise insight sentence (<28 words)."},
+                "readiness": {"type": "string", "description": "1 concise insight sentence (<28 words)."},
+                "execution": {"type": "string", "description": "1 concise insight sentence (<28 words)."},
+                "goal": {"type": "string", "description": "1 concise insight sentence (<28 words)."},
+            },
+            "required": ["physiological", "readiness", "execution", "goal"],
+        },
+    },
+    "required": ["insights", "tomorrow_guidance", "pillar_notes"],
+}
+
+
 def call_gemini_coach_review(api_key: str, review_data: Dict[str, Any], whoop_data: Dict[str, Any], custom_prompt: str = "") -> Optional[Dict[str, Any]]:
-    """Invokes Google Gemini to generate a non-circular, 4-pillar qualitative sports-science debrief."""
-    models_to_try = ["gemini-3.8-flash", "gemini-flash-latest", "gemini-3.1-pro-preview", "gemini-3-flash-preview"]
+    """Invokes Google Gemini Interactions API with strict JSON schema for a non-circular, 4-pillar debrief."""
     sess = review_data["today_assessment"]
     is_today = bool(sess.get("is_today"))
     is_yesterday = bool(sess.get("is_yesterday"))
@@ -2564,61 +2589,24 @@ def call_gemini_coach_review(api_key: str, review_data: Dict[str, Any], whoop_da
     if custom_prompt:
         prompt += f"\nAthlete note: '{custom_prompt}'"
 
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": 0.4,
-            "maxOutputTokens": 4096,
-            "responseMimeType": "application/json"
+    from app.services.gemini_client import generate_structured_json
+
+    parsed, model_used = generate_structured_json(
+        api_key=api_key,
+        prompt=prompt,
+        schema=DEBRIEF_RESPONSE_SCHEMA,
+        timeout=22.0,
+        thinking_level="low",
+    )
+    if isinstance(parsed, dict) and parsed.get("insights") and len(str(parsed["insights"]).strip()) > 20:
+        out: Dict[str, Any] = {
+            "insights": str(parsed["insights"]).strip(),
+            "tomorrow_guidance": str(parsed.get("tomorrow_guidance", "")).strip(),
         }
-    }
-
-    import re
-    for model in models_to_try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-        try:
-            res = requests.post(url, json=payload, timeout=20)
-            if res.status_code == 200:
-                data = res.json()
-                candidates = data.get("candidates") or []
-                if not candidates:
-                    continue
-                first_cand = candidates[0] or {}
-                content = first_cand.get("content") or {}
-                parts = content.get("parts") or []
-                text_parts = [p.get("text", "") for p in parts if isinstance(p, dict) and p.get("text") and not p.get("thought")]
-                raw_text = "\n".join(text_parts).strip()
-                clean = raw_text.strip().replace("```json", "").replace("```", "").strip()
-                # 1. Try standard JSON parse
-                try:
-                    parsed = json.loads(clean)
-                    if isinstance(parsed, dict) and parsed.get("insights") and len(str(parsed["insights"]).strip()) > 20:
-                        out: Dict[str, Any] = {
-                            "insights": str(parsed["insights"]).strip(),
-                            "tomorrow_guidance": str(parsed.get("tomorrow_guidance", "")).strip()
-                        }
-                        if isinstance(parsed.get("pillar_notes"), dict):
-                            out["pillar_notes"] = parsed["pillar_notes"]
-                        return out
-                except Exception:
-                    pass
-
-                # 2. Try regex extraction if JSON was unclosed or had trailing issues
-                m_insights = re.search(r'"insights"\s*:\s*"((?:[^"\\]|\\.)*)', clean, re.DOTALL)
-                m_guidance = re.search(r'"tomorrow_guidance"\s*:\s*"((?:[^"\\]|\\.)*)', clean, re.DOTALL)
-                if m_insights:
-                    insights_txt = m_insights.group(1).replace(r'\"', '"').replace(r'\n', '\n').strip()
-                    if len(insights_txt) > 20:
-                        guidance_txt = m_guidance.group(1).replace(r'\"', '"').replace(r'\n', '\n').strip() if m_guidance else ""
-                        return {
-                            "insights": insights_txt,
-                            "tomorrow_guidance": guidance_txt
-                        }
-
-                # 3. If plain text without JSON markers
-                if clean and not clean.startswith("{") and not clean.startswith("[") and '"insights"' not in clean and len(clean) > 25:
-                    return {"insights": clean, "tomorrow_guidance": ""}
-        except Exception as e:
-            print(f"Gemini review error with {model}: {e}")
+        if isinstance(parsed.get("pillar_notes"), dict):
+            out["pillar_notes"] = parsed["pillar_notes"]
+        if model_used:
+            out["model"] = model_used
+        return out
 
     return None
