@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.0.5",
-        "release_name": "Unified Road Wheel Squircle Logo & Favicons",
+        "version": "3.0.6",
+        "release_name": "Transparent Road Wheel Page Logo",
         "build_date": "2026-12-08",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.0.6",
+                "date": "2026-12-08",
+                "title": "Transparent Road Wheel Page Logo",
+                "items": [
+                    "Transparent Page Logo: Updated logo.png in the navbar and footer to the transparent-background Road Wheel + Lightning Bolt emblem while keeping the dark-navy squircle artwork for browser favicons and the Apple Touch Icon."
+                ]
+            },
             {
                 "version": "v3.0.5",
                 "date": "2026-12-08",

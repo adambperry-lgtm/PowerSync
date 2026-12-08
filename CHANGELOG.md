@@ -3,6 +3,11 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.0.6] - 2026-12-08
+### Changed
+- **Transparent Road Wheel Page Logo**:
+  - Updated [`logo.png`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/img/logo.png) (`256×256` RGBA) to the transparent-background Road Wheel + Lightning Bolt emblem for the navbar and footer in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html) (`?v=33`), while preserving the dark-navy squircle artwork for browser favicons and the Apple Touch Icon.
+
 ## [3.0.5] - 2026-12-08
 ### Changed
 - **Unified Squircle Road Wheel Logo & Favicons**:

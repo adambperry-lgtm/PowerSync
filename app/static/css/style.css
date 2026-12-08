@@ -6677,7 +6677,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
    PowerSync v3.0 — Road Wheel Brand Identity & UI Components
    ========================================================================== */
 
-/* Unified Squircle Road Wheel Emblem */
+/* Unified Transparent Road Wheel Page Logo */
 .brand-logo-ring {
   position: relative;
   width: 40px;
@@ -6685,10 +6685,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 0;
   background: transparent;
   padding: 0;
-  filter: drop-shadow(0 3px 8px rgba(15, 23, 42, 0.16));
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.14));
   flex-shrink: 0;
 }
 
