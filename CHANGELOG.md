@@ -3,6 +3,12 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.0.4] - 2026-12-08
+### Fixed
+- **Crisp `PowerSync` Wordmark & Single-Line iOS Header**:
+  - Removed `background-clip: text` from `.brand-sync-s` in [`style.css`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/css/style.css) (`style.css?v=83`) so the italicized `S` renders in solid `#2563EB` without appearing cut off.
+  - Compacted `.brand-logo-ring` to `32px` and hid `#navUserName` on mobile (`<=600px`) so the brand lockup and action buttons fit on a single top row on iOS.
+
 ## [3.0.3] - 2026-12-08
 ### Fixed
 - **Italic `S` Clipping & iOS Wordmark Visibility**:

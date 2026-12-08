@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.0.3",
-        "release_name": "Road Wheel Wordmark, iOS Header & Favicon Border Polish",
+        "version": "3.0.4",
+        "release_name": "Crisp PowerSync Wordmark & Single-Line iOS Header",
         "build_date": "2026-12-08",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.0.4",
+                "date": "2026-12-08",
+                "title": "Crisp PowerSync Wordmark & Single-Line iOS Header",
+                "items": [
+                    "Crisp Solid 'S' Rendering: Replaced background-clip: text on .brand-sync-s with clean solid #2563EB so the italicized 'S' in PowerSync never appears cut off on desktop or iOS Safari.",
+                    "Single-Line iOS Top Header: Compacted .brand-logo-ring (32px) and hid #navUserName on mobile (<600px) so the PowerSync logo and action buttons (Connections, Settings, Avatar) fit cleanly on one single row."
+                ]
+            },
             {
                 "version": "v3.0.3",
                 "date": "2026-12-08",

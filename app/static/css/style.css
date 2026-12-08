@@ -169,13 +169,7 @@ h1, h2, h3, h4,
 }
 
 .brand-sync-s {
-  display: inline-block;
-  padding: 0.06em 0.18em;
-  margin: -0.06em -0.18em;
-  background: linear-gradient(155deg, #FF6B00 0%, #FF6B00 36%, #2563EB 40%, #2563EB 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--brand-blue, #2563EB);
 }
 
 .brand-tagline {
@@ -6894,12 +6888,17 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 
   .brand {
-    gap: 0.45rem !important;
+    gap: 0.4rem !important;
     min-width: 0;
   }
 
+  .brand-logo-ring {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
   .brand-text h1 {
-    font-size: 1.08rem !important;
+    font-size: 1.04rem !important;
     white-space: nowrap;
   }
 
@@ -6908,14 +6907,14 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 
   .nav-actions {
-    gap: 0.32rem !important;
+    gap: 0.28rem !important;
     flex-shrink: 0;
   }
 
   .connections-dropdown-btn {
-    padding: 0.32rem 0.5rem !important;
-    gap: 0.28rem !important;
-    min-height: 34px !important;
+    padding: 0.28rem 0.45rem !important;
+    gap: 0.25rem !important;
+    min-height: 32px !important;
   }
 
   .connections-btn-label {
@@ -6923,8 +6922,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 
   #btnOpenSettings {
-    padding: 0.32rem 0.5rem !important;
-    min-height: 34px !important;
+    padding: 0.28rem 0.45rem !important;
+    min-height: 32px !important;
   }
 
   #btnOpenSettings span {
@@ -6932,9 +6931,13 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 
   #btnUserAccount {
-    padding: 0.32rem 0.55rem !important;
+    padding: 0.28rem 0.42rem !important;
     font-size: 0.74rem !important;
-    min-height: 34px !important;
+    min-height: 32px !important;
+  }
+
+  #navUserName {
+    display: none !important;
   }
 
   /* 2. Full-Width Stacked Telemetry Cards on iPhone (Whoop, Strava, Ride Briefing) */
