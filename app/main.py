@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.0.6",
-        "release_name": "Transparent Road Wheel Page Logo",
+        "version": "3.0.7",
+        "release_name": "Post-Ride Daily Debrief & Outlook Prioritization",
         "build_date": "2026-12-08",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.0.7",
+                "date": "2026-12-08",
+                "title": "Post-Ride Daily Debrief & Outlook Prioritization",
+                "items": [
+                    "Dynamic Section Reordering: Added syncDailySectionOrder() in app.js so once a workout is completed and logged for the day, 'Daily Debrief and Outlook' automatically moves above 'Today's Training'.",
+                    "Card Title Update: Renamed 'AI Coach Daily Debrief & Forward Outlook' to 'Daily Debrief and Outlook'."
+                ]
+            },
             {
                 "version": "v3.0.6",
                 "date": "2026-12-08",

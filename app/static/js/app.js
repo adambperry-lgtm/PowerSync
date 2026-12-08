@@ -953,6 +953,28 @@ function computeWorkoutTargetWatts(w, ftp) {
   return `${Math.round(f * 0.68)} W`;
 }
 
+function syncDailySectionOrder(debriefData) {
+  const trainingSec = document.getElementById("workoutStageSection");
+  const debriefSec = document.getElementById("cardCoachDebrief");
+  if (!trainingSec || !debriefSec || !trainingSec.parentElement || trainingSec.parentElement !== debriefSec.parentElement) {
+    return;
+  }
+  const parent = trainingSec.parentElement;
+  const assessment = (debriefData && debriefData.today_assessment) || (state.dailyDebrief && state.dailyDebrief.today_assessment) || {};
+  const isCompletedToday = Boolean(assessment.is_today && assessment.title && assessment.title !== "Rest / Off-Bike Day");
+
+  const children = Array.from(parent.children);
+  const trainingIdx = children.indexOf(trainingSec);
+  const debriefIdx = children.indexOf(debriefSec);
+  if (trainingIdx === -1 || debriefIdx === -1) return;
+
+  if (isCompletedToday && debriefIdx > trainingIdx) {
+    parent.insertBefore(debriefSec, trainingSec);
+  } else if (!isCompletedToday && trainingIdx > debriefIdx) {
+    parent.insertBefore(trainingSec, debriefSec);
+  }
+}
+
 // Render Top-Right AI Coach Directive Panel (Completed vs Scheduled)
 function renderAiCoachTodayCard(debriefData, workoutData) {
   const cardTitle = document.getElementById("coachCardTitle");
@@ -970,6 +992,8 @@ function renderAiCoachTodayCard(debriefData, workoutData) {
   const narrative = document.getElementById("coachCardNarrative");
   const subtext = document.getElementById("coachCardFooterSubtext");
   const jumpLink = document.getElementById("coachCardJumpLink");
+
+  syncDailySectionOrder(debriefData);
 
   if (!title) return;
   if (badge) badge.style.display = "none";
@@ -4761,6 +4785,7 @@ async function loadDebrief(options = {}) {
 
 function renderDebrief(data) {
   if (!data) return;
+  syncDailySectionOrder(data);
   const assessment = data.today_assessment || {};
   const outlook = data.outlook_days || [];
   const protocol = data.recovery_protocol || {};

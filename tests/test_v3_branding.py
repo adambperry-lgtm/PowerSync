@@ -40,8 +40,12 @@ def test_index_html_v3_branding_and_palette():
     assert 'id="btnThemeToggle"' not in html
     assert 'name="color-scheme" content="light"' in html
     assert "Data-driven training meets human passion" not in html
+    assert '<span class="card-title">Daily Debrief and Outlook</span>' in html
     assert "#0052FF" not in html
     assert "#FF5E00" not in html
+
+    js = pathlib.Path("app/static/js/app.js").read_text(encoding="utf-8")
+    assert "function syncDailySectionOrder(" in js
 
 
 def test_style_css_v3_palette_and_light_mode():

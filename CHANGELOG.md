@@ -3,6 +3,12 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.0.7] - 2026-12-08
+### Changed
+- **Post-Ride Daily Debrief & Outlook Prioritization**:
+  - Renamed `"AI Coach Daily Debrief & Forward Outlook"` to `"Daily Debrief and Outlook"` in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html) (`app.js?v=186`).
+  - Added [`syncDailySectionOrder()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L957-L977) so once a workout has been completed and logged for the day, **Daily Debrief and Outlook** automatically moves above **Today's Training**.
+
 ## [3.0.6] - 2026-12-08
 ### Changed
 - **Transparent Road Wheel Page Logo**:
