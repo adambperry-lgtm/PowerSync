@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.0.2",
-        "release_name": "Road Wheel Brand Identity (Clean Header & Footer Copy)",
+        "version": "3.0.3",
+        "release_name": "Road Wheel Wordmark, iOS Header & Favicon Border Polish",
         "build_date": "2026-12-08",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,16 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.0.3",
+                "date": "2026-12-08",
+                "title": "Road Wheel Wordmark, iOS Header & Favicon Border Polish",
+                "items": [
+                    "Fixed Italic 'S' Clipping: Added inline-block glyph padding to .brand-sync-s and .brand-wordmark so the italicized 'S' in PowerSync is never clipped by background-clip: text.",
+                    "Restored PowerSync Wordmark on iOS/Mobile: Scoped mobile subtitle hiding to .brand-text > .brand-tagline instead of all spans inside .brand-text so 'PowerSync' remains visible on iPhone and PWA views.",
+                    "Refined Concentric Wheel Border: Rebuilt favicon.svg, apple-touch-icon.svg, and the navbar SVG with cleanly concentric tire/rim rings and spaced outer speed arcs."
+                ]
+            },
             {
                 "version": "v3.0.2",
                 "date": "2026-12-08",

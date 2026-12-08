@@ -3,6 +3,14 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.0.3] - 2026-12-08
+### Fixed
+- **Italic `S` Clipping & iOS Wordmark Visibility**:
+  - Added `display: inline-block` glyph overhang padding to `.brand-sync-s` and `.brand-wordmark` in [`style.css`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/css/style.css) so the italicized `S` in `PowerSync` is never clipped by `background-clip: text`.
+  - Scoped mobile subtitle hiding to `.brand-text > .brand-tagline` (replacing `.brand-text span`) so the `PowerSync` wordmark stays visible on iOS and narrow viewports.
+- **Concentric Wheel Border in Favicons & Navbar**:
+  - Refined [`favicon.svg`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/img/favicon.svg), [`apple-touch-icon.svg`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/img/apple-touch-icon.svg), the rendered PNG icons, and [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html) (`style.css?v=82`, `?v=31`) with clean concentric tire/rim rings and properly spaced outer speed arcs.
+
 ## [3.0.2] - 2026-12-08
 ### Removed
 - **Legacy Tagline Copy**:

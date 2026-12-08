@@ -152,7 +152,8 @@ h1, h2, h3, h4,
   font-weight: 800;
   font-style: italic;
   letter-spacing: -0.03em;
-  line-height: 1.05;
+  line-height: 1.15;
+  padding-right: 0.12em;
   color: var(--text-primary);
   display: flex;
   align-items: baseline;
@@ -168,13 +169,16 @@ h1, h2, h3, h4,
 }
 
 .brand-sync-s {
-  background: linear-gradient(155deg, #FF6B00 0%, #FF6B00 38%, #2563EB 42%, #2563EB 100%);
+  display: inline-block;
+  padding: 0.06em 0.18em;
+  margin: -0.06em -0.18em;
+  background: linear-gradient(155deg, #FF6B00 0%, #FF6B00 36%, #2563EB 40%, #2563EB 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-.brand-text span:not(.brand-power):not(.brand-sync):not(.brand-sync-s) {
+.brand-tagline {
   display: block;
   font-size: 0.66rem;
   font-weight: 700;
@@ -3279,8 +3283,8 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     line-height: 1.2 !important;
   }
 
-  .brand-text span {
-    font-size: 0.68rem !important;
+  .brand-text > .brand-tagline {
+    font-size: 0.62rem !important;
     color: var(--text-muted) !important;
     margin-top: 1px !important;
     line-height: 1.2 !important;
@@ -6895,11 +6899,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   }
 
   .brand-text h1 {
-    font-size: 1.02rem !important;
+    font-size: 1.08rem !important;
     white-space: nowrap;
   }
 
-  .brand-text span {
+  .brand-text > .brand-tagline {
     display: none !important;
   }
 

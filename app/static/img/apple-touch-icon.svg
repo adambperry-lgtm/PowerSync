@@ -6,11 +6,11 @@
       <stop offset="100%" stop-color="#070B16"/>
     </radialGradient>
     <radialGradient id="wheelGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.32"/>
-      <stop offset="70%" stop-color="#2563EB" stop-opacity="0.14"/>
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.28"/>
+      <stop offset="70%" stop-color="#2563EB" stop-opacity="0.12"/>
       <stop offset="100%" stop-color="#0F172A" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="appleRimGrad" x1="34" y1="34" x2="146" y2="146" gradientUnits="userSpaceOnUse">
+    <linearGradient id="appleRimGrad" x1="38" y1="38" x2="142" y2="142" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#06B6D4"/>
       <stop offset="55%" stop-color="#2563EB"/>
       <stop offset="100%" stop-color="#1E40AF"/>
@@ -28,35 +28,34 @@
 
   <!-- Full-bleed dark navy background for iOS squircle mask -->
   <rect width="180" height="180" fill="url(#appleBgGrad)"/>
-  <circle cx="90" cy="90" r="76" fill="url(#wheelGlow)"/>
+  <circle cx="90" cy="90" r="74" fill="url(#wheelGlow)"/>
 
   <!-- Inner wheel spokes -->
-  <g stroke="#38BDF8" stroke-opacity="0.38" stroke-width="2.2" stroke-linecap="round">
-    <line x1="90" y1="34" x2="90" y2="146"/>
-    <line x1="34" y1="90" x2="146" y2="90"/>
-    <line x1="50" y1="50" x2="130" y2="130"/>
-    <line x1="130" y1="50" x2="50" y2="130"/>
-    <line x1="68" y1="38" x2="112" y2="142"/>
-    <line x1="112" y1="38" x2="68" y2="142"/>
-    <line x1="38" y1="68" x2="142" y2="112"/>
-    <line x1="38" y1="112" x2="142" y2="68"/>
+  <g stroke="#38BDF8" stroke-opacity="0.35" stroke-width="2" stroke-linecap="round">
+    <line x1="90" y1="38" x2="90" y2="142"/>
+    <line x1="38" y1="90" x2="142" y2="90"/>
+    <line x1="53" y1="53" x2="127" y2="127"/>
+    <line x1="127" y1="53" x2="53" y2="127"/>
+    <line x1="70" y1="42" x2="110" y2="138"/>
+    <line x1="110" y1="42" x2="70" y2="138"/>
+    <line x1="42" y1="70" x2="138" y2="110"/>
+    <line x1="42" y1="110" x2="138" y2="70"/>
   </g>
 
-  <!-- Road Wheel Rim -->
-  <circle cx="90" cy="90" r="56" stroke="#0B1324" stroke-width="9"/>
-  <circle cx="90" cy="90" r="56" stroke="url(#appleRimGrad)" stroke-width="4.5"/>
-  <circle cx="90" cy="90" r="49" stroke="#93C5FD" stroke-opacity="0.45" stroke-width="1.5"/>
+  <!-- Clean concentric Road Wheel Rim -->
+  <circle cx="90" cy="90" r="53" stroke="#091020" stroke-width="8.5"/>
+  <circle cx="90" cy="90" r="53" stroke="url(#appleRimGrad)" stroke-width="4.5"/>
+  <circle cx="90" cy="90" r="47" stroke="#93C5FD" stroke-opacity="0.4" stroke-width="1.5"/>
 
-  <!-- Outer Orange & Cyan Dynamic Arcs -->
-  <path d="M 138 56 A 61 61 0 0 1 108 148" stroke="#FF6B00" stroke-width="4" stroke-linecap="round"/>
-  <path d="M 40 124 A 61 61 0 0 1 35 66" stroke="#06B6D4" stroke-width="3" stroke-linecap="round"/>
+  <!-- Cleanly spaced outer Orange & Cyan Speed Arcs -->
+  <path d="M 145 62 A 62 62 0 0 1 112 148" stroke="#FF6B00" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 35 118 A 62 62 0 0 1 35 62" stroke="#06B6D4" stroke-width="3.5" stroke-linecap="round"/>
 
   <!-- Lightning Bolt -->
-  <path d="M 118 22 L 60 95 L 87 95 L 52 158 L 122 81 L 93 81 Z" fill="#0F172A" stroke="#0F172A" stroke-width="4" stroke-linejoin="round"/>
-  <path d="M 118 22 L 60 95 L 87 95 L 52 158 L 122 81 L 93 81 Z" fill="url(#appleBoltBlue)"/>
-  <path d="M 118 22 L 60 95 L 77 95 L 52 158 L 84 93 L 68 93 Z" fill="url(#appleBoltOrange)"/>
+  <path d="M 118 22 L 60 95 L 87 95 L 52 158 L 122 81 L 93 81 Z" fill="url(#appleBoltBlue)" stroke="#091020" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M 115 26 L 63 94 L 77 94 L 55 153 L 84 92 L 69 92 Z" fill="url(#appleBoltOrange)"/>
 
   <!-- Hub Axle -->
-  <circle cx="90" cy="90" r="9.5" fill="#0F172A" stroke="#06B6D4" stroke-width="2.6"/>
+  <circle cx="90" cy="90" r="9.5" fill="#0F172A" stroke="#06B6D4" stroke-width="2.5"/>
   <circle cx="90" cy="90" r="3.5" fill="#FFFFFF"/>
 </svg>
