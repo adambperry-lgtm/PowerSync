@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.0.1",
-        "release_name": "Road Wheel Brand Identity (Light Mode Only)",
+        "version": "3.0.2",
+        "release_name": "Road Wheel Brand Identity (Clean Header & Footer Copy)",
         "build_date": "2026-12-08",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.0.2",
+                "date": "2026-12-08",
+                "title": "Clean Header, Toolbar & Footer Copy",
+                "items": [
+                    "UI Copy Cleanup: Removed the legacy 'Data-driven training meets human passion. Your personalized AI coach for every pedal stroke.' tagline from the navbar tooltip, dashboard toolbar hint, and version footer."
+                ]
+            },
             {
                 "version": "v3.0.1",
                 "date": "2026-12-08",

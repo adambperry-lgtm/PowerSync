@@ -3,6 +3,11 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.0.2] - 2026-12-08
+### Removed
+- **Legacy Tagline Copy**:
+  - Removed `"Data-driven training meets human passion. Your personalized AI coach for every pedal stroke."` from the navbar subtitle tooltip, dashboard toolbar hint, and footer in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html).
+
 ## [3.0.1] - 2026-12-08
 ### Changed
 - **Enforced Light-Only Theme**:
