@@ -3,6 +3,11 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.0.1] - 2026-12-08
+### Changed
+- **Enforced Light-Only Theme**:
+  - Removed the navbar Dark Mode toggle (`#btnThemeToggle`) and `[data-theme="dark"]` CSS overrides, locked `<meta name="color-scheme" content="light">`, and updated [`initThemeSystem()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L3382) to always enforce Light Mode.
+
 ## [3.0.0] - 2026-12-08
 ### Changed
 - **v3.0 Road Wheel Brand Identity & Color System**:

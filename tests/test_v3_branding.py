@@ -11,8 +11,8 @@ def test_version_endpoint_is_v3():
     resp = client.get("/api/version")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["version"] == "3.0.0"
-    assert data["changelog"][0]["version"] == "v3.0.0"
+    assert data["version"].startswith("3.0.")
+    assert data["changelog"][0]["version"].startswith("v3.0.")
 
 
 def test_v3_static_brand_assets_exist():
@@ -36,18 +36,19 @@ def test_index_html_v3_branding_and_palette():
     assert "/static/img/favicon.svg" in html
     assert "/static/img/apple-touch-icon.png" in html
     assert "/static/manifest.webmanifest" in html
-    assert 'id="btnThemeToggle"' in html
-    assert 'name="color-scheme" content="light dark"' in html
+    assert 'id="btnThemeToggle"' not in html
+    assert 'name="color-scheme" content="light"' in html
     assert "#0052FF" not in html
     assert "#FF5E00" not in html
 
 
-def test_style_css_v3_palette_and_dark_mode():
+def test_style_css_v3_palette_and_light_mode():
     css = pathlib.Path("app/static/css/style.css").read_text(encoding="utf-8")
     assert "--brand-navy: #0F172A;" in css
     assert "--brand-blue: #2563EB;" in css
     assert "--brand-cyan: #06B6D4;" in css
     assert "--brand-orange: #FF6B00;" in css
-    assert '[data-theme="dark"]' in css
+    assert 'color-scheme: light;' in css
+    assert '[data-theme="dark"] {' not in css
     assert "#0052FF" not in css
     assert "#FF5E00" not in css

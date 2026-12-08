@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.0.0",
-        "release_name": "Road Wheel Brand Identity, Apple Touch Icon & Dark Mode Utility",
+        "version": "3.0.1",
+        "release_name": "Road Wheel Brand Identity (Light Mode Only)",
         "build_date": "2026-12-08",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.0.1",
+                "date": "2026-12-08",
+                "title": "Enforced Light-Only Theme for PowerSync v3.0",
+                "items": [
+                    "Light Mode Enforcement: Removed the Dark Mode toggle and [data-theme='dark'] overrides, locked color-scheme to light, and ensured initThemeSystem() resets any saved dark preference back to crisp Light Mode."
+                ]
+            },
             {
                 "version": "v3.0.0",
                 "date": "2026-12-08",

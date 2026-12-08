@@ -3363,53 +3363,24 @@ if (btnSyncWhoop) {
   });
 }
 // ========================================================
-// PowerSync v3.0 — Road Wheel Light & Dark Mode Utility
+// PowerSync v3.0 — Road Wheel High-Contrast Light Theme
 // ========================================================
-let currentThemeMode = "light";
+const currentThemeMode = "light";
 
 function applyTheme(mode = "light", persist = false) {
-  const resolved = mode === "dark" ? "dark" : "light";
-  currentThemeMode = resolved;
-  document.documentElement.setAttribute("data-theme", resolved);
-  document.documentElement.setAttribute("data-theme-mode", resolved);
-
+  document.documentElement.setAttribute("data-theme", "light");
+  document.documentElement.setAttribute("data-theme-mode", "light");
   const metaTheme = document.getElementById("metaThemeColor");
   if (metaTheme) {
-    metaTheme.setAttribute("content", resolved === "dark" ? "#0F172A" : "#FFFFFF");
+    metaTheme.setAttribute("content", "#FFFFFF");
   }
-
-  const toggleIcon = document.getElementById("themeToggleIcon");
-  const toggleBtn = document.getElementById("btnThemeToggle");
-  if (toggleIcon) {
-    toggleIcon.textContent = resolved === "dark" ? "☀️" : "🌙";
-  }
-  if (toggleBtn) {
-    toggleBtn.setAttribute("aria-pressed", resolved === "dark" ? "true" : "false");
-    toggleBtn.title = resolved === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode Utility";
-  }
-
-  if (persist) {
-    try {
-      localStorage.setItem("powersync_theme_mode", resolved);
-    } catch (_) {}
-  }
+  try {
+    localStorage.setItem("powersync_theme_mode", "light");
+  } catch (_) {}
 }
 
 function initThemeSystem() {
-  let saved = "light";
-  try {
-    saved = localStorage.getItem("powersync_theme_mode") || "light";
-  } catch (_) {}
-  applyTheme(saved === "dark" ? "dark" : "light", false);
-
-  const toggleBtn = document.getElementById("btnThemeToggle");
-  if (toggleBtn && !toggleBtn.dataset.themeBound) {
-    toggleBtn.dataset.themeBound = "1";
-    toggleBtn.addEventListener("click", () => {
-      const next = currentThemeMode === "dark" ? "light" : "dark";
-      applyTheme(next, true);
-    });
-  }
+  applyTheme("light", true);
 }
 
 // Coaching Directives & Persistent Preferences UI
