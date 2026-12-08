@@ -3,6 +3,19 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.0.0] - 2026-12-08
+### Changed
+- **v3.0 Road Wheel Brand Identity & Color System**:
+  - Upgraded the primary navbar lockup, footer lockup, and launcher ([`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html), [`PowerSync.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/PowerSync.html)) to the **Road Wheel + Dual-Tone Lightning Bolt** emblem, italicized ***Power*Sync** wordmark, and `PERSONALIZED AI CYCLING DS` tagline, with browser tab title `PowerSync | AI Cycling Coach`.
+  - Migrated all CSS tokens, inline SVGs, and JS chart/status accents across [`style.css`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/css/style.css) (`style.css?v=80`) and [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) (`app.js?v=184`) to the v3.0 branding palette (`#0F172A`, `#2563EB`, `#06B6D4`, `#FF6B00`, `#FFFFFF`).
+  - Updated [`/api/version`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/main.py#L171) and footer fallback badge to `v3.0.0`.
+
+### Added
+- **Favicons, 180×180 Apple Touch Icon & PWA Manifest**:
+  - Created vector [`favicon.svg`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/img/favicon.svg) and [`apple-touch-icon.svg`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/img/apple-touch-icon.svg), rendered crisp `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png` (180×180), `icon-192.png`, and `icon-512.png` assets, and added [`manifest.webmanifest`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/manifest.webmanifest).
+- **Dark Mode Utility**:
+  - Added `[data-theme="dark"]` theme tokens and component overrides (`#0F172A` / `#1E293B` surfaces, `color-scheme: light dark` support, `<meta name="theme-color">` sync) with a persistent `#btnThemeToggle` control in [`initThemeSystem()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L3398).
+
 ## [2.31.2] - 2026-12-07
 ### Fixed
 - **Proactive Mon–Thu Directive Rest-Day Placement in 3-Day Forecast**:

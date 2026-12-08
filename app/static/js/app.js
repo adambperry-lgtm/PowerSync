@@ -779,7 +779,7 @@ function renderFtpTestReadiness(r) {
 
   const statusColors = {
     PRIME_NOW: { bg: "rgba(0,200,150,0.14)", color: "#00A87E", border: "rgba(0,200,150,0.4)" },
-    SOON: { bg: "rgba(0,82,255,0.12)", color: "#0052FF", border: "rgba(0,82,255,0.35)" },
+    SOON: { bg: "rgba(37,99,235,0.12)", color: "#2563EB", border: "rgba(37,99,235,0.35)" },
     HOLD: { bg: "rgba(245,158,11,0.14)", color: "#D97706", border: "rgba(245,158,11,0.4)" },
     DEFER_EVENT: { bg: "rgba(100,116,139,0.14)", color: "#475569", border: "rgba(100,116,139,0.35)" },
     DEFER_RECENT: { bg: "rgba(16,185,129,0.12)", color: "#059669", border: "rgba(16,185,129,0.35)" }
@@ -800,7 +800,7 @@ function renderFtpTestReadiness(r) {
     eftpEl.textContent = r.has_breakthrough
       ? `~${r.estimated_ftp}W (+${r.eftp_delta_watts}W)`
       : `${r.current_ftp}W (Aligned)`;
-    eftpEl.style.color = r.has_breakthrough ? "#FF5E00" : "inherit";
+    eftpEl.style.color = r.has_breakthrough ? "#FF6B00" : "inherit";
   }
   if (lastTestEl) {
     lastTestEl.textContent = r.days_since_last_test !== null && r.days_since_last_test !== undefined
@@ -821,14 +821,14 @@ function renderFtpTestReadiness(r) {
     pillarsGrid.innerHTML = pMeta.map(m => {
       const p = r.pillars[m.key] || { score: 0, max: 25, note: "" };
       const pct = Math.min(100, Math.round((p.score / Math.max(1, p.max)) * 100));
-      const barColor = pct >= 75 ? "#00C896" : (pct >= 50 ? "#0052FF" : "#F59E0B");
+      const barColor = pct >= 75 ? "#00C896" : (pct >= 50 ? "#2563EB" : "#F59E0B");
       return `
         <div title="${(p.note || "").replace(/"/g, "&quot;")}" style="background:#fff;border:1px solid var(--border-color);border-radius:8px;padding:0.45rem 0.6rem;">
           <div style="display:flex;justify-content:space-between;font-size:0.7rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.25rem;">
             <span>${m.label}</span>
             <span style="color:${barColor};">${p.score}/${p.max}</span>
           </div>
-          <div style="height:5px;border-radius:999px;background:rgba(17,22,37,0.08);overflow:hidden;">
+          <div style="height:5px;border-radius:999px;background:rgba(15,23,42,0.08);overflow:hidden;">
             <div style="height:100%;width:${pct}%;background:${barColor};border-radius:999px;"></div>
           </div>
         </div>
@@ -1044,7 +1044,7 @@ function renderAiCoachTodayCard(debriefData, workoutData) {
       const takeaway = pillars && pillars.takeaway_badge ? pillars.takeaway_badge : (assessment.verdict ? `${assessment.verdict} 🎯` : "Execution Bullseye 🎯");
       const tColor = pillars && pillars.takeaway_color ? pillars.takeaway_color : (assessment.verdict_color || "emerald");
       subtext.textContent = takeaway;
-      subtext.style.color = tColor === "rose" ? "#e11d48" : (tColor === "amber" ? "#d97706" : (tColor === "cyan" ? "#0052FF" : "#10b981"));
+      subtext.style.color = tColor === "rose" ? "#e11d48" : (tColor === "amber" ? "#d97706" : (tColor === "cyan" ? "#2563EB" : "#10b981"));
     }
 
     if (jumpLink) {
@@ -1522,7 +1522,7 @@ function renderProgram(p) {
     const validDurs = durKeys.filter(k => env[k] !== undefined);
     if (validDurs.length > 0) {
       envChipsEl.innerHTML = validDurs.map(k => `
-        <span class="tag" style="background:rgba(0,82,255,0.08);color:#0052FF;border:1px solid rgba(0,82,255,0.22);font-weight:700;font-size:0.75rem;">
+        <span class="tag" style="background:rgba(37,99,235,0.08);color:#2563EB;border:1px solid rgba(37,99,235,0.22);font-weight:700;font-size:0.75rem;">
           ${k}: ${env[k]}W
         </span>
       `).join("");
@@ -2474,7 +2474,7 @@ function getPowerZone(pct) {
   if (pct < 55) {
     return { name: "Zone 1 Active Recovery (< 55%)", short: "Z1 Recovery", color: "#64748b", zoneNum: 1 };
   } else if (pct <= 75) {
-    return { name: "Zone 2 Endurance (56–75%)", short: "Z2 Base", color: "#0052FF", zoneNum: 2 };
+    return { name: "Zone 2 Endurance (56–75%)", short: "Z2 Base", color: "#2563EB", zoneNum: 2 };
   } else if (pct <= 90) {
     if (pct >= 88) {
       return { name: "Zone 3 Tempo / Sweet Spot (88–90%)", short: "Sweet Spot", color: "#10B981", zoneNum: 3, isSweetSpot: true };
@@ -2486,7 +2486,7 @@ function getPowerZone(pct) {
     }
     return { name: "Zone 4 Lactate Threshold (91–105%)", short: "Z4 Threshold", color: "#F59E0B", zoneNum: 4 };
   } else if (pct <= 120) {
-    return { name: "Zone 5 VO2 Max (106–120%)", short: "Z5 VO2 Max", color: "#FF5E00", zoneNum: 5 };
+    return { name: "Zone 5 VO2 Max (106–120%)", short: "Z5 VO2 Max", color: "#FF6B00", zoneNum: 5 };
   } else if (pct <= 150) {
     return { name: "Zone 6 Anaerobic Capacity (121–150%)", short: "Z6 Anaerobic", color: "#8B5CF6", zoneNum: 6 };
   } else {
@@ -2725,7 +2725,7 @@ function drawWorkoutGraph(workout) {
   // Draw FTP target reference line (100% FTP)
   const isLightMode = true;
   const ftpLineY = h - (100 / maxPowerPct) * (h - 20) - 10;
-  ctx.strokeStyle = isLightMode ? "rgba(17, 22, 37, 0.22)" : "rgba(255, 255, 255, 0.15)";
+  ctx.strokeStyle = isLightMode ? "rgba(15, 23, 42, 0.22)" : "rgba(255, 255, 255, 0.15)";
   ctx.setLineDash([4, 4]);
   ctx.beginPath();
   ctx.moveTo(0, ftpLineY);
@@ -2734,7 +2734,7 @@ function drawWorkoutGraph(workout) {
   ctx.setLineDash([]);
 
   // Draw 100% FTP text
-  ctx.fillStyle = isLightMode ? "rgba(17, 22, 37, 0.65)" : "rgba(255, 255, 255, 0.4)";
+  ctx.fillStyle = isLightMode ? "rgba(15, 23, 42, 0.65)" : "rgba(255, 255, 255, 0.4)";
   ctx.font = "600 10px Inter, sans-serif";
   ctx.fillText(`100% FTP (${state.ftp}W)`, 6, ftpLineY - 4);
 
@@ -3363,20 +3363,53 @@ if (btnSyncWhoop) {
   });
 }
 // ========================================================
-// PowerSync — "Speed & Summit" High-Contrast Light Theme
+// PowerSync v3.0 — Road Wheel Light & Dark Mode Utility
 // ========================================================
-const currentThemeMode = "light";
+let currentThemeMode = "light";
 
 function applyTheme(mode = "light", persist = false) {
-  document.documentElement.setAttribute("data-theme", "light");
-  document.documentElement.setAttribute("data-theme-mode", "light");
-  try {
-    localStorage.setItem("powersync_theme_mode", "light");
-  } catch (_) {}
+  const resolved = mode === "dark" ? "dark" : "light";
+  currentThemeMode = resolved;
+  document.documentElement.setAttribute("data-theme", resolved);
+  document.documentElement.setAttribute("data-theme-mode", resolved);
+
+  const metaTheme = document.getElementById("metaThemeColor");
+  if (metaTheme) {
+    metaTheme.setAttribute("content", resolved === "dark" ? "#0F172A" : "#FFFFFF");
+  }
+
+  const toggleIcon = document.getElementById("themeToggleIcon");
+  const toggleBtn = document.getElementById("btnThemeToggle");
+  if (toggleIcon) {
+    toggleIcon.textContent = resolved === "dark" ? "☀️" : "🌙";
+  }
+  if (toggleBtn) {
+    toggleBtn.setAttribute("aria-pressed", resolved === "dark" ? "true" : "false");
+    toggleBtn.title = resolved === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode Utility";
+  }
+
+  if (persist) {
+    try {
+      localStorage.setItem("powersync_theme_mode", resolved);
+    } catch (_) {}
+  }
 }
 
 function initThemeSystem() {
-  applyTheme("light", false);
+  let saved = "light";
+  try {
+    saved = localStorage.getItem("powersync_theme_mode") || "light";
+  } catch (_) {}
+  applyTheme(saved === "dark" ? "dark" : "light", false);
+
+  const toggleBtn = document.getElementById("btnThemeToggle");
+  if (toggleBtn && !toggleBtn.dataset.themeBound) {
+    toggleBtn.dataset.themeBound = "1";
+    toggleBtn.addEventListener("click", () => {
+      const next = currentThemeMode === "dark" ? "light" : "dark";
+      applyTheme(next, true);
+    });
+  }
 }
 
 // Coaching Directives & Persistent Preferences UI
@@ -3390,7 +3423,7 @@ function renderCoachingDirectives(directives) {
   }
   directives.forEach((d, idx) => {
     const item = document.createElement("div");
-    item.style.cssText = "display:flex;justify-content:space-between;align-items:center;background:#F4F7FA;border:1px solid #DCE4EE;padding:0.35rem 0.55rem;border-radius:6px;font-size:0.75rem;color:#111625;gap:0.5rem;";
+    item.style.cssText = "display:flex;justify-content:space-between;align-items:center;background:#F4F7FA;border:1px solid #DCE4EE;padding:0.35rem 0.55rem;border-radius:6px;font-size:0.75rem;color:#0F172A;gap:0.5rem;";
     
     const textSpan = document.createElement("span");
     textSpan.style.cssText = "flex:1;line-height:1.35;";
@@ -4871,8 +4904,8 @@ function renderDebrief(data) {
       debriefVerdictBadge.style.color = "#d97706";
       debriefVerdictBadge.style.borderColor = "rgba(245, 158, 11, 0.35)";
     } else if (badgeColor === "cyan") {
-      debriefVerdictBadge.style.color = "#0052FF";
-      debriefVerdictBadge.style.borderColor = "rgba(0, 82, 255, 0.3)";
+      debriefVerdictBadge.style.color = "#2563EB";
+      debriefVerdictBadge.style.borderColor = "rgba(37, 99, 235, 0.3)";
     } else {
       debriefVerdictBadge.style.color = "#10b981";
       debriefVerdictBadge.style.borderColor = "rgba(16, 185, 129, 0.35)";
@@ -5043,9 +5076,9 @@ function renderDebrief(data) {
         if (goalBarFill) {
           goalBarFill.style.width = `${pctClamped}%`;
           if (gData.color === "amber") {
-            goalBarFill.style.background = "linear-gradient(90deg, #f59e0b, #FF5E00)";
+            goalBarFill.style.background = "linear-gradient(90deg, #f59e0b, #FF6B00)";
           } else {
-            goalBarFill.style.background = "linear-gradient(90deg, #0052FF, #00C896)";
+            goalBarFill.style.background = "linear-gradient(90deg, #2563EB, #00C896)";
           }
         }
       } else if (goalBarWrap) {
@@ -5597,7 +5630,7 @@ function drawForecastCanvas(item) {
 
   // Draw 100% FTP line
   const ftpY = h - bottomPadding - (100 / maxPowerPct) * chartHeight;
-  ctx.strokeStyle = "rgba(17, 22, 37, 0.22)";
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.22)";
   ctx.setLineDash([4, 4]);
   ctx.beginPath();
   ctx.moveTo(0, ftpY);
@@ -5605,7 +5638,7 @@ function drawForecastCanvas(item) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  ctx.fillStyle = "rgba(17, 22, 37, 0.65)";
+  ctx.fillStyle = "rgba(15, 23, 42, 0.65)";
   ctx.font = "600 10px Inter, sans-serif";
   ctx.fillText(`100% FTP (${athleteFtp}W)`, 6, ftpY - 4);
 
@@ -5770,12 +5803,12 @@ function renderForecastSteps(item) {
         <div style="display:flex;align-items:center;gap:0.45rem;min-width:0;flex:1;">
           <span style="font-size:0.68rem;color:var(--text-muted);font-weight:700;min-width:18px;">#${idx + 1}</span>
           <div style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            <div style="font-weight:600;color:#111625;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${step.name}</div>
+            <div style="font-weight:600;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${step.name}</div>
             <div style="font-size:0.68rem;color:${zone.color};font-weight:600;">${zone.short} • ⏱️ ${durMins}</div>
           </div>
         </div>
         <div style="text-align:right;flex-shrink:0;">
-          <div style="font-size:0.75rem;color:#111625;">${powerDisplay}</div>
+          <div style="font-size:0.75rem;color:#0F172A;">${powerDisplay}</div>
           <div style="font-size:0.68rem;color:var(--text-muted);">${step.cadence || 90} RPM</div>
         </div>
       </div>
@@ -8489,9 +8522,9 @@ function renderSpiderwebStreamProgress(sp) {
     if (btn) btn.style.display = "none";
   } else if (sp.in_progress) {
     pill.textContent = `⚡ 1-Hz Power Streams: ${synced}/${total} rides (${pct.toFixed(0)}%) • Syncing...`;
-    pill.style.background = "rgba(0, 82, 255, 0.08)";
+    pill.style.background = "rgba(37, 99, 235, 0.08)";
     pill.style.color = "var(--accent-cyan)";
-    pill.style.borderColor = "rgba(0, 82, 255, 0.25)";
+    pill.style.borderColor = "rgba(37, 99, 235, 0.25)";
     if (btn) btn.style.display = "none";
   } else if (sp.rate_limited || (sp.cooldown_remaining_sec || 0) > 0) {
     const mins = Math.max(1, Math.ceil((sp.cooldown_remaining_sec || 900) / 60));
@@ -8502,9 +8535,9 @@ function renderSpiderwebStreamProgress(sp) {
     if (btn) btn.style.display = "none";
   } else {
     pill.textContent = `⚡ 1-Hz Streams: ${synced}/${total} rides (${pct.toFixed(0)}%)`;
-    pill.style.background = "rgba(0, 82, 255, 0.08)";
+    pill.style.background = "rgba(37, 99, 235, 0.08)";
     pill.style.color = "var(--accent-cyan)";
-    pill.style.borderColor = "rgba(0, 82, 255, 0.22)";
+    pill.style.borderColor = "rgba(37, 99, 235, 0.22)";
     if (btn && sp.strava_connected) {
       btn.style.display = "inline-flex";
       btn.disabled = false;
@@ -8774,8 +8807,8 @@ function renderSpiderwebSvg(axes, activeGoal) {
   const defsHtml = `
     <defs>
       <radialGradient id="radarCurrentGradient" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#0052FF" stop-opacity="0.34" />
-        <stop offset="100%" stop-color="#0052FF" stop-opacity="0.12" />
+        <stop offset="0%" stop-color="#2563EB" stop-opacity="0.34" />
+        <stop offset="100%" stop-color="#2563EB" stop-opacity="0.12" />
       </radialGradient>
       <radialGradient id="radarPreviousGradient" cx="50%" cy="50%" r="50%">
         <stop offset="0%" stop-color="#64748B" stop-opacity="0.20" />
@@ -8915,9 +8948,9 @@ function renderSpiderwebSvg(axes, activeGoal) {
     curPts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
     curCircles.push({ x: px, y: py, axis: axes[i] });
   }
-  content += `<polygon points="${curPts.join(" ")}" fill="url(#radarCurrentGradient)" stroke="#0052FF" stroke-width="2.6" filter="url(#radarGlow)" />`;
+  content += `<polygon points="${curPts.join(" ")}" fill="url(#radarCurrentGradient)" stroke="#2563EB" stroke-width="2.6" filter="url(#radarGlow)" />`;
   curCircles.forEach(pt => {
-    content += `<circle class="spiderweb-svg-vertex-hit" data-axis-key="${escapeSpiderwebHtml(pt.axis.key)}" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${isDetailed ? 4.8 : 6}" fill="#0052FF" stroke="#FFFFFF" stroke-width="1.8" style="cursor:pointer;"><title>${escapeSpiderwebHtml(pt.axis.name)}: ${pt.axis.current_watts}W (${pt.axis.current_w_kg} W/kg) — Click for details</title></circle>`;
+    content += `<circle class="spiderweb-svg-vertex-hit" data-axis-key="${escapeSpiderwebHtml(pt.axis.key)}" cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="${isDetailed ? 4.8 : 6}" fill="#2563EB" stroke="#FFFFFF" stroke-width="1.8" style="cursor:pointer;"><title>${escapeSpiderwebHtml(pt.axis.name)}: ${pt.axis.current_watts}W (${pt.axis.current_w_kg} W/kg) — Click for details</title></circle>`;
   });
 
   // Outer axis labels: consistent 2-part format -> Absolute W + (Tested Gap to Relevant Metric)
@@ -8977,7 +9010,7 @@ function renderSpiderwebSvg(axes, activeGoal) {
       content += `
         <g class="spiderweb-svg-axis-label" data-axis-key="${escapeSpiderwebHtml(ax.key)}" role="button" tabindex="0" aria-label="Inspect ${escapeSpiderwebHtml(ax.name || ax.label)} details" style="pointer-events:all;cursor:pointer;">
           <rect x="${hitX.toFixed(1)}" y="${(ly - 14).toFixed(1)}" width="${hitW}" height="32" rx="6" fill="transparent" pointer-events="all" />
-          <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${textAnchor}" fill="#111625" font-size="13.5" font-weight="800" font-family="Outfit, Inter, sans-serif">
+          <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${textAnchor}" fill="#0F172A" font-size="13.5" font-weight="800" font-family="Outfit, Inter, sans-serif">
             ${ax.current_watts} W
           </text>
           <text x="${lx.toFixed(1)}" y="${(ly + 13).toFixed(1)}" text-anchor="${textAnchor}" fill="${gapColor}" font-size="10.5" font-weight="700" font-family="Inter, sans-serif">
@@ -9014,7 +9047,7 @@ function renderSpiderwebSvg(axes, activeGoal) {
         if (ax.goal_met) {
           goalLine = `<text x="${lx.toFixed(1)}" y="${(ly + 48).toFixed(1)}" text-anchor="${textAnchor}" fill="#00C896" font-size="11" font-weight="700">🎯 ${ax.target_watts}W (✓ Met)</text>`;
         } else {
-          goalLine = `<text x="${lx.toFixed(1)}" y="${(ly + 48).toFixed(1)}" text-anchor="${textAnchor}" fill="#FF5E00" font-size="11" font-weight="700">🎯 ${ax.target_watts}W (-${ax.goal_remaining_watts}W)</text>`;
+          goalLine = `<text x="${lx.toFixed(1)}" y="${(ly + 48).toFixed(1)}" text-anchor="${textAnchor}" fill="#FF6B00" font-size="11" font-weight="700">🎯 ${ax.target_watts}W (-${ax.goal_remaining_watts}W)</text>`;
         }
       }
 
@@ -9022,10 +9055,10 @@ function renderSpiderwebSvg(axes, activeGoal) {
       content += `
         <g class="spiderweb-svg-axis-label" data-axis-key="${escapeSpiderwebHtml(ax.key)}" role="button" tabindex="0" aria-label="Inspect ${escapeSpiderwebHtml(ax.name || ax.label)} details" style="pointer-events:all;">
           <rect x="${hitX.toFixed(1)}" y="${(ly - 15).toFixed(1)}" width="140" height="${hitHeight}" rx="6" fill="transparent" pointer-events="all" />
-          <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${textAnchor}" fill="#111625" font-size="14" font-weight="800" font-family="Outfit, Inter, sans-serif">
+          <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${textAnchor}" fill="#0F172A" font-size="14" font-weight="800" font-family="Outfit, Inter, sans-serif">
             ${ax.icon} ${escapeSpiderwebHtml(ax.label)}
           </text>
-          <text x="${lx.toFixed(1)}" y="${(ly + 17).toFixed(1)}" text-anchor="${textAnchor}" fill="#0052FF" font-size="14" font-weight="800" font-family="Outfit, Inter, sans-serif">
+          <text x="${lx.toFixed(1)}" y="${(ly + 17).toFixed(1)}" text-anchor="${textAnchor}" fill="#2563EB" font-size="14" font-weight="800" font-family="Outfit, Inter, sans-serif">
             ${ax.current_watts}W <tspan fill="#64748B" font-size="12" font-weight="600" font-family="Inter, sans-serif">· ${ax.current_w_kg ? ax.current_w_kg.toFixed(1) : '--'} W/kg</tspan>
           </text>
           <text x="${lx.toFixed(1)}" y="${(ly + 32).toFixed(1)}" text-anchor="${textAnchor}" fill="${deltaColor}" font-size="11.5" font-weight="700">
@@ -9072,9 +9105,9 @@ function openSpiderwebAxisModal(axisKey) {
   const pheno = currentSpiderwebData.phenotype || {};
 
   const goalHtml = ax.target_watts
-    ? `<div class="spiderweb-axis-stat-box" style="grid-column:1 / -1;border-color:${ax.goal_met ? 'rgba(0,200,150,0.45)' : 'rgba(255,94,0,0.45)'};">
+    ? `<div class="spiderweb-axis-stat-box" style="grid-column:1 / -1;border-color:${ax.goal_met ? 'rgba(0,200,150,0.45)' : 'rgba(255,107,0,0.45)'};">
          <span class="spiderweb-axis-stat-lbl">Active Goal Target</span>
-         <span class="spiderweb-axis-stat-val" style="color:${ax.goal_met ? '#00C896' : '#FF5E00'};">
+         <span class="spiderweb-axis-stat-val" style="color:${ax.goal_met ? '#00C896' : '#FF6B00'};">
            🎯 ${ax.target_watts}W ${ax.target_w_kg ? `(${ax.target_w_kg.toFixed(2)} W/kg)` : ''}
          </span>
          <span class="spiderweb-axis-stat-sub">
@@ -9088,7 +9121,7 @@ function openSpiderwebAxisModal(axisKey) {
       <div class="spiderweb-axis-stat-grid">
         <div class="spiderweb-axis-stat-box">
           <span class="spiderweb-axis-stat-lbl">Current Period</span>
-          <span class="spiderweb-axis-stat-val" style="color:#0052FF;">${ax.current_watts}W</span>
+          <span class="spiderweb-axis-stat-val" style="color:#2563EB;">${ax.current_watts}W</span>
           <span class="spiderweb-axis-stat-sub">${ax.current_w_kg ? ax.current_w_kg.toFixed(2) : '--'} W/kg</span>
         </div>
         <div class="spiderweb-axis-stat-box">
@@ -9103,7 +9136,7 @@ function openSpiderwebAxisModal(axisKey) {
         </div>
         <div class="spiderweb-axis-stat-box">
           <span class="spiderweb-axis-stat-lbl">Synced All-Time PR</span>
-          <span class="spiderweb-axis-stat-val" style="color:#FF5E00;">${ax.all_time_pr_watts || ax.current_watts}W</span>
+          <span class="spiderweb-axis-stat-val" style="color:#FF6B00;">${ax.all_time_pr_watts || ax.current_watts}W</span>
           <span class="spiderweb-axis-stat-sub">Benchmark ceiling: ${ax.benchmark_watts || '--'}W</span>
         </div>
         ${goalHtml}
@@ -9118,7 +9151,7 @@ function openSpiderwebAxisModal(axisKey) {
         </div>
       </div>
       ${pheno.title ? `
-        <div style="background:rgba(0,82,255,0.05);border:1px solid rgba(0,82,255,0.2);border-radius:10px;padding:0.75rem 0.9rem;font-size:0.8rem;color:var(--text-secondary);">
+        <div style="background:rgba(37,99,235,0.05);border:1px solid rgba(37,99,235,0.2);border-radius:10px;padding:0.75rem 0.9rem;font-size:0.8rem;color:var(--text-secondary);">
           <div style="font-weight:700;color:var(--text-primary);margin-bottom:0.2rem;">${pheno.icon || '🎯'} Rider Phenotype: ${escapeSpiderwebHtml(pheno.title)}</div>
           <div>${escapeSpiderwebHtml(pheno.description || '')}</div>
         </div>
@@ -9270,8 +9303,8 @@ function renderPowerCurveTimelineChart(axes, activeGoal, summaryDeltas) {
 
   // Circles & labels
   const peakCircles = peakPts.map(pt => `
-    <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3.5" fill="#FF5E00" stroke="#FFFFFF" stroke-width="1.5" />
-    <text x="${pt.x.toFixed(1)}" y="${(pt.y - 7).toFixed(1)}" fill="#FF5E00" font-size="9" font-weight="700" text-anchor="middle">${pt.val}W</text>
+    <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3.5" fill="#FF6B00" stroke="#FFFFFF" stroke-width="1.5" />
+    <text x="${pt.x.toFixed(1)}" y="${(pt.y - 7).toFixed(1)}" fill="#FF6B00" font-size="9" font-weight="700" text-anchor="middle">${pt.val}W</text>
   `).join("");
 
   const prevCircles = prevPts.map(pt => `
@@ -9279,15 +9312,15 @@ function renderPowerCurveTimelineChart(axes, activeGoal, summaryDeltas) {
   `).join("");
 
   const curCircles = curPts.map((pt) => `
-    <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.5" fill="#0052FF" stroke="#FFFFFF" stroke-width="2" />
-    <text x="${pt.x.toFixed(1)}" y="${(pt.y + 16).toFixed(1)}" fill="#0052FF" font-size="10" font-weight="800" text-anchor="middle">${pt.val}W</text>
+    <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="4.5" fill="#2563EB" stroke="#FFFFFF" stroke-width="2" />
+    <text x="${pt.x.toFixed(1)}" y="${(pt.y + 16).toFixed(1)}" fill="#2563EB" font-size="10" font-weight="800" text-anchor="middle">${pt.val}W</text>
   `).join("");
 
   svg.innerHTML = `
     <defs>
       <linearGradient id="curveCurGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#0052FF" stop-opacity="0.25" />
-        <stop offset="100%" stop-color="#0052FF" stop-opacity="0.02" />
+        <stop offset="0%" stop-color="#2563EB" stop-opacity="0.25" />
+        <stop offset="100%" stop-color="#2563EB" stop-opacity="0.02" />
       </linearGradient>
     </defs>
     ${gridHtml}
@@ -9297,10 +9330,10 @@ function renderPowerCurveTimelineChart(axes, activeGoal, summaryDeltas) {
     <path d="${prevPath}" fill="none" stroke="#8B5CF6" stroke-width="2" stroke-dasharray="4 3" opacity="0.85" />
     ${prevCircles}
     <!-- Line 3: All-Time PR / Target -->
-    <path d="${peakPath}" fill="none" stroke="#FF5E00" stroke-width="2.2" opacity="0.9" />
+    <path d="${peakPath}" fill="none" stroke="#FF6B00" stroke-width="2.2" opacity="0.9" />
     ${peakCircles}
     <!-- Line 1: Current Period -->
-    <path d="${curPath}" fill="none" stroke="#0052FF" stroke-width="2.8" />
+    <path d="${curPath}" fill="none" stroke="#2563EB" stroke-width="2.8" />
     ${curCircles}
   `;
 }
@@ -9358,7 +9391,7 @@ function generateMiniSpiderwebSvg(item, bmMap) {
   });
 
   const nodeCircles = polyNodes.map(node => `
-    <circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="2.5" fill="#0052FF" stroke="#FFFFFF" stroke-width="1">
+    <circle cx="${node.x.toFixed(1)}" cy="${node.y.toFixed(1)}" r="2.5" fill="#2563EB" stroke="#FFFFFF" stroke-width="1">
       <title>${node.key}: ${node.val ? node.val + 'W' : '--'}</title>
     </circle>
   `).join("");
@@ -9370,7 +9403,7 @@ function generateMiniSpiderwebSvg(item, bmMap) {
       <polygon points="${innerPts.join(" ")}" fill="none" stroke="rgba(148,163,184,0.12)" stroke-width="0.7" />
       ${spokes}
       ${labelsHtml}
-      <polygon points="${polyPts.join(" ")}" fill="rgba(0, 82, 255, 0.22)" stroke="#0052FF" stroke-width="1.8" />
+      <polygon points="${polyPts.join(" ")}" fill="rgba(37, 99, 235, 0.22)" stroke="#2563EB" stroke-width="1.8" />
       ${nodeCircles}
     </svg>
   `;
@@ -11018,14 +11051,14 @@ function drawArchiveEditorCanvas() {
 
   // FTP reference line
   const ftpY = padT + plotH - (100 / maxPct) * plotH;
-  ctx.strokeStyle = "rgba(255, 94, 0, 0.45)";
+  ctx.strokeStyle = "rgba(255, 107, 0, 0.45)";
   ctx.setLineDash([4, 4]);
   ctx.beginPath();
   ctx.moveTo(padL, ftpY);
   ctx.lineTo(padL + plotW, ftpY);
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = "rgba(255, 94, 0, 0.85)";
+  ctx.fillStyle = "rgba(255, 107, 0, 0.85)";
   ctx.font = "600 10px Inter, sans-serif";
   ctx.fillText(`FTP ${ftp}W`, padL + 4, Math.max(10, ftpY - 3));
 
@@ -11662,7 +11695,7 @@ function renderArchiveGrid() {
         </div>
         <div class="archive-card-actions">
           <button type="button" class="btn btn-secondary btn-xs archive-btn-edit" style="flex:1;">✏️ Customize</button>
-          <button type="button" class="btn btn-primary btn-xs archive-btn-zwift" style="flex:1;background:linear-gradient(135deg,#0052FF,#FF5E00);border:none;">🚀 Send to Zwift</button>
+          <button type="button" class="btn btn-primary btn-xs archive-btn-zwift" style="flex:1;background:linear-gradient(135deg,#2563EB,#FF6B00);border:none;">🚀 Send to Zwift</button>
         </div>
       </div>
     `;
@@ -12439,7 +12472,7 @@ function renderHistoryHeatmap(heatmapRides) {
 
     // Outer bleed
     L.polyline(pts, {
-      color: "#FF5E00",
+      color: "#FF6B00",
       weight: 6,
       opacity: 0.14,
       interactive: false
@@ -12511,7 +12544,7 @@ function renderHistoryVolumeChart(buckets) {
       let y = padT + chartH;
       if (hLow > 0) {
         y -= hLow;
-        barsSvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLow.toFixed(1)}" rx="2" fill="#0052FF"><title>${b.label}: Low ${b.strain_low} | High ${b.strain_high} | Peak ${b.strain_peak}</title></rect>`;
+        barsSvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLow.toFixed(1)}" rx="2" fill="#2563EB"><title>${b.label}: Low ${b.strain_low} | High ${b.strain_high} | Peak ${b.strain_peak}</title></rect>`;
       }
       if (hHigh > 0) {
         y -= hHigh;
@@ -12531,7 +12564,7 @@ function renderHistoryVolumeChart(buckets) {
       }
       if (hIn > 0) {
         y -= hIn;
-        barsSvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${hIn.toFixed(1)}" rx="2" fill="#0052FF"><title>${b.label}: Indoor ${b.hours_indoor}h (${b.rides} rides)</title></rect>`;
+        barsSvg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${hIn.toFixed(1)}" rx="2" fill="#2563EB"><title>${b.label}: Indoor ${b.hours_indoor}h (${b.rides} rides)</title></rect>`;
       }
     }
 
@@ -12550,8 +12583,8 @@ function renderHistoryVolumeChart(buckets) {
   }
 
   const legend = isStrain
-    ? `<span style="color:#0052FF;">■ Low</span> &nbsp;<span style="color:#F59E0B;">■ High</span> &nbsp;<span style="color:#EF4444;">■ Peak</span>`
-    : `<span style="color:#10B981;">■ Outdoor</span> &nbsp;<span style="color:#0052FF;">■ Indoor/Zwift</span>`;
+    ? `<span style="color:#2563EB;">■ Low</span> &nbsp;<span style="color:#F59E0B;">■ High</span> &nbsp;<span style="color:#EF4444;">■ Peak</span>`
+    : `<span style="color:#10B981;">■ Outdoor</span> &nbsp;<span style="color:#2563EB;">■ Indoor/Zwift</span>`;
 
   wrap.innerHTML = `
     <div style="text-align:right;font-size:0.72rem;font-weight:600;margin-bottom:0.25rem;">${legend}</div>
@@ -12638,8 +12671,8 @@ function renderHistoryPmcChart(series) {
       ${gridSvg}
       ${whoopDots}
       <path d="${buildPath("tsb")}" fill="none" stroke="#10B981" stroke-width="1.8" stroke-dasharray="4,2" />
-      <path d="${buildPath("atl")}" fill="none" stroke="#FF5E00" stroke-width="2" />
-      <path d="${buildPath("ctl")}" fill="none" stroke="#0052FF" stroke-width="2.6" />
+      <path d="${buildPath("atl")}" fill="none" stroke="#FF6B00" stroke-width="2" />
+      <path d="${buildPath("ctl")}" fill="none" stroke="#2563EB" stroke-width="2.6" />
       ${xLabels}
     </svg>
   `;
@@ -12733,13 +12766,13 @@ function renderHistoryPowerCurve(powerCurveData) {
         const yAll = yFor(c.all_time_watts || 0);
         const yRng = yFor(c.range_watts || 0);
         pointsSvg += `<circle cx="${x.toFixed(1)}" cy="${yAll.toFixed(1)}" r="3.5" fill="#94A3B8"><title>All-Time ${c.label}: ${c.all_time_watts}W (${c.all_time_w_kg} W/kg) on ${c.all_time_date || ''}</title></circle>`;
-        pointsSvg += `<circle cx="${x.toFixed(1)}" cy="${yRng.toFixed(1)}" r="4" fill="#FF5E00"><title>Range ${c.label}: ${c.range_watts}W (${c.range_w_kg} W/kg)</title></circle>`;
+        pointsSvg += `<circle cx="${x.toFixed(1)}" cy="${yRng.toFixed(1)}" r="4" fill="#FF6B00"><title>Range ${c.label}: ${c.range_watts}W (${c.range_w_kg} W/kg)</title></circle>`;
         pointsSvg += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text-muted)">${c.key}</text>`;
       });
 
       chartEl.innerHTML = `
         <div style="text-align:right;font-size:0.72rem;font-weight:600;margin-bottom:0.2rem;">
-          <span style="color:#FF5E00;">● Selected Range</span> &nbsp; <span style="color:#94A3B8;">● All-Time PR</span>
+          <span style="color:#FF6B00;">● Selected Range</span> &nbsp; <span style="color:#94A3B8;">● All-Time PR</span>
         </div>
         <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
           <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + chartH}" stroke="var(--border-color)" />
@@ -12747,7 +12780,7 @@ function renderHistoryPowerCurve(powerCurveData) {
           <text x="${padL - 6}" y="${padT + 8}" text-anchor="end" font-size="9.5" fill="var(--text-muted)">${maxW}W</text>
           <text x="${padL - 6}" y="${padT + chartH}" text-anchor="end" font-size="9.5" fill="var(--text-muted)">0W</text>
           <path d="${allPath}" fill="none" stroke="#94A3B8" stroke-width="2" stroke-dasharray="4,3" />
-          <path d="${rngPath}" fill="none" stroke="#FF5E00" stroke-width="2.5" />
+          <path d="${rngPath}" fill="none" stroke="#FF6B00" stroke-width="2.5" />
           ${pointsSvg}
         </svg>
       `;
@@ -12906,7 +12939,7 @@ async function openRideInspectorModal(rideId) {
       <div>
         <div style="font-size:0.74rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.3rem;">3-Tier Mechanical Strain Split (Low ${r.strain_low} · High ${r.strain_high} · Peak ${r.strain_peak})</div>
         <div style="display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--border-color);">
-          <div style="width:${pLow}%;background:#0052FF;"></div>
+          <div style="width:${pLow}%;background:#2563EB;"></div>
           <div style="width:${pHigh}%;background:#F59E0B;"></div>
           <div style="width:${pPeak}%;background:#EF4444;"></div>
         </div>
@@ -12946,7 +12979,7 @@ async function openRideInspectorModal(rideId) {
           ? getTileLayerConfig((typeof outdoorBaseLayerName !== "undefined" && outdoorBaseLayerName) || "google_roads", gKey)
           : { url: "https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", options: { maxZoom: 20, subdomains: "0123" } };
         L.tileLayer(tileCfg.url, tileCfg.options).addTo(m);
-        const line = L.polyline(pts, { color: "#FF5E00", weight: 3.5, opacity: 0.9 }).addTo(m);
+        const line = L.polyline(pts, { color: "#FF6B00", weight: 3.5, opacity: 0.9 }).addTo(m);
         m.fitBounds(line.getBounds(), { padding: [18, 18] });
         historyState.inspectorMap = m;
       });
@@ -13167,7 +13200,7 @@ function renderForecastAccuracyReport(data) {
     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(145px, 1fr));gap:0.6rem;">
       <div style="background:#F4F7FA;border:1px solid var(--border-color);border-radius:10px;padding:0.7rem 0.8rem;">
         <div style="font-size:0.67rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;">Active D+1 MAE</div>
-        <div style="font-size:1.35rem;font-weight:800;color:#0052FF;font-family:var(--font-display);margin-top:0.15rem;">${_btFmtNum(sum.day_1_mae, " pts")}</div>
+        <div style="font-size:1.35rem;font-weight:800;color:#2563EB;font-family:var(--font-display);margin-top:0.15rem;">${_btFmtNum(sum.day_1_mae, " pts")}</div>
         <div style="font-size:0.7rem;font-weight:600;color:${baseDeltaColor};margin-top:0.15rem;">${_btEsc(baseDeltaLabel)}</div>
       </div>
       <div style="background:#F4F7FA;border:1px solid var(--border-color);border-radius:10px;padding:0.7rem 0.8rem;">
@@ -13177,7 +13210,7 @@ function renderForecastAccuracyReport(data) {
       </div>
       <div style="background:#F4F7FA;border:1px solid var(--border-color);border-radius:10px;padding:0.7rem 0.8rem;">
         <div style="font-size:0.67rem;color:var(--text-muted);text-transform:uppercase;font-weight:700;">Forecast Confirmed</div>
-        <div style="font-size:1.35rem;font-weight:800;color:#FF5E00;font-family:var(--font-display);margin-top:0.15rem;">${_btFmtNum(sum.day_1_confirmation_rate_pct, "%")}</div>
+        <div style="font-size:1.35rem;font-weight:800;color:#FF6B00;font-family:var(--font-display);margin-top:0.15rem;">${_btFmtNum(sum.day_1_confirmation_rate_pct, "%")}</div>
         <div style="font-size:0.7rem;color:var(--text-muted);margin-top:0.15rem;">Same zone or within ±8 pts</div>
       </div>
       <div style="background:#F4F7FA;border:1px solid var(--border-color);border-radius:10px;padding:0.7rem 0.8rem;">
@@ -13195,7 +13228,7 @@ function renderForecastAccuracyReport(data) {
 
   // 1b. Active Live Hybrid vs. Legacy v1 Scorecard
   const candCardHtml = cand && candD1.count > 0
-    ? `<div style="background:linear-gradient(135deg, rgba(0,200,150,0.08), rgba(0,82,255,0.05));border:1px solid rgba(0,200,150,0.38);border-radius:10px;padding:0.8rem 0.9rem;">
+    ? `<div style="background:linear-gradient(135deg, rgba(0,200,150,0.08), rgba(37,99,235,0.05));border:1px solid rgba(0,200,150,0.38);border-radius:10px;padding:0.8rem 0.9rem;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.55rem;">
           <div>
             <div style="font-size:0.82rem;font-weight:800;color:#047857;">⚡ ${_btEsc(cand.name)} <span style="font-size:0.68rem;font-weight:700;padding:0.1rem 0.45rem;border-radius:9px;background:rgba(0,200,150,0.2);color:#047857;margin-left:0.3rem;">${isHybridLive ? "Active Live Model" : "Shadow Backtest"}</span></div>
@@ -13258,7 +13291,7 @@ function renderForecastAccuracyReport(data) {
   const sevStyle = {
     warning: { bg: "rgba(245,158,11,0.09)", border: "rgba(245,158,11,0.35)", icon: "⚠️" },
     good: { bg: "rgba(0,200,150,0.09)", border: "rgba(0,200,150,0.35)", icon: "✅" },
-    info: { bg: "rgba(0,82,255,0.06)", border: "rgba(0,82,255,0.22)", icon: "🔬" },
+    info: { bg: "rgba(37,99,235,0.06)", border: "rgba(37,99,235,0.22)", icon: "🔬" },
     neutral: { bg: "#F4F7FA", border: "var(--border-color)", icon: "📊" },
   };
   const insightsHtml = insights.length
@@ -13282,7 +13315,7 @@ function renderForecastAccuracyReport(data) {
         <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.75rem;font-size:0.71rem;color:var(--text-secondary);">
           <span><span style="display:inline-block;width:12px;height:3px;background:#0F172A;vertical-align:middle;margin-right:4px;"></span>Actual WHOOP</span>
           <span><span style="display:inline-block;width:12px;height:3px;background:#00C896;vertical-align:middle;margin-right:4px;"></span>Active Hybrid</span>
-          <span><span style="display:inline-block;width:12px;height:0;border-top:2px dashed #0052FF;vertical-align:middle;margin-right:4px;"></span>Legacy v1</span>
+          <span><span style="display:inline-block;width:12px;height:0;border-top:2px dashed #2563EB;vertical-align:middle;margin-right:4px;"></span>Legacy v1</span>
         </div>
       </div>
       <canvas id="backtestTimelineCanvas" style="width:100%;height:195px;display:block;border-radius:6px;background:#FFFFFF;border:1px solid var(--border-color);"></canvas>
@@ -13295,7 +13328,7 @@ function renderForecastAccuracyReport(data) {
     const isHeur = row.key === "heuristic";
     const rowBg = isCand
       ? "rgba(0,200,150,0.09)"
-      : (isHeur ? "rgba(0,82,255,0.05)" : "transparent");
+      : (isHeur ? "rgba(37,99,235,0.05)" : "transparent");
     const labelColor = isCand ? "#047857" : "var(--text-primary)";
     return `<tr style="background:${rowBg};border-bottom:1px solid var(--border-color);">
       <td style="padding:0.45rem 0.5rem;font-weight:${isCand || isHeur ? "700" : "500"};color:${labelColor};">${_btEsc(row.label)}</td>
@@ -13342,7 +13375,7 @@ function renderForecastAccuracyReport(data) {
       </td>
       <td style="padding:0.5rem 0.35rem;text-align:right;white-space:nowrap;"><b>${b.trigger_count || 0}</b> <span style="color:var(--text-muted);">(${_btFmtNum(b.trigger_share_pct, "%")})</span></td>
       <td style="padding:0.5rem 0.35rem;text-align:right;">${_btFmtNum(cd1.avg_pred_delta, "", true)} / <b>${_btFmtNum(cd1.avg_actual_delta, "", true)}</b></td>
-      <td style="padding:0.5rem 0.35rem;text-align:right;font-weight:700;color:#0052FF;">${_btFmtNum(d1.mae)}</td>
+      <td style="padding:0.5rem 0.35rem;text-align:right;font-weight:700;color:#2563EB;">${_btFmtNum(d1.mae)}</td>
       <td style="padding:0.5rem 0.35rem;text-align:right;color:var(--text-secondary);">${_btFmtNum(d1.bias, "", true)}</td>
       <td style="padding:0.5rem 0.35rem;text-align:right;font-weight:800;color:#047857;">${_btFmtNum(cd1.mae)}</td>
       <td style="padding:0.5rem 0.35rem;text-align:right;color:#047857;">${_btFmtNum(cd1.bias, "", true)}</td>
@@ -13358,8 +13391,8 @@ function renderForecastAccuracyReport(data) {
             <th style="text-align:left;padding:0.35rem 0.5rem;">Regime (Branch)</th>
             <th style="text-align:right;padding:0.35rem 0.35rem;">Days</th>
             <th style="text-align:right;padding:0.35rem 0.35rem;">Live Pred / Act Δ</th>
-            <th style="text-align:right;padding:0.35rem 0.35rem;color:#0052FF;">v1 MAE</th>
-            <th style="text-align:right;padding:0.35rem 0.35rem;color:#0052FF;">v1 Bias</th>
+            <th style="text-align:right;padding:0.35rem 0.35rem;color:#2563EB;">v1 MAE</th>
+            <th style="text-align:right;padding:0.35rem 0.35rem;color:#2563EB;">v1 Bias</th>
             <th style="text-align:right;padding:0.35rem 0.35rem;color:#047857;">Live MAE</th>
             <th style="text-align:right;padding:0.35rem 0.35rem;color:#047857;">Live Bias</th>
           </tr>
@@ -13380,7 +13413,7 @@ function renderForecastAccuracyReport(data) {
     const col = warn && val > 0 ? "#B91C1C" : (highlight ? "#047857" : "var(--text-primary)");
     return `<td style="text-align:center;padding:0.45rem;font-weight:700;background:${bg};color:${col};border:1px solid var(--border-color);">${val}</td>`;
   };
-  const pillActive = "background:#0052FF;color:#FFFFFF;border:1px solid #0052FF;";
+  const pillActive = "background:#2563EB;color:#FFFFFF;border:1px solid #2563EB;";
   const pillInactive = "background:#F4F7FA;color:var(--text-secondary);border:1px solid var(--border-color);";
   const cmHtml = `
     <div style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:10px;padding:0.75rem;">
@@ -13431,7 +13464,7 @@ function renderForecastAccuracyReport(data) {
   const corrRows = corrs.slice(0, 7).map((c) => {
     const r = c.r_next_day_recovery;
     const widthPct = r == null ? 0 : Math.min(100, Math.round(Math.abs(r) * 100));
-    const barCol = r == null ? "#CBD5E1" : (r >= 0 ? "#00C896" : "#FF5E00");
+    const barCol = r == null ? "#CBD5E1" : (r >= 0 ? "#00C896" : "#FF6B00");
     return `<div style="display:flex;align-items:center;gap:0.5rem;font-size:0.73rem;">
       <div style="flex:1;min-width:120px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${_btEsc(c.label)}">${_btEsc(c.label)}</div>
       <div style="width:76px;height:7px;background:#EEF2F6;border-radius:4px;overflow:hidden;">
@@ -13563,7 +13596,7 @@ function drawBacktestTimelineCanvas(timeline) {
 
   // Current 3-Branch Heuristic line (dashed blue, lighter)
   ctx.save();
-  ctx.strokeStyle = "rgba(0, 82, 255, 0.7)";
+  ctx.strokeStyle = "rgba(37, 99, 235, 0.7)";
   ctx.lineWidth = 1.6;
   ctx.setLineDash([5, 4]);
   ctx.beginPath();

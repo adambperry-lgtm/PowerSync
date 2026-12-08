@@ -171,9 +171,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "2.31.2",
-        "release_name": "Proactive Weekly Rest-Day Placement in 3-Day Forecast",
-        "build_date": "2026-12-07",
+        "version": "3.0.0",
+        "release_name": "Road Wheel Brand Identity, Apple Touch Icon & Dark Mode Utility",
+        "build_date": "2026-12-08",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -184,6 +184,17 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.0.0",
+                "date": "2026-12-08",
+                "title": "Road Wheel Brand Identity, Apple Touch Icon & Dark Mode Utility",
+                "items": [
+                    "v3.0 Road Wheel Brand Identity: Replaced the legacy Speed & Summit square icon with the new circular Road Wheel + dual-tone Lightning Bolt emblem, italicized PowerSync wordmark, and tracked-out PERSONALIZED AI CYCLING DS navigation lockup.",
+                    "Unified v3.0 Color Palette: Upgraded all CSS custom properties, inline SVGs, charts, and UI accents across index.html, style.css, and app.js to the v3.0 palette (#0F172A Slate Navy, #2563EB Electric Blue, #06B6D4 Cyan, #FF6B00 Orange, #FFFFFF White).",
+                    "Browser Favicons, Apple Touch Icon & PWA Manifest: Generated crisp vector favicon.svg, 16x16 & 32x32 PNG favicons, 180x180 dark-navy Apple Touch Icon, 192x192/512x512 icons, and manifest.webmanifest with updated browser tab title 'PowerSync | AI Cycling Coach'.",
+                    "Dark Mode Utility & Theme Toggle: Added full [data-theme='dark'] support with #0F172A/#1E293B surfaces, color-scheme adaptation, meta theme-color synchronization, and a persistent Light/Dark navbar toggle."
+                ]
+            },
             {
                 "version": "v2.31.2",
                 "date": "2026-12-07",

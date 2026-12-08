@@ -8,20 +8,29 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="PowerSync">
-  <meta name="theme-color" content="#FFFFFF">
-  <title>PowerSync | Personalized AI Cycling Coach &amp; Training Data</title>
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#FFFFFF" id="metaThemeColor">
+  <title>PowerSync | AI Cycling Coach</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:ital,wght@0,600;0,700;0,800;0,900;1,700;1,800;1,900&display=swap" rel="stylesheet">
   <script>
-    document.documentElement.setAttribute("data-theme", "light");
-    document.documentElement.setAttribute("data-theme-mode", "light");
+    (function() {
+      var saved = "light";
+      try { saved = localStorage.getItem("powersync_theme_mode") || "light"; } catch (_) {}
+      var mode = (saved === "dark") ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", mode);
+      document.documentElement.setAttribute("data-theme-mode", mode);
+    })();
   </script>
-  <link rel="stylesheet" href="/static/css/style.css?v=79">
+  <link rel="stylesheet" href="/static/css/style.css?v=80">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-  <link rel="icon" type="image/jpeg" href="/static/img/logo.jpg?v=25">
-  <link rel="apple-touch-icon" href="/static/img/logo.jpg?v=25">
+  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=30">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=30">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/img/favicon-16x16.png?v=30">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=30">
+  <link rel="manifest" href="/static/manifest.webmanifest?v=30">
 </head>
 <body>
   <a href="#mainContent" class="skip-link visually-hidden">Skip to main content</a>
@@ -46,23 +55,49 @@
   <!-- Navigation -->
   <header class="navbar">
     <div class="brand">
-      <div class="brand-logo-ring" title="PowerSync — Speed &amp; Summit Engine">
-        <svg class="brand-logo-svg" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <div class="brand-logo-ring" title="PowerSync — Personalized AI Cycling DS">
+        <svg class="brand-logo-svg" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
           <defs>
-            <linearGradient id="veloBrandGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#0052FF"/>
-              <stop offset="100%" stop-color="#FF5E00"/>
+            <linearGradient id="psNavRimGrad" x1="18" y1="18" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#06B6D4"/>
+              <stop offset="55%" stop-color="#2563EB"/>
+              <stop offset="100%" stop-color="#0F172A"/>
+            </linearGradient>
+            <linearGradient id="psNavBoltBlue" x1="40" y1="14" x2="88" y2="114" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#06B6D4"/>
+              <stop offset="50%" stop-color="#2563EB"/>
+              <stop offset="100%" stop-color="#1D4ED8"/>
+            </linearGradient>
+            <linearGradient id="psNavBoltOrange" x1="34" y1="20" x2="82" y2="112" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FF8A00"/>
+              <stop offset="100%" stop-color="#FF6B00"/>
             </linearGradient>
           </defs>
-          <rect width="36" height="36" rx="10" fill="url(#veloBrandGrad)"/>
-          <!-- Glowing AI Wave & Filled Lightning Bolt Metaphor -->
-          <path d="M6 22.5C9 22.5 10.5 16 13 16C15.5 16 17 25 19.5 25C22 25 23.5 11 26.5 11C28.5 11 29.5 18 31 18" stroke="rgba(255,255,255,0.45)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M20.5 6L11.5 19H17.5L15.5 30L24.5 17H18.5L20.5 6Z" fill="#FFFFFF"/>
+          <circle cx="64" cy="64" r="46" fill="var(--brand-wheel-disc, #FFFFFF)" fill-opacity="0.96"/>
+          <g stroke="#2563EB" stroke-opacity="0.34" stroke-width="2" stroke-linecap="round">
+            <line x1="64" y1="20" x2="64" y2="108"/>
+            <line x1="20" y1="64" x2="108" y2="64"/>
+            <line x1="33" y1="33" x2="95" y2="95"/>
+            <line x1="95" y1="33" x2="33" y2="95"/>
+            <line x1="47" y1="23" x2="81" y2="105"/>
+            <line x1="81" y1="23" x2="47" y2="105"/>
+            <line x1="23" y1="47" x2="105" y2="81"/>
+            <line x1="23" y1="81" x2="105" y2="47"/>
+          </g>
+          <circle cx="64" cy="64" r="46" stroke="var(--brand-tire-stroke, #0F172A)" stroke-width="7"/>
+          <circle cx="64" cy="64" r="40.5" stroke="url(#psNavRimGrad)" stroke-width="3.5"/>
+          <path d="M 103 37 A 49 49 0 0 1 78 111" stroke="#FF6B00" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M 24 91 A 49 49 0 0 1 20 44" stroke="#06B6D4" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M 86 11 L 41 68 L 62 68 L 35 117 L 89 56 L 66 56 Z" fill="#0F172A" stroke="var(--brand-bolt-outline, #FFFFFF)" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M 86 11 L 41 68 L 62 68 L 35 117 L 89 56 L 66 56 Z" fill="url(#psNavBoltBlue)"/>
+          <path d="M 86 11 L 41 68 L 54 68 L 35 117 L 60 66 L 47 66 Z" fill="url(#psNavBoltOrange)"/>
+          <circle cx="64" cy="64" r="7.5" fill="#0F172A" stroke="#06B6D4" stroke-width="2.2"/>
+          <circle cx="64" cy="64" r="2.8" fill="#FFFFFF"/>
         </svg>
       </div>
       <div class="brand-text">
-        <h1>PowerSync</h1>
-        <span title="Data-driven training meets human passion. Your personalized AI coach for every pedal stroke.">Your Personalized AI Cycling DS</span>
+        <h1 class="brand-wordmark"><span class="brand-power">Power</span><span class="brand-sync"><span class="brand-sync-s">S</span>ync</span></h1>
+        <span title="Data-driven training meets human passion. Your personalized AI coach for every pedal stroke.">PERSONALIZED AI CYCLING DS</span>
       </div>
     </div>
 
@@ -72,7 +107,7 @@
         <button class="main-view-tab-btn active" id="tabMainViewDaily" type="button" role="tab" aria-selected="true" data-view="daily">
           <span class="main-view-tab-icon" aria-hidden="true">
             <!-- Solid Orange Lightning Bolt for Active Power / Daily Training -->
-            <svg class="icon-filled-bolt" width="16" height="16" viewBox="0 0 24 24" fill="#FF5E00" stroke="#FF5E00" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <svg class="icon-filled-bolt" width="16" height="16" viewBox="0 0 24 24" fill="#FF6B00" stroke="#FF6B00" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
             </svg>
           </span>
@@ -179,12 +214,15 @@
         </div>
       </div>
 
+      <button class="btn btn-secondary btn-theme-toggle" id="btnThemeToggle" type="button" aria-label="Toggle dark mode" title="Switch between Light & Dark Mode">
+        <span class="theme-toggle-icon" id="themeToggleIcon" aria-hidden="true">🌙</span>
+      </button>
       <button class="btn btn-secondary" id="btnOpenSettings" type="button" aria-label="Settings" style="display:inline-flex;align-items:center;gap:0.4rem;">
         <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
         <span>Settings</span>
       </button>
-      <button class="btn btn-secondary" id="btnUserAccount" type="button" style="display:flex;align-items:center;gap:0.45rem;padding:0.45rem 0.85rem;border-color:rgba(0,82,255,0.35);" title="Account & Google Sign-In">
-        <span id="navUserAvatar" style="width:20px;height:20px;border-radius:50%;background:rgba(0,82,255,0.12);display:inline-flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;color:#0052FF;">👤</span>
+      <button class="btn btn-secondary" id="btnUserAccount" type="button" style="display:flex;align-items:center;gap:0.45rem;padding:0.45rem 0.85rem;border-color:rgba(37,99,235,0.35);" title="Account & Google Sign-In">
+        <span id="navUserAvatar" style="width:20px;height:20px;border-radius:50%;background:rgba(37,99,235,0.12);display:inline-flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;color:#2563EB;">👤</span>
         <span id="navUserName" style="font-size:0.85rem;font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Sign In</span>
       </button>
     </div>
@@ -195,7 +233,7 @@
 
     <!-- Unauthenticated Visitor Landing Gate (Shown when not signed in) -->
     <div id="unauthenticatedGate" style="display:none;margin:2.5rem auto;max-width:520px;background:var(--bg-card);border:1px solid var(--border-color);border-radius:16px;padding:2.5rem 2rem;box-shadow:var(--shadow-md);text-align:center;">
-      <div style="width:58px;height:58px;border-radius:14px;background:linear-gradient(135deg, #0052FF, #FF5E00);display:inline-flex;align-items:center;justify-content:center;margin-bottom:1.25rem;box-shadow:0 8px 20px rgba(0,82,255,0.25);">
+      <div style="width:58px;height:58px;border-radius:14px;background:linear-gradient(135deg, #2563EB, #FF6B00);display:inline-flex;align-items:center;justify-content:center;margin-bottom:1.25rem;box-shadow:0 8px 20px rgba(37,99,235,0.25);">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
           <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
@@ -209,7 +247,7 @@
       </p>
 
       <!-- Immediate Email Sign-In -->
-      <form id="formGateEmailLogin" style="display:flex;flex-direction:column;gap:0.75rem;text-align:left;background:rgba(0,82,255,0.03);border:1px solid rgba(0,82,255,0.12);border-radius:12px;padding:1.25rem;margin-bottom:1.25rem;">
+      <form id="formGateEmailLogin" style="display:flex;flex-direction:column;gap:0.75rem;text-align:left;background:rgba(37,99,235,0.03);border:1px solid rgba(37,99,235,0.12);border-radius:12px;padding:1.25rem;margin-bottom:1.25rem;">
         <div>
           <label for="inputGateEmail" style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.3rem;">Athlete Email Address</label>
           <input type="email" id="inputGateEmail" placeholder="you@example.com" required style="width:100%;box-sizing:border-box;font-size:0.92rem;padding:0.65rem 0.85rem;background:#FFFFFF;border:1px solid var(--border-color);border-radius:8px;color:var(--text-primary);" />
@@ -222,14 +260,14 @@
           <input type="checkbox" id="chkGateClaimPrimary" checked style="margin-top:0.15rem;" />
           <span>Link as Account Owner (keep my saved Intervals.icu credentials and coaching directives)</span>
         </label>
-        <button type="submit" id="btnGateEmailSubmit" class="btn btn-primary" style="margin-top:0.25rem;padding:0.75rem;font-weight:700;font-size:0.92rem;display:flex;align-items:center;justify-content:center;gap:0.5rem;background:linear-gradient(135deg, #0052FF, #FF5E00);border:none;border-radius:8px;color:#fff;cursor:pointer;">
+        <button type="submit" id="btnGateEmailSubmit" class="btn btn-primary" style="margin-top:0.25rem;padding:0.75rem;font-weight:700;font-size:0.92rem;display:flex;align-items:center;justify-content:center;gap:0.5rem;background:linear-gradient(135deg, #2563EB, #FF6B00);border:none;border-radius:8px;color:#fff;cursor:pointer;">
           ⚡ Continue with Email
         </button>
       </form>
 
       <!-- Optional Google Sign-In -->
       <div id="gateGoogleSection" style="margin-bottom:1.5rem;">
-        <a href="/api/auth/google/login" id="btnGateGoogleSignIn" style="display:flex;align-items:center;justify-content:center;gap:0.75rem;background:#ffffff;color:#111625;font-weight:600;font-size:0.88rem;padding:0.65rem 1rem;border-radius:8px;border:1px solid var(--border-color);text-decoration:none;box-shadow:0 2px 6px rgba(17,22,37,0.06);transition:all 0.2s ease;">
+        <a href="/api/auth/google/login" id="btnGateGoogleSignIn" style="display:flex;align-items:center;justify-content:center;gap:0.75rem;background:#ffffff;color:#0F172A;font-weight:600;font-size:0.88rem;padding:0.65rem 1rem;border-radius:8px;border:1px solid var(--border-color);text-decoration:none;box-shadow:0 2px 6px rgba(15,23,42,0.06);transition:all 0.2s ease;">
           <svg width="18" height="18" viewBox="0 0 48 48">
             <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
             <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -255,7 +293,7 @@
     </div>
 
     <!-- Quick Connect Live Accounts Banner (Hidden by default; only shown if explicitly in demo mode) -->
-    <div id="demoModeBanner" style="background: linear-gradient(90deg, rgba(0,82,255,0.08), rgba(0,200,150,0.08)); border: 1px solid rgba(0,82,255,0.25); border-radius: var(--radius-md); padding: 1rem 1.5rem; display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+    <div id="demoModeBanner" style="background: linear-gradient(90deg, rgba(37,99,235,0.08), rgba(0,200,150,0.08)); border: 1px solid rgba(37,99,235,0.25); border-radius: var(--radius-md); padding: 1rem 1.5rem; display: none; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
       <div style="display:flex;align-items:center;gap:0.75rem;">
         <span style="font-size:1.4rem;">🔗</span>
         <div>
@@ -293,7 +331,7 @@
         <div class="card-header collapsible-tile-header" id="whoopCardHeader" role="button" tabindex="0" title="Click to collapse or expand Whoop Biometrics" aria-expanded="true">
           <div class="card-header-left">
             <span class="card-header-icon" title="Cadence &amp; Readiness Dial">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0052FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10H12V2z"></path><path d="M12 12 19.5 6.5" stroke="#FF5E00" stroke-width="2.4"></path><circle cx="12" cy="12" r="2" fill="#FF5E00"></circle></svg>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10H12V2z"></path><path d="M12 12 19.5 6.5" stroke="#FF6B00" stroke-width="2.4"></path><circle cx="12" cy="12" r="2" fill="#FF6B00"></circle></svg>
             </span>
             <div>
               <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
@@ -305,7 +343,7 @@
                 <span class="tag tag-focus" id="collapsedWhoopRecovery">Recovery: 50%</span>
                 <span class="tag tag-dur" id="collapsedWhoopStrain">Strain: 15.0</span>
                 <span class="tag tag-tss" id="collapsedWhoopSleep">Sleep: 83%</span>
-                <span class="tag" id="collapsedWhoopHrv" style="background:rgba(0,82,255,0.1);color:#0052FF;border:1px solid rgba(0,82,255,0.25);">HRV: -- ms</span>
+                <span class="tag" id="collapsedWhoopHrv" style="background:rgba(37,99,235,0.1);color:#2563EB;border:1px solid rgba(37,99,235,0.25);">HRV: -- ms</span>
               </div>
             </div>
           </div>
@@ -343,13 +381,13 @@
                 <svg class="ring-svg" viewBox="0 0 96 96">
                   <circle class="ring-bg" cx="48" cy="48" r="38" />
                   <circle class="ring-val" id="gaugeStrainCircle" cx="48" cy="48" r="38" 
-                          stroke="#0052FF" stroke-dasharray="238.76" stroke-dashoffset="68.2" />
+                          stroke="#2563EB" stroke-dasharray="238.76" stroke-dashoffset="68.2" />
                 </svg>
                 <div class="ring-center">
-                  <div class="ring-num" id="gaugeStrainNum" style="color:#0052FF;">15.0</div>
+                  <div class="ring-num" id="gaugeStrainNum" style="color:#2563EB;">15.0</div>
                 </div>
               </div>
-              <div class="ring-title" style="color:#0052FF;">DAY STRAIN</div>
+              <div class="ring-title" style="color:#2563EB;">DAY STRAIN</div>
               <div class="ring-detail" id="ringDetailStrain">/ 21.0 Max</div>
             </div>
 
@@ -359,10 +397,10 @@
                 <svg class="ring-svg" viewBox="0 0 96 96">
                   <circle class="ring-bg" cx="48" cy="48" r="38" />
                   <circle class="ring-val" id="gaugeSleepCircle" cx="48" cy="48" r="38" 
-                          stroke="#FF5E00" stroke-dasharray="238.76" stroke-dashoffset="40.59" />
+                          stroke="#FF6B00" stroke-dasharray="238.76" stroke-dashoffset="40.59" />
                 </svg>
                 <div class="ring-center">
-                  <div class="ring-num" id="gaugeSleepNum" style="color:#111625;">83%</div>
+                  <div class="ring-num" id="gaugeSleepNum" style="color:#0F172A;">83%</div>
                 </div>
               </div>
               <div class="ring-title" style="color:#64748B;">SLEEP</div>
@@ -400,7 +438,7 @@
         <div class="card-header collapsible-tile-header" id="stravaCardHeader" role="button" tabindex="0" title="Click to collapse or expand Strava Training Load" aria-expanded="true">
           <div class="card-header-left">
             <span class="card-header-icon" title="Wattage Meter &amp; Elevation Profile">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0052FF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18"></path><path d="m4 15 5-6 4 4 7-8" stroke="#FF5E00" stroke-width="2.5"></path><circle cx="20" cy="5" r="2.5" fill="#FF5E00" stroke="none"></circle></svg>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18"></path><path d="m4 15 5-6 4 4 7-8" stroke="#FF6B00" stroke-width="2.5"></path><circle cx="20" cy="5" r="2.5" fill="#FF6B00" stroke="none"></circle></svg>
             </span>
             <div>
               <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
@@ -490,7 +528,7 @@
         <!-- Collapsible Body Container -->
         <div class="collapsible-tile-body" id="coachCardBody">
           <div style="display:flex;flex-direction:column;gap:0.15rem;">
-            <div class="section-eyebrow" id="coachCardPreHeading" style="color:#0052FF;margin-bottom:0;">
+            <div class="section-eyebrow" id="coachCardPreHeading" style="color:#2563EB;margin-bottom:0;">
               DIRECTEUR SPORTIVE • PRE-RIDE BRIEFING
             </div>
             <div style="font-size:var(--type-item-title);font-weight:800;color:var(--text-primary);line-height:1.3;font-family:var(--font-display);" id="coachCardSessionTitle">
@@ -503,13 +541,13 @@
               <div class="stat-box-title" id="coachCardLbl1">Duration</div>
               <div class="stat-box-num" id="coachCardVal1" style="font-size:1rem;">--</div>
             </div>
-            <div class="stat-box" style="padding:0.35rem 0.45rem;border-color:rgba(255,94,0,0.28);background:rgba(255,94,0,0.04);">
-              <div class="stat-box-title" id="coachCardLbl2" style="color:#FF5E00;">Target Watts</div>
-              <div class="stat-box-num" id="coachCardVal2" style="font-size:1rem;color:#FF5E00;">--</div>
+            <div class="stat-box" style="padding:0.35rem 0.45rem;border-color:rgba(255,107,0,0.28);background:rgba(255,107,0,0.04);">
+              <div class="stat-box-title" id="coachCardLbl2" style="color:#FF6B00;">Target Watts</div>
+              <div class="stat-box-num" id="coachCardVal2" style="font-size:1rem;color:#FF6B00;">--</div>
             </div>
             <div class="stat-box" style="padding:0.35rem 0.45rem;">
               <div class="stat-box-title" id="coachCardLbl3">Target Zone</div>
-              <div class="stat-box-num" id="coachCardVal3" style="font-size:1rem;color:#0052FF;">--</div>
+              <div class="stat-box-num" id="coachCardVal3" style="font-size:1rem;color:#2563EB;">--</div>
             </div>
             <div class="stat-box" style="padding:0.35rem 0.45rem;">
               <div class="stat-box-title" id="coachCardLbl4">Est. TSS</div>
@@ -523,7 +561,7 @@
 
           <div class="coach-card-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;font-size:0.75rem;padding-top:0.35rem;border-top:1px solid var(--border-color);gap:0.4rem;min-width:0;">
             <span id="coachCardFooterSubtext" style="color:var(--text-muted);font-weight:700;font-size:0.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;">Calibrating...</span>
-            <a href="#workoutStageSection" id="coachCardJumpLink" style="color:#0052FF;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:0.25rem;flex-shrink:0;">
+            <a href="#workoutStageSection" id="coachCardJumpLink" style="color:#2563EB;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:0.25rem;flex-shrink:0;">
               Jump to Plan ↓
             </a>
           </div>
@@ -544,7 +582,7 @@
                 <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                   <span class="card-title" id="upcomingPlanTitle">Sunday 50-Mile Group Ride</span>
                   <span class="upcoming-badge-countdown" id="upcomingCountdownBadge">🎯 T-6 Days Remaining</span>
-                  <span class="phase-badge" id="upcomingPhaseBadge" style="background:rgba(0,82,255,0.1);color:var(--accent-cyan);border-color:rgba(0,82,255,0.25);">Taper Protocol Active</span>
+                  <span class="phase-badge" id="upcomingPhaseBadge" style="background:rgba(37,99,235,0.1);color:var(--accent-cyan);border-color:rgba(37,99,235,0.25);">Taper Protocol Active</span>
                 </div>
                 <div class="card-subtitle collapsible-tile-subtitle" id="upcomingPlanDesc">
                   Planned endurance ride with steady pacing.
@@ -604,7 +642,7 @@
           <!-- Optional Mini-Map Preview if route attached -->
           <div id="upcomingRouteMapWrap" style="display:none;margin:0.75rem 0;background:#FFFFFF;padding:0.75rem;border-radius:var(--radius-sm);border:1px solid var(--border-color);">
             <div style="font-size:0.75rem;color:var(--text-muted);text-transform:uppercase;margin-bottom:0.35rem;">Route Preview</div>
-            <svg id="upcomingRouteSvg" viewBox="0 0 380 170" style="width:100%;max-height:140px;stroke:#0052FF;stroke-width:2.5;fill:none;"></svg>
+            <svg id="upcomingRouteSvg" viewBox="0 0 380 170" style="width:100%;max-height:140px;stroke:#2563EB;stroke-width:2.5;fill:none;"></svg>
           </div>
 
           <!-- Lead-up Taper Roadmap Timeline -->
@@ -627,7 +665,7 @@
       <div class="workout-stage-header" id="workoutStageHeader" role="button" tabindex="0" title="Click to collapse or expand Today's Training" aria-expanded="true">
         <div class="card-header-left">
           <span class="card-header-icon" title="Active Wattage &amp; Power Spikes">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#FF5E00" stroke="#FF5E00" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#FF6B00" stroke="#FF6B00" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
           </span>
           <div>
             <span class="card-title">Today's Training</span>
@@ -640,7 +678,7 @@
               <span class="tag tag-focus" id="collapsedWorkoutFocus">Calibrating</span>
               <span class="tag tag-dur" id="collapsedWorkoutDur">-- MIN</span>
               <span class="tag tag-tss" id="collapsedWorkoutTss">-- TSS</span>
-              <span class="tag tag-xss" id="collapsedWorkoutXss" style="display:none;background:rgba(255,94,0,0.12);color:#FF5E00;border:1px solid rgba(255,94,0,0.3);">-- XSS</span>
+              <span class="tag tag-xss" id="collapsedWorkoutXss" style="display:none;background:rgba(255,107,0,0.12);color:#FF6B00;border:1px solid rgba(255,107,0,0.3);">-- XSS</span>
             </div>
           </div>
         </div>
@@ -672,7 +710,7 @@
       </div>
 
       <!-- Prime FTP Test Window Banner (shown when coach detects PRIME_NOW) -->
-      <div id="dailyFtpTestBanner" style="display:none;margin:0.65rem 0;padding:0.75rem 1rem;border-radius:10px;background:linear-gradient(135deg, rgba(255,94,0,0.08), rgba(0,82,255,0.06));border:1px solid rgba(255,94,0,0.35);align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
+      <div id="dailyFtpTestBanner" style="display:none;margin:0.65rem 0;padding:0.75rem 1rem;border-radius:10px;background:linear-gradient(135deg, rgba(255,107,0,0.08), rgba(37,99,235,0.06));border:1px solid rgba(255,107,0,0.35);align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
         <div style="display:flex;align-items:center;gap:0.65rem;flex:1;min-width:220px;">
           <span style="font-size:1.25rem;">🧪</span>
           <div>
@@ -680,7 +718,7 @@
             <div style="font-size:0.75rem;color:var(--text-secondary);" id="dailyFtpTestSub">Green recovery + cleared fatigue. Recommended: Coggan 20-Min FTP Test.</div>
           </div>
         </div>
-        <button type="button" class="btn btn-primary" id="btnDailyLoadFtpTest" style="padding:0.4rem 0.85rem;font-size:0.78rem;font-weight:700;background:#FF5E00;border-color:#FF5E00;color:#fff;">
+        <button type="button" class="btn btn-primary" id="btnDailyLoadFtpTest" style="padding:0.4rem 0.85rem;font-size:0.78rem;font-weight:700;background:#FF6B00;border-color:#FF6B00;color:#fff;">
           🧪 Load FTP Test
         </button>
       </div>
@@ -717,7 +755,7 @@
               <span class="tag tag-dur" id="workoutDurationBadge">-- MIN</span>
               <span class="tag tag-tss" id="workoutTssBadge">-- TSS</span>
               <span class="tag tag-xss" id="workoutXssBadge" style="display:none;" title="3-Tier Physiological Strain (Xert XSS equivalent)">-- XSS</span>
-              <span class="tag" id="workoutStrainBreakdownBadge" style="display:none;background:rgba(0,82,255,0.08);color:var(--accent-cyan);border:1px solid rgba(0,82,255,0.25);font-size:0.72rem;">--</span>
+              <span class="tag" id="workoutStrainBreakdownBadge" style="display:none;background:rgba(37,99,235,0.08);color:var(--accent-cyan);border:1px solid rgba(37,99,235,0.25);font-size:0.72rem;">--</span>
             </div>
           </div>
 
@@ -783,11 +821,11 @@
           </div>
 
           <!-- Physiological Recovery & Trailing Stress Impact Bar -->
-          <div class="recovery-load-impact-bar" id="fuelingRecoveryImpactBar" style="margin-top:0.6rem;background:rgba(0,82,255,0.06);border:1px solid rgba(0,82,255,0.2);border-radius:6px;padding:0.6rem 0.85rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;max-width:100%;box-sizing:border-box;">
+          <div class="recovery-load-impact-bar" id="fuelingRecoveryImpactBar" style="margin-top:0.6rem;background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.2);border-radius:6px;padding:0.6rem 0.85rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;max-width:100%;box-sizing:border-box;">
             <div style="display:flex;align-items:center;gap:0.5rem;min-width:0;flex:1 1 200px;">
               <span style="font-size:1.15rem;flex-shrink:0;" id="fuelingRecoveryIcon">🧬</span>
               <div style="min-width:0;">
-                <div style="font-size:0.78rem;font-weight:700;color:#0052FF;" id="fuelingRecoveryTitle">
+                <div style="font-size:0.78rem;font-weight:700;color:#2563EB;" id="fuelingRecoveryTitle">
                   Physiological Recovery &amp; Load Adaptation
                 </div>
                 <div style="font-size:0.74rem;color:var(--text-secondary);" id="fuelingRecoveryDesc">
@@ -816,12 +854,12 @@
             </div>
             <div class="fueling-stat-box">
               <div class="upcoming-meta-label">Fluid Intake</div>
-              <div class="fueling-stat-val" id="fuelingFluidPerHour" style="color:#0052FF;">650 <span style="font-size:0.8rem;">ml/h</span></div>
+              <div class="fueling-stat-val" id="fuelingFluidPerHour" style="color:#2563EB;">650 <span style="font-size:0.8rem;">ml/h</span></div>
               <span style="font-size:0.72rem;color:var(--text-muted);" id="fuelingTotalFluid">~2.0 L total</span>
             </div>
             <div class="fueling-stat-box">
               <div class="upcoming-meta-label">Sodium Target</div>
-              <div class="fueling-stat-val" id="fuelingSodiumPerHour" style="color:#FF5E00;">650 <span style="font-size:0.8rem;">mg/h</span></div>
+              <div class="fueling-stat-val" id="fuelingSodiumPerHour" style="color:#FF6B00;">650 <span style="font-size:0.8rem;">mg/h</span></div>
               <span style="font-size:0.72rem;color:var(--text-muted);" id="fuelingTotalSodium">~1,950 mg total</span>
             </div>
           </div>
@@ -829,7 +867,7 @@
           <!-- Pre-Ride & Recovery Tabs / Sections -->
           <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:0.75rem;margin:0.85rem 0;">
             <div style="background:#FFFFFF;border:1px solid var(--border-color);padding:0.85rem;border-radius:var(--radius-sm);">
-              <div style="font-size:0.78rem;font-weight:700;color:#0052FF;text-transform:uppercase;margin-bottom:0.35rem;">
+              <div style="font-size:0.78rem;font-weight:700;color:#2563EB;text-transform:uppercase;margin-bottom:0.35rem;">
                 🍳 Pre-Ride Fueling (2.5h Prior)
               </div>
               <div style="font-size:0.85rem;font-weight:800;color:var(--text-primary);margin-bottom:0.25rem;" id="fuelingPreCarbTarget">
@@ -838,7 +876,7 @@
               <ul style="margin:0;padding-left:1.1rem;font-size:0.76rem;color:var(--text-secondary);line-height:1.45;" id="fuelingPreGuidelines">
                 <!-- Dynamically populated -->
               </ul>
-              <div style="font-size:0.74rem;color:#0052FF;margin-top:0.4rem;" id="fuelingRolloutSnack"></div>
+              <div style="font-size:0.74rem;color:#2563EB;margin-top:0.4rem;" id="fuelingRolloutSnack"></div>
             </div>
 
             <div style="background:#FFFFFF;border:1px solid var(--border-color);padding:0.85rem;border-radius:var(--radius-sm);">
@@ -899,10 +937,10 @@
             </span>
             <div class="graph-legend">
               <div class="legend-item"><span class="legend-color" style="background:#64748b;"></span> Z1 Recovery</div>
-              <div class="legend-item"><span class="legend-color" style="background:#0052FF;"></span> Z2 Base</div>
+              <div class="legend-item"><span class="legend-color" style="background:#2563EB;"></span> Z2 Base</div>
               <div class="legend-item"><span class="legend-color" style="background:#10B981;"></span> Z3 Tempo</div>
               <div class="legend-item"><span class="legend-color" style="background:#F59E0B;"></span> Z4 Threshold</div>
-              <div class="legend-item"><span class="legend-color" style="background:#FF5E00;"></span> Z5 VO2 Max</div>
+              <div class="legend-item"><span class="legend-color" style="background:#FF6B00;"></span> Z5 VO2 Max</div>
               <div class="legend-item"><span class="legend-color" style="background:#8B5CF6;"></span> Z6 Anaerobic</div>
               <div class="legend-item"><span class="legend-color" style="background:#EC4899;"></span> Z7 Sprint</div>
             </div>
@@ -971,15 +1009,15 @@
 
           <!-- Route Uploader & Coach Chat Shortcut -->
           <div class="control-group route-uploader-control" style="margin-left:auto;display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-            <label class="btn btn-secondary route-upload-btn" id="lblInlineGpxUpload" title="Upload GPX Route File (.gpx)" style="margin:0;cursor:pointer;padding:0.42rem 0.85rem;font-size:0.8rem;white-space:nowrap;display:flex;align-items:center;gap:0.45rem;border-color:rgba(0,82,255,0.35);color:var(--accent-cyan);background:rgba(0,82,255,0.06);border-radius:6px;transition:all 0.15s ease;">
+            <label class="btn btn-secondary route-upload-btn" id="lblInlineGpxUpload" title="Upload GPX Route File (.gpx)" style="margin:0;cursor:pointer;padding:0.42rem 0.85rem;font-size:0.8rem;white-space:nowrap;display:flex;align-items:center;gap:0.45rem;border-color:rgba(37,99,235,0.35);color:var(--accent-cyan);background:rgba(37,99,235,0.06);border-radius:6px;transition:all 0.15s ease;">
               <input type="file" id="inputInlineGpxUpload" accept=".gpx" style="display:none;"  aria-label="Input inline gpx upload" />
               🗺️ Upload Route (.gpx)
             </label>
-            <span id="chipAttachedRoute" style="display:none;background:rgba(0,82,255,0.1);color:var(--accent-cyan);border:1px solid rgba(0,82,255,0.3);padding:0.3rem 0.75rem;border-radius:14px;font-size:0.78rem;align-items:center;gap:0.45rem;">
+            <span id="chipAttachedRoute" style="display:none;background:rgba(37,99,235,0.1);color:var(--accent-cyan);border:1px solid rgba(37,99,235,0.3);padding:0.3rem 0.75rem;border-radius:14px;font-size:0.78rem;align-items:center;gap:0.45rem;">
               📍 <span id="lblAttachedRouteName">Route.gpx</span>
               <button id="btnRemoveAttachedRoute" type="button" title="Remove attached route" style="background:none;border:none;color:var(--text-muted);cursor:pointer;padding:0;font-size:1rem;line-height:1;margin-left:0.25rem;">&times;</button>
             </span>
-            <button type="button" class="btn btn-secondary btn-coach-chat-trigger" data-open-coach-chat="true" title="Ask AI Coach for specific interval edits or modifications" style="margin:0;padding:0.42rem 0.8rem;font-size:0.8rem;white-space:nowrap;display:flex;align-items:center;gap:0.4rem;border-color:rgba(255,94,0,0.35);color:#FF5E00;background:rgba(255,94,0,0.06);border-radius:6px;font-weight:600;">
+            <button type="button" class="btn btn-secondary btn-coach-chat-trigger" data-open-coach-chat="true" title="Ask AI Coach for specific interval edits or modifications" style="margin:0;padding:0.42rem 0.8rem;font-size:0.8rem;white-space:nowrap;display:flex;align-items:center;gap:0.4rem;border-color:rgba(255,107,0,0.35);color:#FF6B00;background:rgba(255,107,0,0.06);border-radius:6px;font-weight:600;">
               <span>💬 Edit in Coach Chat</span>
             </button>
           </div>
@@ -1003,7 +1041,7 @@
 
         <div class="workout-header">
           <div class="workout-title-area">
-            <div style="font-size:0.8rem;color:#FF5E00;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;" id="outdoorPrescriptionBadge">
+            <div style="font-size:0.8rem;color:#FF6B00;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;" id="outdoorPrescriptionBadge">
               RECOMMENDED STRAVA OUTDOOR ROUTE
             </div>
             <div class="outdoor-title-row">
@@ -1015,10 +1053,10 @@
               </div>
             </div>
             <div class="workout-tags">
-              <span class="tag tag-focus" id="outdoorZoneBadge" style="background:rgba(255,94,0,0.12);color:#FF5E00;border:1px solid rgba(255,94,0,0.3);">Zone 2 Aerobic Base</span>
+              <span class="tag tag-focus" id="outdoorZoneBadge" style="background:rgba(255,107,0,0.12);color:#FF6B00;border:1px solid rgba(255,107,0,0.3);">Zone 2 Aerobic Base</span>
               <span class="tag tag-dur" id="outdoorDurationBadge">-- MIN</span>
               <span class="tag tag-tss" id="outdoorDistBadge">-- mi</span>
-              <span class="tag" id="outdoorElevBadge" style="background:rgba(0,82,255,0.1);color:#0052FF;border:1px solid rgba(0,82,255,0.25);">-- ft Elev</span>
+              <span class="tag" id="outdoorElevBadge" style="background:rgba(37,99,235,0.1);color:#2563EB;border:1px solid rgba(37,99,235,0.25);">-- ft Elev</span>
             </div>
           </div>
 
@@ -1036,12 +1074,12 @@
         </div>
 
         <!-- Coach Plain-English Rationale Box -->
-        <div class="coach-bubble ai-race-briefing-banner" style="border-left-color:#FF5E00;">
+        <div class="coach-bubble ai-race-briefing-banner" style="border-left-color:#FF6B00;">
           <div class="coach-icon ai-pulse-ring">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h3l2.5-6 4 12 3.5-8 2 4h5"></path></svg>
           </div>
           <div class="coach-text">
-            <h4 style="color:#FF5E00;">Ride Briefing • Route Analysis</h4>
+            <h4 style="color:#FF6B00;">Ride Briefing • Route Analysis</h4>
             <p id="outdoorRationale">
               Loading outdoor recommendation tailored to your Whoop recovery and Strava history...
             </p>
@@ -1068,9 +1106,9 @@
               </select>
               <div class="outdoor-map-pills">
                 <span class="badge-status" id="badgeMapStart" style="font-size:0.7rem;padding:0.15rem 0.5rem;color:#00C896;border-color:rgba(0,200,150,0.3);">🟢 Start</span>
-                <span class="badge-status" id="badgeMapEnd" style="font-size:0.7rem;padding:0.15rem 0.5rem;color:#0052FF;border-color:rgba(0,82,255,0.3);">🏁 Finish</span>
+                <span class="badge-status" id="badgeMapEnd" style="font-size:0.7rem;padding:0.15rem 0.5rem;color:#2563EB;border-color:rgba(37,99,235,0.3);">🏁 Finish</span>
                 <span class="badge-status" id="badgeMapDist" style="font-size:0.7rem;padding:0.15rem 0.5rem;color:var(--text-secondary);">-- mi</span>
-                <button class="btn-pill" id="btnRecenterRoute" type="button" style="font-size:0.7rem;padding:0.15rem 0.55rem;color:var(--accent-cyan);border-color:rgba(0,82,255,0.3);cursor:pointer;background:rgba(0,82,255,0.06);" title="Center route in view">🎯 Center Route</button>
+                <button class="btn-pill" id="btnRecenterRoute" type="button" style="font-size:0.7rem;padding:0.15rem 0.55rem;color:var(--accent-cyan);border-color:rgba(37,99,235,0.3);cursor:pointer;background:rgba(37,99,235,0.06);" title="Center route in view">🎯 Center Route</button>
               </div>
             </div>
           </div>
@@ -1091,7 +1129,7 @@
               <span id="outdoorMapElevationProfile">⛰️ Gradient: Rolling</span>
             </div>
             <div style="display:flex;align-items:center;gap:0.5rem;">
-              <a id="btnExternalGoogleMaps" target="_blank" href="https://maps.google.com" class="btn-pill" style="font-size:0.72rem;padding:0.2rem 0.55rem;color:#0052FF;border-color:rgba(0,82,255,0.3);text-decoration:none;display:inline-flex;align-items:center;gap:0.3rem;">
+              <a id="btnExternalGoogleMaps" target="_blank" href="https://maps.google.com" class="btn-pill" style="font-size:0.72rem;padding:0.2rem 0.55rem;color:#2563EB;border-color:rgba(37,99,235,0.3);text-decoration:none;display:inline-flex;align-items:center;gap:0.3rem;">
                 🌍 Open in Google Maps ↗
               </a>
             </div>
@@ -1253,7 +1291,7 @@
           <div class="debrief-metric-box">
             <span class="debrief-metric-lbl">NP vs Target</span>
             <span class="debrief-metric-val" id="debriefMetricWatts">-- W NP</span>
-            <span class="debrief-metric-sub" id="debriefMetricTargetWatts" style="color:#FF5E00;font-weight:600;">Target: -- W NP</span>
+            <span class="debrief-metric-sub" id="debriefMetricTargetWatts" style="color:#FF6B00;font-weight:600;">Target: -- W NP</span>
           </div>
           <div class="debrief-metric-box">
             <span class="debrief-metric-lbl">Moving Time</span>
@@ -1337,7 +1375,7 @@
           <div class="strain-debrief-header">
             <div class="strain-debrief-title-row">
               <span class="strain-debrief-icon">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="#FF5E00" stroke="#FF5E00" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="#FF6B00" stroke="#FF6B00" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
               </span>
               <span class="strain-debrief-title">3-Tier Physiological Strain &amp; W' Battery</span>
             </div>
@@ -1372,7 +1410,7 @@
               <span class="battery-meter-label" id="debriefBatteryLabel">100% Remaining (0% Depleted)</span>
             </div>
             <div class="w-bal-battery-meter">
-              <div id="debriefBatteryFill" class="w-bal-battery-fill" style="width:100%;background:linear-gradient(90deg, #00C896, #0052FF);"></div>
+              <div id="debriefBatteryFill" class="w-bal-battery-fill" style="width:100%;background:linear-gradient(90deg, #00C896, #2563EB);"></div>
             </div>
           </div>
         </div>
@@ -1394,7 +1432,7 @@
       <!-- Tab Content 2: 3-Day Forward Outlook -->
       <div id="debriefTabOutlook" class="debrief-tab-panel" style="display:none;">
         <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.75rem;">
-          Forecast modeled on your 21-day personal recovery baseline, strain-calibrated 3-branch WHOOP model, weekly schedule preferences, and macrocycle target of <b id="outlookWeeklyTargetTss" style="color:#FF5E00;">360 TSS</b>:
+          Forecast modeled on your 21-day personal recovery baseline, strain-calibrated 3-branch WHOOP model, weekly schedule preferences, and macrocycle target of <b id="outlookWeeklyTargetTss" style="color:#FF6B00;">360 TSS</b>:
         </div>
         <div class="outlook-grid" id="outlookCardsGrid">
           <!-- Populated dynamically by app.js -->
@@ -1404,10 +1442,10 @@
       <!-- Tab Content 3: Tonight's Recovery Directive -->
       <div id="debriefTabProtocol" class="debrief-tab-panel" style="display:none;">
         <div class="recovery-protocol-grid">
-          <div class="protocol-card" style="border-color:rgba(0,82,255,0.22);background:#FFFFFF;">
+          <div class="protocol-card" style="border-color:rgba(37,99,235,0.22);background:#FFFFFF;">
             <div style="font-size:1.3rem;">🛌</div>
-            <div class="protocol-title" style="color:#0052FF;">Sleep Target Tonight</div>
-            <div class="protocol-val" id="protocolSleepVal" style="color:#0052FF;">8.0 hrs</div>
+            <div class="protocol-title" style="color:#2563EB;">Sleep Target Tonight</div>
+            <div class="protocol-val" id="protocolSleepVal" style="color:#2563EB;">8.0 hrs</div>
             <p class="protocol-desc" id="protocolSleepDesc">Aim for restorative sleep to clear sleep debt and release growth hormone.</p>
           </div>
           <div class="protocol-card" style="border-color:rgba(0,200,150,0.25);background:#FFFFFF;">
@@ -1416,10 +1454,10 @@
             <div class="protocol-val" id="protocolNutritionVal" style="color:#00C896;">Carbs + Protein</div>
             <p class="protocol-desc" id="protocolNutritionDesc">Consume complex carbs with 25-30g lean protein to restock muscle glycogen.</p>
           </div>
-          <div class="protocol-card" style="border-color:rgba(255,94,0,0.22);background:#FFFFFF;">
+          <div class="protocol-card" style="border-color:rgba(255,107,0,0.22);background:#FFFFFF;">
             <div style="font-size:1.3rem;">💧</div>
-            <div class="protocol-title" style="color:#FF5E00;">Hydration &amp; Autonomic Balance</div>
-            <div class="protocol-val" style="color:#FF5E00;">Electrolytes</div>
+            <div class="protocol-title" style="color:#FF6B00;">Hydration &amp; Autonomic Balance</div>
+            <div class="protocol-val" style="color:#FF6B00;">Electrolytes</div>
             <p class="protocol-desc" id="protocolHydrationDesc">Drink water with sodium/magnesium before bed to optimize nocturnal HRV recovery.</p>
           </div>
         </div>
@@ -1441,17 +1479,17 @@
             <div>
               <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                 <span class="card-title">Power Spiderweb &amp; Fitness Profile</span>
-                <span class="tag tag-focus" id="spiderwebPhenotypeBadge" style="background:rgba(0,82,255,0.1);color:var(--accent-cyan);border:1px solid rgba(0,82,255,0.28);font-weight:700;">🎯 All-Rounder</span>
+                <span class="tag tag-focus" id="spiderwebPhenotypeBadge" style="background:rgba(37,99,235,0.1);color:var(--accent-cyan);border:1px solid rgba(37,99,235,0.28);font-weight:700;">🎯 All-Rounder</span>
               </div>
               <div class="card-subtitle collapsible-tile-subtitle" id="spiderwebSubtitle">
                 Multi-duration power signature &amp; progress over time (Strava &amp; Xert model)
               </div>
               <div id="spiderwebStreamProgressWrap" style="display:none;align-items:center;gap:0.5rem;margin-top:0.35rem;flex-wrap:wrap;" onclick="event.stopPropagation();">
-                <span id="spiderwebStreamProgressPill" class="tag" style="font-size:0.72rem;padding:0.18rem 0.55rem;border-radius:999px;background:rgba(0,82,255,0.08);color:var(--accent-cyan);border:1px solid rgba(0,82,255,0.22);font-weight:600;">
+                <span id="spiderwebStreamProgressPill" class="tag" style="font-size:0.72rem;padding:0.18rem 0.55rem;border-radius:999px;background:rgba(37,99,235,0.08);color:var(--accent-cyan);border:1px solid rgba(37,99,235,0.22);font-weight:600;">
                   ⚡ 1-Hz Power Streams: --
                 </span>
                 <div id="spiderwebStreamProgressTrack" style="width:90px;height:6px;background:rgba(148,163,184,0.22);border-radius:999px;overflow:hidden;">
-                  <div id="spiderwebStreamProgressBar" style="width:0%;height:100%;background:linear-gradient(90deg,#0052FF,#00C896);transition:width 0.35s ease;"></div>
+                  <div id="spiderwebStreamProgressBar" style="width:0%;height:100%;background:linear-gradient(90deg,#2563EB,#00C896);transition:width 0.35s ease;"></div>
                 </div>
                 <button id="btnResumeStreamSync" type="button" class="btn btn-secondary" style="display:none;font-size:0.7rem;padding:0.15rem 0.5rem;">
                   ▶ Sync More
@@ -1560,12 +1598,12 @@
               <svg id="spiderwebSvg" viewBox="0 0 600 455" preserveAspectRatio="xMidYMid meet">
                 <defs>
                   <radialGradient id="radarCurrentGradient" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stop-color="#0052FF" stop-opacity="0.32" />
-                    <stop offset="100%" stop-color="#0052FF" stop-opacity="0.10" />
+                    <stop offset="0%" stop-color="#2563EB" stop-opacity="0.32" />
+                    <stop offset="100%" stop-color="#2563EB" stop-opacity="0.10" />
                   </radialGradient>
                   <radialGradient id="radarPreviousGradient" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stop-color="#FF5E00" stop-opacity="0.22" />
-                    <stop offset="100%" stop-color="#FF5E00" stop-opacity="0.06" />
+                    <stop offset="0%" stop-color="#FF6B00" stop-opacity="0.22" />
+                    <stop offset="100%" stop-color="#FF6B00" stop-opacity="0.06" />
                   </radialGradient>
                   <radialGradient id="radarGoalGradient" cx="50%" cy="50%" r="50%">
                     <stop offset="0%" stop-color="#00C896" stop-opacity="0.32" />
@@ -1587,7 +1625,7 @@
               <div style="display:flex;align-items:center;gap:0.45rem;flex-wrap:wrap;">
                 <span style="font-size:1rem;">🎯</span>
                 <span class="spiderweb-section-title" style="margin:0;">Target Changes &amp; Goal Planner</span>
-                <span class="spiderweb-goal-badge" id="plannerMacrocycleSyncBadge" style="font-size:0.7rem;background:rgba(0,82,255,0.1);color:var(--accent-cyan);border:1px solid rgba(0,82,255,0.28);">
+                <span class="spiderweb-goal-badge" id="plannerMacrocycleSyncBadge" style="font-size:0.7rem;background:rgba(37,99,235,0.1);color:var(--accent-cyan);border:1px solid rgba(37,99,235,0.28);">
                   🔄 Synced with Long-Term Macrocycle Program
                 </span>
               </div>
@@ -1644,9 +1682,9 @@
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem;flex-wrap:wrap;gap:0.4rem;">
                 <span style="font-size:0.75rem;font-weight:700;color:var(--text-primary);">Power Duration Curve (PDC) Progression</span>
                 <div class="curve-chart-legend" style="display:flex;gap:0.85rem;font-size:0.7rem;flex-wrap:wrap;">
-                  <span style="display:inline-flex;align-items:center;gap:0.35rem;color:#0052FF;font-weight:600;"><span style="width:8px;height:8px;border-radius:50%;background:#0052FF;"></span> Current Period</span>
+                  <span style="display:inline-flex;align-items:center;gap:0.35rem;color:#2563EB;font-weight:600;"><span style="width:8px;height:8px;border-radius:50%;background:#2563EB;"></span> Current Period</span>
                   <span style="display:inline-flex;align-items:center;gap:0.35rem;color:#8B5CF6;font-weight:600;"><span style="width:8px;height:8px;border-radius:50%;background:#8B5CF6;"></span> Previous Period</span>
-                  <span style="display:inline-flex;align-items:center;gap:0.35rem;color:#FF5E00;font-weight:600;"><span style="width:8px;height:8px;border-radius:50%;background:#FF5E00;"></span> All-Time PR / Target</span>
+                  <span style="display:inline-flex;align-items:center;gap:0.35rem;color:#FF6B00;font-weight:600;"><span style="width:8px;height:8px;border-radius:50%;background:#FF6B00;"></span> All-Time PR / Target</span>
                 </div>
               </div>
               <div style="position:relative;width:100%;height:185px;">
@@ -1689,7 +1727,7 @@
                 <span class="tag tag-focus" id="collapsedProgramPhase">Build Phase</span>
                 <span class="tag tag-dur" id="collapsedProgramWeek">Week 4 of 8</span>
                 <span class="tag tag-tss" id="collapsedProgramCompliance">85% Compliance</span>
-                <span class="tag" id="collapsedProgramFtpDelta" style="background:rgba(255,94,0,0.12);color:#FF5E00;border:1px solid rgba(255,94,0,0.35);">+15W FTP Target</span>
+                <span class="tag" id="collapsedProgramFtpDelta" style="background:rgba(255,107,0,0.12);color:#FF6B00;border:1px solid rgba(255,107,0,0.35);">+15W FTP Target</span>
               </div>
             </div>
           </div>
@@ -1737,14 +1775,14 @@
 
         <!-- High-Signal Program Metrics -->
         <div class="program-stats-grid">
-          <div class="program-stat-box program-stat-box-target" style="border-color:rgba(255,94,0,0.3);background:rgba(255,94,0,0.03);">
+          <div class="program-stat-box program-stat-box-target" style="border-color:rgba(255,107,0,0.3);background:rgba(255,107,0,0.03);">
             <div class="program-stat-label">
-              <span style="color:#FF5E00;font-weight:700;">Target FTP</span>
-              <span style="color:#FF5E00;font-weight:800;" id="programFtpDelta">+15W</span>
+              <span style="color:#FF6B00;font-weight:700;">Target FTP</span>
+              <span style="color:#FF6B00;font-weight:800;" id="programFtpDelta">+15W</span>
             </div>
-            <div class="program-stat-value" style="color:#FF5E00;">
+            <div class="program-stat-value" style="color:#FF6B00;">
               <span id="programTargetFtpVal">265</span>
-              <span style="font-size:0.85rem;color:#FF5E00;font-weight:700;">W</span>
+              <span style="font-size:0.85rem;color:#FF6B00;font-weight:700;">W</span>
             </div>
             <div class="program-stat-sub">
               Current: <span id="programCurrentFtpVal">250W</span>
@@ -1772,7 +1810,7 @@
           <div class="program-stat-box program-stat-box-wide">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.35rem;">
               <div class="program-stat-label">Current Macrocycle Objective</div>
-              <span class="badge-status" id="programFocusDurationBadge" style="font-size:0.7rem;padding:0.15rem 0.45rem;background:rgba(255,94,0,0.1);color:#FF5E00;border-color:rgba(255,94,0,0.3);">
+              <span class="badge-status" id="programFocusDurationBadge" style="font-size:0.7rem;padding:0.15rem 0.45rem;background:rgba(255,107,0,0.1);color:#FF6B00;border-color:rgba(255,107,0,0.3);">
                 Sweet Spot (45:00 Focus)
               </span>
             </div>
@@ -1803,7 +1841,7 @@
       <div class="card-header collapsible-tile-header" id="athleteCardHeader" role="button" tabindex="0" title="Click to collapse or expand Athlete Power Profile &amp; Training Zones" aria-expanded="true">
         <div class="card-header-left">
           <span class="card-header-icon">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="#FF5E00" stroke="#FF5E00" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="#FF6B00" stroke="#FF6B00" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
           </span>
           <div>
             <span class="card-title">Athlete Power Profile &amp; Training Zones</span>
@@ -1811,7 +1849,7 @@
             <div class="collapsible-tile-summary" id="athleteCollapsedSummary" style="display:none;margin-top:0.25rem;">
               <span class="tag tag-focus" id="collapsedAthleteFtp">FTP: 250W (3.57 W/kg)</span>
               <span class="tag" id="collapsedAthleteWeight" style="background:rgba(16,185,129,0.12);color:#00C896;border:1px solid rgba(16,185,129,0.3);">Weight: 154.3 lbs</span>
-              <span class="tag" id="collapsedAthleteWPrime" style="background:rgba(0,82,255,0.1);color:#0052FF;border:1px solid rgba(0,82,255,0.28);">W': 20.0 kJ</span>
+              <span class="tag" id="collapsedAthleteWPrime" style="background:rgba(37,99,235,0.1);color:#2563EB;border:1px solid rgba(37,99,235,0.28);">W': 20.0 kJ</span>
               <span class="tag tag-dur" id="collapsedAthleteMaxHr">Max HR: 185 bpm</span>
             </div>
           </div>
@@ -1830,7 +1868,7 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(135px, 1fr));gap:1rem;padding:0.5rem 0;">
           <div>
             <div class="athlete-metric-lbl">THRESHOLD POWER (FTP)</div>
-            <div class="athlete-metric-val" style="color:#FF5E00;" id="valFtpDisplay">250 <span style="font-size:0.85rem;color:var(--text-secondary);font-weight:600;">W</span></div>
+            <div class="athlete-metric-val" style="color:#FF6B00;" id="valFtpDisplay">250 <span style="font-size:0.85rem;color:var(--text-secondary);font-weight:600;">W</span></div>
             <div style="font-size:0.74rem;color:var(--text-secondary);font-weight:700;margin-top:0.1rem;" id="valFtpWkgSub">3.57 W/kg</div>
           </div>
           <div>
@@ -1840,11 +1878,11 @@
           </div>
           <div>
             <div class="athlete-metric-lbl">W' WORK CAPACITY</div>
-            <div class="athlete-metric-val" style="color:#0052FF;" id="valWPrimeDisplay">20.0 <span style="font-size:0.85rem;color:var(--text-secondary);font-weight:600;">kJ</span></div>
+            <div class="athlete-metric-val" style="color:#2563EB;" id="valWPrimeDisplay">20.0 <span style="font-size:0.85rem;color:var(--text-secondary);font-weight:600;">kJ</span></div>
           </div>
           <div>
             <div class="athlete-metric-lbl">PEAK SPRINT POWER</div>
-            <div class="athlete-metric-val" style="color:#FF5E00;" id="valPeakPowerDisplay">1050 <span style="font-size:0.85rem;color:var(--text-secondary);font-weight:600;">W</span></div>
+            <div class="athlete-metric-val" style="color:#FF6B00;" id="valPeakPowerDisplay">1050 <span style="font-size:0.85rem;color:var(--text-secondary);font-weight:600;">W</span></div>
           </div>
           <div>
             <div class="athlete-metric-lbl">MAX HEART RATE</div>
@@ -1853,14 +1891,14 @@
         </div>
 
         <!-- Coach FTP Test Readiness & Timing Advisor -->
-        <div id="ftpTestAdvisorPanel" style="margin:0.85rem 0 1.1rem 0;padding:0.95rem 1.1rem;border-radius:12px;background:linear-gradient(135deg, rgba(0,82,255,0.04), rgba(255,94,0,0.04));border:1px solid rgba(0,82,255,0.18);">
+        <div id="ftpTestAdvisorPanel" style="margin:0.85rem 0 1.1rem 0;padding:0.95rem 1.1rem;border-radius:12px;background:linear-gradient(135deg, rgba(37,99,235,0.04), rgba(255,107,0,0.04));border:1px solid rgba(37,99,235,0.18);">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:0.75rem;">
             <div style="flex:1;min-width:240px;">
               <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                 <span style="font-size:1rem;">🧪</span>
                 <span style="font-size:0.85rem;font-weight:800;color:var(--text-primary);letter-spacing:0.01em;">Coach FTP Test Readiness</span>
                 <span class="badge-status" id="ftpTestStatusBadge" style="font-size:0.7rem;padding:0.15rem 0.5rem;background:rgba(0,200,150,0.12);color:#00C896;border-color:rgba(0,200,150,0.35);">Analyzing...</span>
-                <span style="font-size:0.76rem;font-weight:700;color:#0052FF;" id="ftpTestScoreChip">--/100</span>
+                <span style="font-size:0.76rem;font-weight:700;color:#2563EB;" id="ftpTestScoreChip">--/100</span>
               </div>
               <div style="font-size:0.92rem;font-weight:700;color:var(--text-primary);margin-top:0.35rem;" id="ftpTestHeadline">Evaluating training block &amp; readiness...</div>
               <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:0.2rem;line-height:1.45;" id="ftpTestRationale"></div>
@@ -1872,7 +1910,7 @@
               </div>
             </div>
             <div style="display:flex;flex-direction:column;gap:0.45rem;min-width:165px;">
-              <button type="button" class="btn btn-primary" id="btnAdvisorLoadFtpTest" style="font-size:0.76rem;padding:0.45rem 0.75rem;font-weight:700;background:#FF5E00;border-color:#FF5E00;color:#fff;">
+              <button type="button" class="btn btn-primary" id="btnAdvisorLoadFtpTest" style="font-size:0.76rem;padding:0.45rem 0.75rem;font-weight:700;background:#FF6B00;border-color:#FF6B00;color:#fff;">
                 🧪 Load FTP Test
               </button>
               <button type="button" class="btn btn-secondary" id="btnRecordFtpTestResult" style="font-size:0.76rem;padding:0.4rem 0.75rem;font-weight:600;">
@@ -1881,7 +1919,7 @@
             </div>
           </div>
           <!-- 4 Pillar Mini-Bars -->
-          <div id="ftpTestPillarsGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:0.65rem;margin-top:0.75rem;padding-top:0.65rem;border-top:1px solid rgba(17,22,37,0.08);">
+          <div id="ftpTestPillarsGrid" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:0.65rem;margin-top:0.75rem;padding-top:0.65rem;border-top:1px solid rgba(15,23,42,0.08);">
             <!-- Populated dynamically by app.js -->
           </div>
         </div>
@@ -1894,8 +1932,8 @@
             <div class="athlete-zone-range" id="rangeZ1">&lt; 138 W</div>
             <div class="athlete-zone-desc">Flushing &amp; recovery</div>
           </div>
-          <div class="athlete-zone-card" style="--zone-accent:#0052FF;">
-            <div class="athlete-zone-tag"><span class="zone-badge-dot" style="background:#0052FF;"></span> Z2 Endurance</div>
+          <div class="athlete-zone-card" style="--zone-accent:#2563EB;">
+            <div class="athlete-zone-tag"><span class="zone-badge-dot" style="background:#2563EB;"></span> Z2 Endurance</div>
             <div class="athlete-zone-pct">56 – 75% FTP</div>
             <div class="athlete-zone-range" id="rangeZ2">140 – 188 W</div>
             <div class="athlete-zone-desc">Aerobic base &amp; fat ox</div>
@@ -1912,8 +1950,8 @@
             <div class="athlete-zone-range" id="rangeZ4">228 – 263 W</div>
             <div class="athlete-zone-desc">MLSS &amp; lactate clearance</div>
           </div>
-          <div class="athlete-zone-card" style="--zone-accent:#FF5E00;">
-            <div class="athlete-zone-tag"><span class="zone-badge-dot" style="background:#FF5E00;"></span> Z5 VO2 Max</div>
+          <div class="athlete-zone-card" style="--zone-accent:#FF6B00;">
+            <div class="athlete-zone-tag"><span class="zone-badge-dot" style="background:#FF6B00;"></span> Z5 VO2 Max</div>
             <div class="athlete-zone-pct">106 – 120% FTP</div>
             <div class="athlete-zone-range" id="rangeZ5">265 – 300 W</div>
             <div class="athlete-zone-desc">Maximal oxygen uptake</div>
@@ -1961,7 +1999,7 @@
               <div>
                 <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
                   <span class="card-title">Workout Archive &amp; Library</span>
-                  <span class="tag tag-focus" id="archiveCountBadge" style="background:rgba(0,82,255,0.1);color:var(--accent-cyan);border:1px solid rgba(0,82,255,0.28);font-weight:700;">19 Library + Prior</span>
+                  <span class="tag tag-focus" id="archiveCountBadge" style="background:rgba(37,99,235,0.1);color:var(--accent-cyan);border:1px solid rgba(37,99,235,0.28);font-weight:700;">19 Library + Prior</span>
                 </div>
                 <div class="card-subtitle collapsible-tile-subtitle" style="font-size:0.76rem;color:var(--text-muted);margin-top:0.15rem;">
                   Browse prior &amp; saved workouts or Coach archetypes, customize intervals, and push to Zwift.
@@ -2162,7 +2200,7 @@
             <button type="button" class="btn btn-secondary" id="btnArchiveDownloadZwo" title="Download .zwo file">
               ⬇️ .ZWO
             </button>
-            <button type="button" class="btn btn-primary" id="btnArchivePushZwift" style="flex:1.3;background:linear-gradient(135deg,#0052FF,#FF5E00);border:none;">
+            <button type="button" class="btn btn-primary" id="btnArchivePushZwift" style="flex:1.3;background:linear-gradient(135deg,#2563EB,#FF6B00);border:none;">
               🚀 Send to Zwift
             </button>
           </div>
@@ -2278,8 +2316,8 @@
             <span>Overlay Whoop Recovery %</span>
           </label>
           <div class="history-pmc-legend">
-            <span class="legend-dot" style="background:#0052FF;"></span>CTL
-            <span class="legend-dot" style="background:#FF5E00;"></span>ATL
+            <span class="legend-dot" style="background:#2563EB;"></span>CTL
+            <span class="legend-dot" style="background:#FF6B00;"></span>ATL
             <span class="legend-dot" style="background:#10B981;"></span>TSB
           </div>
         </div>
@@ -2463,17 +2501,23 @@
     <div class="version-footer-content">
       <div class="version-left">
         <div class="brand-logo-ring" style="width:32px;height:32px;">
-          <svg class="brand-logo-svg" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect width="36" height="36" rx="10" fill="url(#veloBrandGrad)"/>
-            <path d="M20.5 6L11.5 19H17.5L15.5 30L24.5 17H18.5L20.5 6Z" fill="#FFFFFF"/>
+          <svg class="brand-logo-svg" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="64" cy="64" r="46" fill="var(--brand-wheel-disc, #FFFFFF)" fill-opacity="0.96"/>
+            <circle cx="64" cy="64" r="46" stroke="var(--brand-tire-stroke, #0F172A)" stroke-width="7"/>
+            <circle cx="64" cy="64" r="40.5" stroke="url(#psNavRimGrad)" stroke-width="3.5"/>
+            <path d="M 103 37 A 49 49 0 0 1 78 111" stroke="#FF6B00" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M 86 11 L 41 68 L 62 68 L 35 117 L 89 56 L 66 56 Z" fill="url(#psNavBoltBlue)"/>
+            <path d="M 86 11 L 41 68 L 54 68 L 35 117 L 60 66 L 47 66 Z" fill="url(#psNavBoltOrange)"/>
+            <circle cx="64" cy="64" r="7.5" fill="#0F172A" stroke="#06B6D4" stroke-width="2.2"/>
+            <circle cx="64" cy="64" r="2.8" fill="#FFFFFF"/>
           </svg>
         </div>
         <div class="version-text-block">
           <div class="version-title">
             <strong>PowerSync</strong>
-            <span class="version-tag" id="footerVersionBadge">v2.7.2</span>
+            <span class="version-tag" id="footerVersionBadge">v3.0.0</span>
             <span class="version-status-dot"></span>
-            <span class="version-status-text">Speed &amp; Summit Edition</span>
+            <span class="version-status-text">Road Wheel v3.0</span>
           </div>
           <div class="version-desc">
             Data-driven training meets human passion. Your personalized AI coach for every pedal stroke.
@@ -2516,10 +2560,10 @@
       <form id="settingsForm" onsubmit="return false;" style="display:contents;">
 
         <!-- Long-Term Fitness Goal & Program (Xert Alternative) -->
-        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(0, 82, 255, 0.25);padding:1rem;border-radius:8px;">
+        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(37, 99, 235, 0.25);padding:1rem;border-radius:8px;">
           <div style="display:flex;align-items:center;gap:0.5rem;">
             <span style="font-size:1.25rem;">🎯</span>
-            <label style="color:#0052FF;font-weight:700;margin:0;">Long-Term Fitness Goal &amp; Program (Xert Alternative)</label>
+            <label style="color:#2563EB;font-weight:700;margin:0;">Long-Term Fitness Goal &amp; Program (Xert Alternative)</label>
           </div>
           <p class="form-hint" style="color:var(--text-secondary);margin-top:0.35rem;font-size:0.8rem;">
             PowerSync structures your macrocycles (Base &rarr; Build &rarr; Peak &rarr; Taper) towards your target power output or event date.
@@ -2545,7 +2589,7 @@
               </select>
             </div>
             <div>
-              <label for="settingProgramTargetFtp" style="font-size:0.82rem;font-weight:600;color:#FF5E00;margin-bottom:0.35rem;display:block;">Target FTP (Watts)</label>
+              <label for="settingProgramTargetFtp" style="font-size:0.82rem;font-weight:600;color:#FF6B00;margin-bottom:0.35rem;display:block;">Target FTP (Watts)</label>
               <input type="number" id="settingProgramTargetFtp" placeholder="265" />
             </div>
             <div>
@@ -2564,10 +2608,10 @@
         </div>
 
         <!-- Athlete Fitness Signature (3-Tier Strain & Xert Equivalent) -->
-        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(255, 94, 0, 0.25);padding:1rem;border-radius:8px;">
+        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(255, 107, 0, 0.25);padding:1rem;border-radius:8px;">
           <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.25rem;">
             <span style="font-size:1.25rem;">⚡</span>
-            <label style="color:#FF5E00;font-weight:700;margin:0;">Athlete Fitness Signature (Xert Equivalent)</label>
+            <label style="color:#FF6B00;font-weight:700;margin:0;">Athlete Fitness Signature (Xert Equivalent)</label>
           </div>
           <p class="form-hint" style="color:var(--text-secondary);margin:0.25rem 0 0.5rem 0;">
             Calibrates your 3-tier physiological strain model (Low, High glycolytic W' depletion, and Peak neuromuscular power).
@@ -2580,7 +2624,7 @@
             <div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;">
                 <label style="font-size:0.82rem;font-weight:600;color:#00C896;margin:0;">Body Weight (lbs)</label>
-                <span id="settingLiveWkgBadge" style="font-size:0.72rem;font-weight:700;color:#0052FF;background:rgba(0,82,255,0.08);padding:0.1rem 0.45rem;border-radius:999px;">3.57 W/kg</span>
+                <span id="settingLiveWkgBadge" style="font-size:0.72rem;font-weight:700;color:#2563EB;background:rgba(37,99,235,0.08);padding:0.1rem 0.45rem;border-radius:999px;">3.57 W/kg</span>
               </div>
               <input type="number" step="0.1" id="settingAthleteWeightLbs" placeholder="154.3" style="width:100%;box-sizing:border-box;" title="Displayed in lbs across the UI; converted to kg automatically for W/kg power references"  aria-label="Athlete weight in pounds" />
             </div>
@@ -2602,9 +2646,9 @@
           </div>
 
           <!-- W' Estimator Collapsible Helper -->
-          <div id="wPrimeEstimatorBox" style="display:none;margin-top:0.75rem;padding:0.85rem;background:#FFFFFF;border:1px solid rgba(0, 82, 255, 0.25);border-radius:8px;">
+          <div id="wPrimeEstimatorBox" style="display:none;margin-top:0.75rem;padding:0.85rem;background:#FFFFFF;border:1px solid rgba(37, 99, 235, 0.25);border-radius:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.45rem;">
-              <span style="font-size:0.8rem;font-weight:700;color:#0052FF;">📐 W' (Anaerobic Capacity) Estimator</span>
+              <span style="font-size:0.8rem;font-weight:700;color:#2563EB;">📐 W' (Anaerobic Capacity) Estimator</span>
               <button type="button" id="btnCloseWPrimeHelper" style="background:none;border:none;color:var(--text-muted);font-size:0.85rem;cursor:pointer;">✕</button>
             </div>
             <p style="font-size:0.74rem;color:var(--text-secondary);margin:0 0 0.55rem 0;line-height:1.45;">
@@ -2644,7 +2688,7 @@
         </div>
 
         <!-- Google Gemini AI Key -->
-        <div class="form-group" id="settingsGeminiCard" style="background:#F4F7FA;border:1px solid rgba(0, 82, 255, 0.25);padding:1rem;border-radius:8px;">
+        <div class="form-group" id="settingsGeminiCard" style="background:#F4F7FA;border:1px solid rgba(37, 99, 235, 0.25);padding:1rem;border-radius:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
             <div style="display:flex;align-items:center;gap:0.45rem;">
               <span style="font-size:1.15rem;">✨</span>
@@ -2670,11 +2714,11 @@
         </div>
 
         <!-- Persistent Coaching Preferences & Weekly Schedule Engine -->
-        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(0, 82, 255, 0.25);padding:1rem;border-radius:8px;">
+        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(37, 99, 235, 0.25);padding:1rem;border-radius:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.35rem;">
             <div style="display:flex;align-items:center;gap:0.5rem;">
               <span style="font-size:1.25rem;">🎯</span>
-              <label style="color:#0052FF;font-weight:700;margin:0;">Coaching Preferences &amp; Weekly Schedule</label>
+              <label style="color:#2563EB;font-weight:700;margin:0;">Coaching Preferences &amp; Weekly Schedule</label>
             </div>
             <button type="button" id="btnResetCoachingPreferences" class="btn btn-secondary" style="font-size:0.7rem;padding:0.2rem 0.6rem;color:#ef4444;border-color:rgba(239,68,68,0.35);" title="Reset to default preferences">
               ↺ Reset Defaults
@@ -2689,7 +2733,7 @@
             <label style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:0.4rem;">Weekly Target Schedule</label>
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:0.45rem;">
               <div style="background:#FFFFFF;border:1px solid var(--border-color);padding:0.45rem;border-radius:6px;font-size:0.75rem;">
-                <div style="font-weight:700;color:#0052FF;">Mon / Tue / Thu</div>
+                <div style="font-weight:700;color:#2563EB;">Mon / Tue / Thu</div>
                 <div style="color:var(--text-primary);font-weight:600;">35–45 min</div>
                 <div style="font-size:0.68rem;color:var(--text-muted);">Indoor priority / Rest</div>
               </div>
@@ -2704,7 +2748,7 @@
                 <div style="font-size:0.68rem;color:var(--text-muted);">Off the bike recovery</div>
               </div>
               <div style="background:#FFFFFF;border:1px solid var(--border-color);padding:0.45rem;border-radius:6px;font-size:0.75rem;">
-                <div style="font-weight:700;color:#FF5E00;">Sunday</div>
+                <div style="font-weight:700;color:#FF6B00;">Sunday</div>
                 <div style="color:var(--text-primary);font-weight:600;">60–90+ min</div>
                 <div style="font-size:0.68rem;color:var(--text-muted);">Outdoor / Long Indoor</div>
               </div>
@@ -2735,7 +2779,7 @@
             </div>
             <div style="display:flex;gap:0.4rem;">
               <input type="text" id="inputNewDirective" placeholder="Add custom directive (e.g. 'Prefer outdoor hills on Friday')" style="flex:1;font-size:0.78rem;padding:0.4rem 0.6rem;background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;color:var(--text-primary);"  aria-label="Add custom coaching directive" />
-              <button type="button" id="btnAddDirective" class="btn btn-secondary" style="font-size:0.75rem;padding:0.4rem 0.8rem;white-space:nowrap;color:#0052FF;border-color:rgba(0,82,255,0.35);">
+              <button type="button" id="btnAddDirective" class="btn btn-secondary" style="font-size:0.75rem;padding:0.4rem 0.8rem;white-space:nowrap;color:#2563EB;border-color:rgba(37,99,235,0.35);">
                 + Add Directive
               </button>
             </div>
@@ -2743,29 +2787,29 @@
         </div>
 
         <!-- 3-Day Forecast Accuracy Backtest & Model Diagnostics -->
-        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(0, 82, 255, 0.25);padding:1rem;border-radius:8px;">
+        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(37, 99, 235, 0.25);padding:1rem;border-radius:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
             <div style="display:flex;align-items:center;gap:0.5rem;">
               <span style="font-size:1.25rem;">📊</span>
               <div>
-                <label style="color:#0052FF;font-weight:700;margin:0;display:block;">3-Day Forecast Accuracy Backtest</label>
+                <label style="color:#2563EB;font-weight:700;margin:0;display:block;">3-Day Forecast Accuracy Backtest</label>
                 <span style="font-size:0.75rem;color:var(--text-secondary);">Walk-forward audit of the Calibrated Hybrid WHOOP recovery model against your historical WHOOP &amp; Strava data.</span>
               </div>
             </div>
-            <button type="button" class="btn btn-secondary" id="btnOpenForecastAccuracy" onclick="openForecastAccuracyModal()" style="font-size:0.78rem;padding:0.4rem 0.85rem;color:#0052FF;border-color:rgba(0,82,255,0.35);white-space:nowrap;">
+            <button type="button" class="btn btn-secondary" id="btnOpenForecastAccuracy" onclick="openForecastAccuracyModal()" style="font-size:0.78rem;padding:0.4rem 0.85rem;color:#2563EB;border-color:rgba(37,99,235,0.35);white-space:nowrap;">
               📊 Open Backtest Analyzer
             </button>
           </div>
         </div>
 
         <!-- Base Map Overlays & Google Maps API -->
-        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(0, 82, 255, 0.25);padding:1rem;border-radius:8px;">
+        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(37, 99, 235, 0.25);padding:1rem;border-radius:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <div style="display:flex;align-items:center;gap:0.5rem;">
               <span style="font-size:1.25rem;">🗺️</span>
-              <label style="color:#0052FF;font-weight:700;margin:0;">Route Map Overlays &amp; Google Maps</label>
+              <label style="color:#2563EB;font-weight:700;margin:0;">Route Map Overlays &amp; Google Maps</label>
             </div>
-            <a href="https://console.cloud.google.com/google/maps-apis/overview" target="_blank" style="color:#0052FF;font-size:0.75rem;text-decoration:underline;">Google Cloud Console ↗</a>
+            <a href="https://console.cloud.google.com/google/maps-apis/overview" target="_blank" style="color:#2563EB;font-size:0.75rem;text-decoration:underline;">Google Cloud Console ↗</a>
           </div>
           <p class="form-hint" style="margin-top:0.25rem;color:var(--text-secondary);">
             Course map views use official <b>Google Maps</b> (Roadmap, Satellite Hybrid, and Terrain). Select your default Google Maps layer below:
@@ -2781,11 +2825,11 @@
         </div>
 
         <!-- Strava Integration Card -->
-        <div class="form-group" id="settingsStravaCard" style="background:#F4F7FA;border:1px solid rgba(255, 94, 0, 0.25);padding:1rem;border-radius:8px;">
+        <div class="form-group" id="settingsStravaCard" style="background:#F4F7FA;border:1px solid rgba(255, 107, 0, 0.25);padding:1rem;border-radius:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
             <div style="display:flex;align-items:center;gap:0.5rem;">
               <span style="font-size:1.25rem;">🚴</span>
-              <label style="color:#FF5E00;font-weight:700;margin:0;">Strava Integration</label>
+              <label style="color:#FF6B00;font-weight:700;margin:0;">Strava Integration</label>
             </div>
             <div style="display:flex;align-items:center;gap:0.65rem;">
               <span id="stravaConnStatus" style="font-size:0.8rem;color:var(--text-muted);font-weight:600;">Not connected</span>
@@ -2802,7 +2846,7 @@
             Syncs historical training load, ride GPS tracks, weighted power data, and outdoor route matching.
           </p>
           <div style="margin-top:0.75rem;display:flex;align-items:center;gap:0.75rem;">
-            <a href="/api/auth/strava/login" id="btnConnectStravaOAuth" class="btn btn-secondary" style="font-size:0.8rem;padding:0.45rem 0.9rem;border-color:#FF5E00;color:#FF5E00;text-decoration:none;font-weight:600;">
+            <a href="/api/auth/strava/login" id="btnConnectStravaOAuth" class="btn btn-secondary" style="font-size:0.8rem;padding:0.45rem 0.9rem;border-color:#FF6B00;color:#FF6B00;text-decoration:none;font-weight:600;">
               🔗 Connect Strava
             </a>
             <button type="button" id="btnDisconnectStrava" class="btn btn-secondary" style="font-size:0.75rem;padding:0.35rem 0.7rem;color:#ef4444;border-color:rgba(239,68,68,0.3);display:none;">
@@ -2850,7 +2894,7 @@
               <label style="color:#00C896;font-weight:700;margin:0;">Wyze Smart Scale (Auto-Sync Weight &amp; W/kg)</label>
             </div>
             <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
-              <a href="https://developer-api-console.wyze.com/#/apikey/view" target="_blank" rel="noopener" style="color:#0052FF;font-size:0.75rem;text-decoration:underline;">Wyze API Console ↗</a>
+              <a href="https://developer-api-console.wyze.com/#/apikey/view" target="_blank" rel="noopener" style="color:#2563EB;font-size:0.75rem;text-decoration:underline;">Wyze API Console ↗</a>
               <span id="wyzeConnStatus" style="font-size:0.8rem;color:var(--text-muted);font-weight:600;">Not connected</span>
               <label class="conn-toggle-wrap" title="Enable or disable Wyze Smart Scale connection">
                 <span>Enabled</span>
@@ -2871,7 +2915,7 @@
               <div>
                 <span style="font-weight:700;color:#00C896;" id="wyzeLatestWeightText">-- lbs</span>
                 <span style="color:var(--text-muted);margin:0 0.35rem;">•</span>
-                <span style="font-weight:700;color:#0052FF;" id="wyzeLatestWkgText">-- W/kg</span>
+                <span style="font-weight:700;color:#2563EB;" id="wyzeLatestWkgText">-- W/kg</span>
                 <span id="wyzeLatestCompText" style="color:var(--text-secondary);margin-left:0.4rem;"></span>
               </div>
               <span style="font-size:0.72rem;color:var(--text-muted);" id="wyzeLatestDateText">Last weigh-in: --</span>
@@ -2879,19 +2923,19 @@
           </div>
 
           <!-- Apple ID Sign-In Setup Guide -->
-          <details style="margin-top:0.65rem;background:#FFFFFF;border:1px solid rgba(0,82,255,0.22);border-radius:8px;padding:0.55rem 0.75rem;font-size:0.76rem;color:var(--text-secondary);">
-            <summary style="cursor:pointer;font-weight:700;color:#0052FF;outline:none;">
+          <details style="margin-top:0.65rem;background:#FFFFFF;border:1px solid rgba(37,99,235,0.22);border-radius:8px;padding:0.55rem 0.75rem;font-size:0.76rem;color:var(--text-secondary);">
+            <summary style="cursor:pointer;font-weight:700;color:#2563EB;outline:none;">
               🍎 Log in to Wyze with Apple ID? Follow this 2-step API setup
             </summary>
             <ol style="margin:0.45rem 0 0.2rem 1.1rem;padding:0;line-height:1.5;">
               <li>
-                <b>Set a Wyze API Password on your Apple ID email:</b> Because Apple Sign-In doesn't create a direct Wyze API password by default, open <a href="https://my.wyze.com" target="_blank" rel="noopener" style="color:#0052FF;text-decoration:underline;">my.wyze.com</a> (or the Wyze Developer login page), click <b>Forgot Password</b>, and enter your Apple ID email address. Setting a password enables API access while keeping <b>Sign in with Apple</b> working normally in your Wyze mobile app.
+                <b>Set a Wyze API Password on your Apple ID email:</b> Because Apple Sign-In doesn't create a direct Wyze API password by default, open <a href="https://my.wyze.com" target="_blank" rel="noopener" style="color:#2563EB;text-decoration:underline;">my.wyze.com</a> (or the Wyze Developer login page), click <b>Forgot Password</b>, and enter your Apple ID email address. Setting a password enables API access while keeping <b>Sign in with Apple</b> working normally in your Wyze mobile app.
                 <div style="font-size:0.71rem;color:var(--text-muted);margin-top:0.15rem;">
                   <i>Tip: If you used Apple's "Hide My Email", check <b>iOS Settings &rarr; [Your Name] &rarr; iCloud &rarr; Hide My Email &rarr; Wyze</b> to see the <code>@privaterelay.appleid.com</code> address Wyze has on file.</i>
                 </div>
               </li>
               <li style="margin-top:0.35rem;">
-                <b>Create a Wyze Developer API Key:</b> Sign in at <a href="https://developer-api-console.wyze.com/#/apikey/view" target="_blank" rel="noopener" style="color:#0052FF;text-decoration:underline;">developer-api-console.wyze.com</a> and click <b>Create API Key</b> to copy your <b>Key ID</b> and <b>API Key</b> below.
+                <b>Create a Wyze Developer API Key:</b> Sign in at <a href="https://developer-api-console.wyze.com/#/apikey/view" target="_blank" rel="noopener" style="color:#2563EB;text-decoration:underline;">developer-api-console.wyze.com</a> and click <b>Create API Key</b> to copy your <b>Key ID</b> and <b>API Key</b> below.
               </li>
             </ol>
           </details>
@@ -2925,7 +2969,7 @@
             <button type="button" id="btnConnectWyze" class="btn btn-secondary" style="font-size:0.8rem;padding:0.45rem 0.9rem;border-color:#00C896;color:#00C896;font-weight:600;">
               🔗 Connect &amp; Sync Wyze Scale
             </button>
-            <button type="button" id="btnSyncWyzeScale" class="btn btn-secondary" style="font-size:0.78rem;padding:0.4rem 0.8rem;border-color:#0052FF;color:#0052FF;font-weight:600;display:none;">
+            <button type="button" id="btnSyncWyzeScale" class="btn btn-secondary" style="font-size:0.78rem;padding:0.4rem 0.8rem;border-color:#2563EB;color:#2563EB;font-weight:600;display:none;">
               🔄 Sync Scale Now
             </button>
             <button type="button" id="btnDisconnectWyze" class="btn btn-secondary" style="font-size:0.75rem;padding:0.35rem 0.7rem;color:#ef4444;border-color:rgba(239,68,68,0.3);display:none;">
@@ -2987,8 +3031,8 @@
               </div>
             </div>
 
-            <details style="margin-top:0.65rem;background:#F8FAFC;border:1px solid rgba(0,82,255,0.18);border-radius:6px;padding:0.55rem 0.75rem;font-size:0.76rem;color:var(--text-secondary);">
-              <summary style="cursor:pointer;font-weight:700;color:#0052FF;outline:none;">
+            <details style="margin-top:0.65rem;background:#F8FAFC;border:1px solid rgba(37,99,235,0.18);border-radius:6px;padding:0.55rem 0.75rem;font-size:0.76rem;color:var(--text-secondary);">
+              <summary style="cursor:pointer;font-weight:700;color:#2563EB;outline:none;">
                 📱 Setup Guide: How to Auto-Export &amp; Push from iPhone
               </summary>
               <div style="margin-top:0.5rem;line-height:1.5;">
@@ -3063,14 +3107,14 @@
         </div>
 
         <!-- Zwift & Intervals.icu Cloud Bridge Card -->
-        <div class="form-group" id="settingsZwiftCard" style="background:#F4F7FA;border:1px solid rgba(255, 94, 0, 0.25);padding:1rem;border-radius:8px;">
+        <div class="form-group" id="settingsZwiftCard" style="background:#F4F7FA;border:1px solid rgba(255, 107, 0, 0.25);padding:1rem;border-radius:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
             <div style="display:flex;align-items:center;gap:0.5rem;">
               <span style="font-size:1.25rem;">📺</span>
-              <label style="color:#FF5E00;font-weight:700;margin:0;">Zwift Direct Sync (Intervals.icu Bridge)</label>
+              <label style="color:#FF6B00;font-weight:700;margin:0;">Zwift Direct Sync (Intervals.icu Bridge)</label>
             </div>
             <div style="display:flex;align-items:center;gap:0.65rem;flex-wrap:wrap;">
-              <a href="https://intervals.icu/settings" target="_blank" style="color:#FF5E00;font-size:0.75rem;text-decoration:underline;">Developer Settings ↗</a>
+              <a href="https://intervals.icu/settings" target="_blank" style="color:#FF6B00;font-size:0.75rem;text-decoration:underline;">Developer Settings ↗</a>
               <span id="intervalsConnStatus" style="font-size:0.8rem;color:var(--text-muted);font-weight:600;">Not configured</span>
               <label class="conn-toggle-wrap" title="Enable or disable Zwift Direct Sync connection">
                 <span>Enabled</span>
@@ -3100,11 +3144,11 @@
         </div>
 
         <!-- Primary Athlete Ownership Lock Card -->
-        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(0, 82, 255, 0.25);padding:1rem;border-radius:8px;">
+        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(37, 99, 235, 0.25);padding:1rem;border-radius:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <div style="display:flex;align-items:center;gap:0.5rem;">
               <span style="font-size:1.25rem;">👑</span>
-              <label style="color:#0052FF;font-weight:700;margin:0;">Exclusive Primary Athlete Lock</label>
+              <label style="color:#2563EB;font-weight:700;margin:0;">Exclusive Primary Athlete Lock</label>
             </div>
             <span id="ownerLockStatusPill" style="font-size:0.75rem;padding:0.15rem 0.5rem;border-radius:12px;background:rgba(0,200,150,0.12);color:#00C896;font-weight:600;">Lock Active</span>
           </div>
@@ -3113,7 +3157,7 @@
           </p>
           <div style="display:flex;gap:0.6rem;margin-top:0.65rem;">
             <input type="email" id="settingPrimaryOwnerEmail" placeholder="e.g. your.email@domain.com" style="flex:1;font-size:0.85rem;"  aria-label="e.g. your.email@domain.com" />
-            <button type="button" class="btn btn-primary" id="btnSaveOwnerLock" style="font-size:0.8rem;white-space:nowrap;padding:0.45rem 0.85rem;background:#0052FF;border:none;">
+            <button type="button" class="btn btn-primary" id="btnSaveOwnerLock" style="font-size:0.8rem;white-space:nowrap;padding:0.45rem 0.85rem;background:#2563EB;border:none;">
               🔒 Set Owner
             </button>
           </div>
@@ -3123,11 +3167,11 @@
         </div>
 
         <!-- Google Sign-In & Multi-User Setup Card -->
-        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(0, 82, 255, 0.25);padding:1rem;border-radius:8px;">
+        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(37, 99, 235, 0.25);padding:1rem;border-radius:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <div style="display:flex;align-items:center;gap:0.5rem;">
               <span style="font-size:1.25rem;">🔐</span>
-              <label style="color:#0052FF;font-weight:700;margin:0;">Google Sign-In &amp; Multi-User Engine</label>
+              <label style="color:#2563EB;font-weight:700;margin:0;">Google Sign-In &amp; Multi-User Engine</label>
             </div>
             <span id="googleOauthStatusPill" style="font-size:0.8rem;color:#00C896;font-weight:600;">OIDC Ready</span>
           </div>
@@ -3145,7 +3189,7 @@
             </div>
           </div>
           <div style="margin-top:0.6rem;font-size:0.75rem;color:var(--text-muted);background:#FFFFFF;border:1px solid var(--border-color);padding:0.4rem 0.6rem;border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;">
-            <span style="word-break:break-all;">Authorized Redirect URI: <code id="googleRedirectUriText" style="color:#0052FF;">/api/auth/google/callback</code></span>
+            <span style="word-break:break-all;">Authorized Redirect URI: <code id="googleRedirectUriText" style="color:#2563EB;">/api/auth/google/callback</code></span>
             <button type="button" class="btn btn-secondary" id="btnCopyGoogleRedirect" style="font-size:0.7rem;padding:0.2rem 0.5rem;">Copy</button>
           </div>
         </div>
@@ -3203,17 +3247,17 @@
         <!-- Logged-in Profile Card (Shown when logged in) -->
         <div id="authProfileCard" style="background:#F4F7FA;border:1px solid var(--border-color);border-radius:12px;padding:1.25rem;display:none;flex-direction:column;gap:1rem;">
           <div style="display:flex;align-items:center;gap:1rem;">
-            <div id="authProfileAvatar" style="width:48px;height:48px;border-radius:50%;background:rgba(0,82,255,0.12);border:2px solid #0052FF;display:flex;align-items:center;justify-content:center;font-size:1.2rem;font-weight:700;color:#0052FF;overflow:hidden;">
+            <div id="authProfileAvatar" style="width:48px;height:48px;border-radius:50%;background:rgba(37,99,235,0.12);border:2px solid #2563EB;display:flex;align-items:center;justify-content:center;font-size:1.2rem;font-weight:700;color:#2563EB;overflow:hidden;">
               👤
             </div>
             <div style="overflow:hidden;">
               <div id="authProfileName" style="font-weight:700;font-size:1.05rem;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Athlete</div>
               <div id="authProfileEmail" style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">athlete@example.com</div>
-              <div id="authProfileBadge" style="font-size:0.72rem;color:#0052FF;margin-top:0.2rem;">🔒 Private Isolated Athlete Database</div>
+              <div id="authProfileBadge" style="font-size:0.72rem;color:#2563EB;margin-top:0.2rem;">🔒 Private Isolated Athlete Database</div>
             </div>
           </div>
           <div style="display:flex;gap:0.75rem;margin-top:0.25rem;">
-            <button type="button" class="btn btn-secondary" id="btnClaimDefaultData" style="flex:1;border-color:rgba(0,82,255,0.35);color:#0052FF;font-size:0.8rem;" title="Import settings, FTP, Intervals credentials, and coaching directives from default athlete">
+            <button type="button" class="btn btn-secondary" id="btnClaimDefaultData" style="flex:1;border-color:rgba(37,99,235,0.35);color:#2563EB;font-size:0.8rem;" title="Import settings, FTP, Intervals credentials, and coaching directives from default athlete">
               📥 Import Default Settings &amp; Directives
             </button>
             <button type="button" class="btn btn-secondary" id="btnSignOut" style="border-color:rgba(239,68,68,0.4);color:#ef4444;font-size:0.8rem;">
@@ -3228,7 +3272,7 @@
             <div style="font-weight:700;font-size:0.92rem;color:var(--text-primary);display:flex;align-items:center;gap:0.4rem;">
               <span>✉️</span> Sign In with Email
             </div>
-            <span style="font-size:0.7rem;color:#0052FF;background:rgba(0,82,255,0.08);padding:0.15rem 0.5rem;border-radius:12px;border:1px solid rgba(0,82,255,0.25);">Instant &amp; Isolated</span>
+            <span style="font-size:0.7rem;color:#2563EB;background:rgba(37,99,235,0.08);padding:0.15rem 0.5rem;border-radius:12px;border:1px solid rgba(37,99,235,0.25);">Instant &amp; Isolated</span>
           </div>
           <p style="font-size:0.75rem;color:var(--text-muted);margin:0;line-height:1.4;">
             Enter your email to log in or create an isolated athlete profile. No third-party accounts or passwords required.
@@ -3246,7 +3290,7 @@
               <input type="checkbox" id="chkClaimPrimary" checked style="margin-top:0.15rem;" />
               <span>Link as Account Owner (keep my saved Intervals.icu credentials <code>i748824</code> and coaching directives)</span>
             </label>
-            <button type="submit" id="btnEmailLoginSubmit" class="btn btn-primary" style="margin-top:0.35rem;padding:0.65rem;font-weight:700;font-size:0.88rem;display:flex;align-items:center;justify-content:center;gap:0.4rem;background:linear-gradient(135deg, #0052FF, #FF5E00);border:none;border-radius:6px;color:#fff;cursor:pointer;">
+            <button type="submit" id="btnEmailLoginSubmit" class="btn btn-primary" style="margin-top:0.35rem;padding:0.65rem;font-weight:700;font-size:0.88rem;display:flex;align-items:center;justify-content:center;gap:0.4rem;background:linear-gradient(135deg, #2563EB, #FF6B00);border:none;border-radius:6px;color:#fff;cursor:pointer;">
               ⚡ Continue with Email
             </button>
           </form>
@@ -3259,7 +3303,7 @@
             <span style="font-size:0.7rem;color:#00C896;font-weight:600;">Data Isolated</span>
           </div>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-            <button type="button" id="btnPrimaryAthleteLogin" class="btn btn-secondary" style="flex:1;min-width:140px;border-color:rgba(0,82,255,0.45);color:#0052FF;font-size:0.78rem;padding:0.45rem 0.65rem;" title="Sign in as Primary Owner">
+            <button type="button" id="btnPrimaryAthleteLogin" class="btn btn-secondary" style="flex:1;min-width:140px;border-color:rgba(37,99,235,0.45);color:#2563EB;font-size:0.78rem;padding:0.45rem 0.65rem;" title="Sign in as Primary Owner">
               ⭐ Primary Owner (Adam)
             </button>
             <button type="button" class="btn btn-secondary btn-dev-switch" data-email="coach.alex@powersync.app" data-name="Coach Alex" style="font-size:0.75rem;padding:0.45rem 0.65rem;">
@@ -3274,7 +3318,7 @@
         <!-- Optional Google Sign-In (Unobtrusive) -->
         <div id="authGoogleCard" style="border-top:1px solid var(--border-color);padding-top:0.85rem;display:flex;flex-direction:column;gap:0.5rem;">
           <div style="font-size:0.75rem;color:#64748b;text-align:center;">Optional: Sign in with Google Account</div>
-          <a href="/api/auth/google/login" id="btnGoogleSignIn" style="display:flex;align-items:center;justify-content:center;gap:0.75rem;background:#ffffff;color:#111625;font-weight:600;font-size:0.85rem;padding:0.55rem 1rem;border-radius:8px;border:1px solid var(--border-color);text-decoration:none;box-shadow:0 2px 6px rgba(17,22,37,0.06);transition:all 0.2s ease;">
+          <a href="/api/auth/google/login" id="btnGoogleSignIn" style="display:flex;align-items:center;justify-content:center;gap:0.75rem;background:#ffffff;color:#0F172A;font-weight:600;font-size:0.85rem;padding:0.55rem 1rem;border-radius:8px;border:1px solid var(--border-color);text-decoration:none;box-shadow:0 2px 6px rgba(15,23,42,0.06);transition:all 0.2s ease;">
             <svg width="16" height="16" viewBox="0 0 48 48">
               <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
               <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -3321,7 +3365,7 @@
         </p>
 
         <!-- Natural Language Quick-Describe Bar -->
-        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(0,82,255,0.25);padding:0.85rem;border-radius:8px;">
+        <div class="form-group" style="background:#F4F7FA;border:1px solid rgba(37,99,235,0.25);padding:0.85rem;border-radius:8px;">
           <label for="inputPlanDescribe" style="color:var(--accent-cyan);font-weight:700;">Describe Your Planned Ride</label>
           <div style="display:flex;gap:0.5rem;margin-top:0.35rem;">
             <input type="text" id="inputPlanDescribe" placeholder="e.g. 'a 50 mile ride on Sunday with 3,000 ft climbing' or 'hard 45mi Saturday group ride'" style="flex:1;" />
@@ -3446,9 +3490,9 @@
         </div>
 
         <!-- Whoop Recovery & Trailing Load Context Banner -->
-        <div style="background:rgba(0,82,255,0.06);border:1px solid rgba(0,82,255,0.2);border-radius:8px;padding:0.75rem 0.85rem;">
+        <div style="background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.2);border-radius:8px;padding:0.75rem 0.85rem;">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.3rem;">
-            <div style="font-size:0.78rem;font-weight:700;color:#0052FF;display:flex;align-items:center;gap:0.35rem;">
+            <div style="font-size:0.78rem;font-weight:700;color:#2563EB;display:flex;align-items:center;gap:0.35rem;">
               <span>🧬</span> Physiological Readiness &amp; Trailing Load
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:0.35rem;max-width:100%;" id="modalReplaceRecoveryPills">
@@ -3486,7 +3530,7 @@
 
         <div style="display:flex;justify-content:flex-end;gap:0.75rem;margin-top:0.5rem;">
           <button class="btn btn-secondary" id="btnCancelReplaceRide">Cancel</button>
-          <button class="btn btn-primary" id="btnSubmitReplaceRide" style="background:linear-gradient(135deg, #00C896, #0052FF);">
+          <button class="btn btn-primary" id="btnSubmitReplaceRide" style="background:linear-gradient(135deg, #00C896, #2563EB);">
             🥪 Replace Ride &amp; Generate Fueling Plan
           </button>
         </div>
@@ -3531,11 +3575,11 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(100px, 1fr));gap:0.5rem;margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid var(--border-color);">
             <div style="background:#FFFFFF;padding:0.5rem 0.6rem;border-radius:6px;border:1px solid var(--border-color);">
               <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;">Duration</div>
-              <div id="forecastModalDur" style="font-size:1.05rem;font-weight:800;color:#0052FF;margin-top:0.1rem;font-family:var(--font-display);">45 min</div>
+              <div id="forecastModalDur" style="font-size:1.05rem;font-weight:800;color:#2563EB;margin-top:0.1rem;font-family:var(--font-display);">45 min</div>
             </div>
             <div style="background:#FFFFFF;padding:0.5rem 0.6rem;border-radius:6px;border:1px solid var(--border-color);">
               <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;">Target Strain</div>
-              <div id="forecastModalXss" style="font-size:1.05rem;font-weight:800;color:#FF5E00;margin-top:0.1rem;font-family:var(--font-display);">~50 XSS</div>
+              <div id="forecastModalXss" style="font-size:1.05rem;font-weight:800;color:#FF6B00;margin-top:0.1rem;font-family:var(--font-display);">~50 XSS</div>
             </div>
             <div style="background:#FFFFFF;padding:0.5rem 0.6rem;border-radius:6px;border:1px solid var(--border-color);">
               <div style="font-size:0.68rem;color:var(--text-muted);text-transform:uppercase;font-weight:600;">Target TSS</div>
@@ -3574,7 +3618,7 @@
         </div>
 
         <!-- AI Coach Rationale & Sports-Science Context -->
-        <div style="background:#F4F7FA;border:1px solid rgba(0, 82, 255, 0.25);padding:0.85rem;border-radius:8px;">
+        <div style="background:#F4F7FA;border:1px solid rgba(37, 99, 235, 0.25);padding:0.85rem;border-radius:8px;">
           <div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.35rem;">
             <span style="font-size:1.05rem;">🧠</span>
             <div style="font-size:0.8rem;font-weight:700;color:var(--accent-cyan);">Directeur Sportive Prescription &amp; Alignment</div>
@@ -3588,7 +3632,7 @@
             <button type="button" class="btn btn-zwift" id="btnForecastPushZwift" style="font-size:0.8rem;padding:0.45rem 0.95rem;">
               🚀 Push to Zwift for This Day
             </button>
-            <button type="button" class="btn btn-secondary" id="btnForecastDiscussCoach" style="font-size:0.8rem;padding:0.45rem 0.85rem;color:var(--accent-cyan);border-color:rgba(0,82,255,0.35);">
+            <button type="button" class="btn btn-secondary" id="btnForecastDiscussCoach" style="font-size:0.8rem;padding:0.45rem 0.85rem;color:var(--accent-cyan);border-color:rgba(37,99,235,0.35);">
               💬 Edit in Coach Chat
             </button>
           </div>
@@ -3628,7 +3672,7 @@
             <span id="backtestCoverageBadge" style="font-size:0.73rem;color:var(--text-muted);font-weight:600;">Loading history...</span>
           </div>
           <div style="display:flex;align-items:center;gap:0.5rem;">
-            <button type="button" class="btn btn-secondary" id="btnSyncWhoopBacktest" onclick="loadForecastAccuracyBacktest(true)" style="font-size:0.75rem;padding:0.32rem 0.7rem;color:var(--accent-cyan);border-color:rgba(0,82,255,0.35);">
+            <button type="button" class="btn btn-secondary" id="btnSyncWhoopBacktest" onclick="loadForecastAccuracyBacktest(true)" style="font-size:0.75rem;padding:0.32rem 0.7rem;color:var(--accent-cyan);border-color:rgba(37,99,235,0.35);">
               🔄 Sync WHOOP History
             </button>
           </div>
@@ -3685,7 +3729,7 @@
     <div class="coach-telemetry-ribbon" id="coachTelemetryRibbon">
       <span class="telemetry-chip chip-recovery" id="chatChipRecovery">🧬 Whoop: --%</span>
       <span class="telemetry-chip chip-ftp" id="chatChipFtp">⚡ FTP: 250W</span>
-      <span class="telemetry-chip" id="chatChipWPrime" style="border-color:rgba(0,82,255,0.35);color:#0052FF;">🔋 W': 20kJ</span>
+      <span class="telemetry-chip" id="chatChipWPrime" style="border-color:rgba(37,99,235,0.35);color:#2563EB;">🔋 W': 20kJ</span>
       <span class="telemetry-chip chip-strain" id="chatChipStrain">🔥 7D Strain: --</span>
       <span class="telemetry-chip chip-workout" id="chatChipWorkout">🎯 Prescription: --</span>
     </div>
@@ -3731,6 +3775,6 @@
 
   <!-- Leaflet Interactive Map (deferred for non-blocking initial paint) -->
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script defer src="/static/js/app.js?v=183"></script>
+  <script defer src="/static/js/app.js?v=184"></script>
 </body>
 </html>

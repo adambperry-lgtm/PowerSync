@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="psRimGrad" x1="18" y1="18" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="psBoltBlue" x1="40" y1="14" x2="88" y2="114" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="50%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="psBoltOrange" x1="34" y1="20" x2="82" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF8A00"/>
+      <stop offset="100%" stop-color="#FF6B00"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Crisp white/light wheel interior disc for contrast at 16x16 and 32x32 -->
+  <circle cx="64" cy="64" r="46" fill="#FFFFFF" fill-opacity="0.96"/>
+
+  <!-- Subtle radial spokes -->
+  <g stroke="#2563EB" stroke-opacity="0.32" stroke-width="2" stroke-linecap="round">
+    <line x1="64" y1="20" x2="64" y2="108"/>
+    <line x1="20" y1="64" x2="108" y2="64"/>
+    <line x1="33" y1="33" x2="95" y2="95"/>
+    <line x1="95" y1="33" x2="33" y2="95"/>
+    <line x1="47" y1="23" x2="81" y2="105"/>
+    <line x1="81" y1="23" x2="47" y2="105"/>
+    <line x1="23" y1="47" x2="105" y2="81"/>
+    <line x1="23" y1="81" x2="105" y2="47"/>
+  </g>
+
+  <!-- Outer road tire (#0F172A) & inner electric blue rim (#2563EB / #06B6D4) -->
+  <circle cx="64" cy="64" r="46" stroke="#0F172A" stroke-width="7"/>
+  <circle cx="64" cy="64" r="40.5" stroke="url(#psRimGrad)" stroke-width="3.5"/>
+
+  <!-- Dynamic Orange Speed Arc -->
+  <path d="M 103 37 A 49 49 0 0 1 78 111" stroke="#FF6B00" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M 24 91 A 49 49 0 0 1 20 44" stroke="#06B6D4" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Diagonal Lightning Bolt cutting through wheel -->
+  <path d="M 86 11 L 41 68 L 62 68 L 35 117 L 89 56 L 66 56 Z" fill="#0F172A" stroke="#FFFFFF" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M 86 11 L 41 68 L 62 68 L 35 117 L 89 56 L 66 56 Z" fill="url(#psBoltBlue)"/>
+  <!-- Orange bevel highlight on bolt -->
+  <path d="M 86 11 L 41 68 L 54 68 L 35 117 L 60 66 L 47 66 Z" fill="url(#psBoltOrange)"/>
+
+  <!-- Center Hub Axle -->
+  <circle cx="64" cy="64" r="7.5" fill="#0F172A" stroke="#06B6D4" stroke-width="2.2"/>
+  <circle cx="64" cy="64" r="2.8" fill="#FFFFFF"/>
+</svg>
