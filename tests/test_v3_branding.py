@@ -18,7 +18,7 @@ def test_version_endpoint_is_v3():
 def test_v3_static_brand_assets_exist():
     img_dir = pathlib.Path("app/static/img")
     for fname in [
-        "favicon.svg",
+        "logo.png",
         "favicon-16x16.png",
         "favicon-32x32.png",
         "apple-touch-icon.png",
@@ -33,7 +33,8 @@ def test_index_html_v3_branding_and_palette():
     html = pathlib.Path("app/static/index.html").read_text(encoding="utf-8")
     assert "<title>PowerSync | AI Cycling Coach</title>" in html
     assert "PERSONALIZED AI CYCLING DS" in html
-    assert "/static/img/favicon.svg" in html
+    assert "/static/img/logo.png" in html
+    assert "/static/img/favicon-32x32.png" in html
     assert "/static/img/apple-touch-icon.png" in html
     assert "/static/manifest.webmanifest" in html
     assert 'id="btnThemeToggle"' not in html

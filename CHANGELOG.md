@@ -3,6 +3,11 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.0.5] - 2026-12-08
+### Changed
+- **Unified Squircle Road Wheel Logo & Favicons**:
+  - Replaced custom SVG favicons and navbar/footer SVGs with the unified Road Wheel squircle artwork across [`logo.png`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/img/logo.png), `favicon-16x16.png`, `favicon-32x32.png`, `apple-touch-icon.png` (180×180), `icon-192.png`, `icon-512.png`, [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html), and [`PowerSync.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/PowerSync.html).
+
 ## [3.0.4] - 2026-12-08
 ### Fixed
 - **Crisp `PowerSync` Wordmark & Single-Line iOS Header**:

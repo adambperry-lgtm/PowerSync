@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.0.4",
-        "release_name": "Crisp PowerSync Wordmark & Single-Line iOS Header",
+        "version": "3.0.5",
+        "release_name": "Unified Road Wheel Squircle Logo & Favicons",
         "build_date": "2026-12-08",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.0.5",
+                "date": "2026-12-08",
+                "title": "Unified Road Wheel Squircle Logo & Favicons",
+                "items": [
+                    "Unified Brand Iconography: Replaced custom SVG favicons and header/footer icons with the unified squircle Road Wheel + Lightning Bolt artwork across logo.png, favicon-16x16.png, favicon-32x32.png, apple-touch-icon.png (180x180), icon-192.png, and icon-512.png."
+                ]
+            },
             {
                 "version": "v3.0.4",
                 "date": "2026-12-08",
