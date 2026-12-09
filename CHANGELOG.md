@@ -3,6 +3,12 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.2.3] - 2026-12-09
+### Fixed
+- **True Full-Screen Workout Library & Customizer Panes (No Empty Collapse Bars)**:
+  - Removed the redundant expand/collapse bars (`#btnToggleArchiveLibrary`, `#btnToggleArchiveEditor`) and `setupCollapsibleTile` hooks from `#cardWorkoutArchive` and `#archiveEditorPanel` in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html#L1954-L2080) and [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L11997-L12000) (`app.js?v=190`, `style.css?v=85`).
+  - Set `.archive-workspace-grid` to `display: block; width: 100%;` and hid `#archiveEditorPanel` by default (`display: none; width: 100%;`) while calling `setArchiveWorkspacePane("library")` on init, ensuring **Library & Archive** and **AI Generator & Customizer** each render at full screen when selected.
+
 ## [3.2.2] - 2026-12-09
 ### Fixed
 - **Schedule as Today's Workout Refresh**:

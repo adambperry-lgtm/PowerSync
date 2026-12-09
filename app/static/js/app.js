@@ -10288,29 +10288,6 @@ function initAllCollapsibleTiles() {
     storageKey: "athleteCardCollapsed"
   });
 
-  archiveLibraryCollapsible = setupCollapsibleTile({
-    cardId: "cardWorkoutArchive",
-    headerId: "archiveLibraryHeader",
-    toggleBtnId: "btnToggleArchiveLibrary",
-    toggleIconId: "archiveLibraryToggleIcon",
-    toggleTextId: "archiveLibraryToggleText",
-    storageKey: "archiveLibraryCollapsed"
-  });
-
-  archiveEditorCollapsible = setupCollapsibleTile({
-    cardId: "archiveEditorPanel",
-    headerId: "archiveEditorHeader",
-    toggleBtnId: "btnToggleArchiveEditor",
-    toggleIconId: "archiveEditorToggleIcon",
-    toggleTextId: "archiveEditorToggleText",
-    storageKey: "archiveEditorCollapsed",
-    onToggle: (collapsed) => {
-      if (!collapsed && typeof drawArchiveEditorCanvas === "function") {
-        requestAnimationFrame(() => drawArchiveEditorCanvas());
-      }
-    }
-  });
-
   // Jump link to full debrief auto-expands debrief tile if collapsed
   const coachJumpLink = document.getElementById("coachCardJumpLink");
   if (coachJumpLink) {
@@ -12020,6 +11997,7 @@ async function scheduleArchiveWorkoutToday() {
 function initWorkoutArchive() {
   if (archiveState.initialized) return;
   archiveState.initialized = true;
+  setArchiveWorkspacePane("library");
 
   const searchEl = document.getElementById("archiveSearchInput");
   searchEl?.addEventListener("input", () => {

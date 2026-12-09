@@ -18,7 +18,7 @@
     document.documentElement.setAttribute("data-theme", "light");
     document.documentElement.setAttribute("data-theme-mode", "light");
   </script>
-  <link rel="stylesheet" href="/static/css/style.css?v=84">
+  <link rel="stylesheet" href="/static/css/style.css?v=85">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
   <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=32">
@@ -1952,11 +1952,11 @@
     </div>
 
     <!-- Workspace Panes (Toggled Full-Screen via Pill Menu) -->
-    <div class="archive-workspace-grid" style="margin-top:0;">
+    <div class="archive-workspace-grid" style="display:block;width:100%;margin-top:0;">
       <!-- Pane 1: Workout Library & Archive Panel -->
-      <section class="card collapsible-tile" id="cardWorkoutArchive" style="margin-top:0;">
-        <div class="card-header collapsible-tile-header has-actions" id="archiveLibraryHeader" role="button" tabindex="0" title="Click to collapse or expand Workout Library" aria-expanded="true">
-          <div class="collapsible-header-main">
+      <section class="card" id="cardWorkoutArchive" style="margin-top:0;width:100%;">
+        <div class="card-header has-actions" id="archiveLibraryHeader">
+          <div class="collapsible-header-main" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
             <div class="card-header-left">
               <span class="card-header-icon">📚</span>
               <div>
@@ -1964,24 +1964,20 @@
                   <span class="card-title">Workout Library</span>
                   <span class="tag tag-focus" id="archiveCountBadge" style="background:rgba(37,99,235,0.1);color:var(--accent-cyan);border:1px solid rgba(37,99,235,0.28);font-weight:700;">19 Library + Saved</span>
                 </div>
-                <div class="card-subtitle collapsible-tile-subtitle" style="font-size:0.76rem;color:var(--text-muted);margin-top:0.15rem;">
+                <div class="card-subtitle" style="font-size:0.76rem;color:var(--text-muted);margin-top:0.15rem;">
                   Browse saved workouts &amp; Coach archetypes, generate with AI, fine-tune intervals, and schedule or push to Zwift.
                 </div>
               </div>
             </div>
-            <div class="collapsible-header-actions card-header-actions">
+            <div class="card-header-actions">
               <button type="button" class="btn btn-primary" id="btnArchiveNewWorkout" style="padding:0.38rem 0.78rem;font-size:0.78rem;font-weight:700;">
                 + New Custom
               </button>
             </div>
           </div>
-          <button class="btn btn-secondary btn-stage-collapse" id="btnToggleArchiveLibrary" type="button" aria-label="Collapse or expand workout archive &amp; library">
-            <span id="archiveLibraryToggleIcon">▲</span>
-            <span id="archiveLibraryToggleText">Collapse</span>
-          </button>
         </div>
 
-        <div class="collapsible-tile-body" id="archiveLibraryBody">
+        <div id="archiveLibraryBody">
           <!-- Indoor Workouts vs Outdoor Routes Pill Toggle -->
           <div class="archive-mode-toggle" id="archiveModeToggle" role="tablist" aria-label="Archive mode">
             <button type="button" class="archive-mode-btn active" data-mode="indoor" role="tab" aria-selected="true">🏋️ Indoor Workouts</button>
@@ -2064,25 +2060,19 @@
         </div>
       </section>
 
-      <!-- Right: Interactive Workout Editor & Zwift / Garmin Sender -->
-      <aside class="card collapsible-tile archive-editor-panel" id="archiveEditorPanel">
-        <div class="card-header collapsible-tile-header" id="archiveEditorHeader" role="button" tabindex="0" title="Click to collapse or expand Workout Customizer" aria-expanded="true" style="padding-bottom:0.65rem;border-bottom:1px solid var(--border-color);">
+      <!-- Pane 2: Interactive AI Generator & Workout Customizer -->
+      <aside class="card archive-editor-panel" id="archiveEditorPanel" style="display:none;width:100%;">
+        <div class="card-header" id="archiveEditorHeader" style="padding-bottom:0.65rem;border-bottom:1px solid var(--border-color);">
           <div class="card-header-left">
             <span class="card-header-icon" id="archiveEditorIcon">🛠️</span>
             <div>
               <span class="card-title" id="archiveEditorHeading">Workout Customizer</span>
-              <div class="collapsible-tile-subtitle" style="font-size:0.72rem;color:var(--text-muted);" id="archiveEditorSourceLabel">Select any workout to edit or create a custom session</div>
+              <div style="font-size:0.72rem;color:var(--text-muted);" id="archiveEditorSourceLabel">Select any workout to edit or create a custom session</div>
             </div>
-          </div>
-          <div class="card-header-actions">
-            <button class="btn btn-secondary btn-stage-collapse" id="btnToggleArchiveEditor" type="button" aria-label="Collapse or expand workout customizer">
-              <span id="archiveEditorToggleIcon">▲</span>
-              <span id="archiveEditorToggleText">Collapse</span>
-            </button>
           </div>
         </div>
 
-        <div class="collapsible-tile-body archive-editor-body" id="archiveEditorBody" style="padding-top:0.85rem;display:flex;flex-direction:column;gap:0.85rem;">
+        <div class="archive-editor-body" id="archiveEditorBody" style="padding-top:0.85rem;display:flex;flex-direction:column;gap:0.85rem;">
           <!-- AI Prompt Workout Generator -->
           <form id="archiveAiGenForm" aria-label="AI Workout Generator" style="background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.22);border-radius:10px;padding:0.65rem 0.75rem;display:flex;flex-direction:column;gap:0.4rem;">
             <label for="archiveAiPromptInput" style="font-size:0.74rem;font-weight:700;color:var(--accent-cyan);display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
@@ -3749,6 +3739,6 @@
 
   <!-- Leaflet Interactive Map (deferred for non-blocking initial paint) -->
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script defer src="/static/js/app.js?v=189"></script>
+  <script defer src="/static/js/app.js?v=190"></script>
 </body>
 </html>

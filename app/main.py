@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.2.2",
-        "release_name": "Schedule as Today's Workout Refresh Fix",
+        "version": "3.2.3",
+        "release_name": "Full-Screen Workout Library & Customizer Polish",
         "build_date": "2026-12-09",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.2.3",
+                "date": "2026-12-09",
+                "title": "Full-Screen Workout Library & Customizer Polish",
+                "items": [
+                    "Removed Empty Collapse Bars: Removed the redundant Collapse/Expand bars from both the Library & Archive and AI Generator & Customizer headers.",
+                    "True Full-Screen Panes: Switched .archive-workspace-grid to full-width block layout, hid the customizer pane on initial load, and enforced full-screen rendering when toggling between Library & Archive and AI Generator & Customizer."
+                ]
+            },
             {
                 "version": "v3.2.2",
                 "date": "2026-12-09",
