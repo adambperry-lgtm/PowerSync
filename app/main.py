@@ -171,9 +171,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.0.7",
-        "release_name": "Post-Ride Daily Debrief & Outlook Prioritization",
-        "build_date": "2026-12-08",
+        "version": "3.0.8",
+        "release_name": "Gemini Streaming Thought-Signature & Fallback Model Fix",
+        "build_date": "2026-12-09",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -184,6 +184,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.0.8",
+                "date": "2026-12-09",
+                "title": "Gemini Streaming Thought-Signature & Fallback Model Fix",
+                "items": [
+                    "Preserved Thought Signatures in SSE Tool Calls: Updated stream_coach_interaction() in gemini_client.py to capture streamed thought steps and thought_signature deltas so multi-turn stateless function calling succeeds without 400 BadRequestError.",
+                    "Updated Fallback Model Chain: Replaced unavailable gemini-4-argon in FALLBACK_GEMINI_MODELS with gemini-4-neon."
+                ]
+            },
             {
                 "version": "v3.0.7",
                 "date": "2026-12-08",

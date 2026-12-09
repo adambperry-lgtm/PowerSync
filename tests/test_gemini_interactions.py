@@ -200,6 +200,101 @@ class TestGeminiInteractionsStack(unittest.TestCase):
         self.assertIn("event: done", body)
         self.assertIn("Steady Zone 2 spin.", body)
 
+    def test_sse_streaming_preserves_thought_signature_on_tool_calls(self):
+        self.assertNotIn("gemini-4-argon", FALLBACK_GEMINI_MODELS)
+        self.assertIn("gemini-4-neon", FALLBACK_GEMINI_MODELS)
+
+        from app.services.gemini_client import stream_coach_interaction
+
+        calls = []
+
+        def fake_stream_create(**kwargs):
+            calls.append(kwargs)
+            if len(calls) == 1:
+                return iter([
+                    SimpleNamespace(
+                        event_type="step.start",
+                        index=0,
+                        step=SimpleNamespace(type="thought"),
+                    ),
+                    SimpleNamespace(
+                        event_type="step.delta",
+                        index=0,
+                        delta=SimpleNamespace(
+                            type="thought_summary",
+                            content=SimpleNamespace(type="text", text="Checking forecast."),
+                        ),
+                    ),
+                    SimpleNamespace(
+                        event_type="step.delta",
+                        index=0,
+                        delta=SimpleNamespace(
+                            type="thought_signature",
+                            signature="sig_encrypted_thought_123",
+                        ),
+                    ),
+                    SimpleNamespace(
+                        event_type="step.start",
+                        index=1,
+                        step=SimpleNamespace(
+                            type="function_call",
+                            id="fc_1",
+                            name="get_active_spiderweb_goal",
+                            arguments={},
+                        ),
+                    ),
+                    SimpleNamespace(
+                        event_type="step.delta",
+                        index=1,
+                        delta=SimpleNamespace(type="arguments_delta", arguments="{}"),
+                    ),
+                    SimpleNamespace(
+                        event_type="interaction.completed",
+                        interaction=SimpleNamespace(id="int_1", status="requires_action", steps=None),
+                    ),
+                ])
+            return iter([
+                SimpleNamespace(
+                    event_type="step.delta",
+                    index=0,
+                    delta=SimpleNamespace(type="text", text="Your original forecast was 60-Min Endurance."),
+                ),
+                SimpleNamespace(
+                    event_type="interaction.completed",
+                    interaction=SimpleNamespace(id="int_2", status="completed", steps=None),
+                ),
+            ])
+
+        fake_client = MagicMock()
+        fake_client.interactions.create.side_effect = fake_stream_create
+
+        with patch("app.services.gemini_client.create_genai_client", return_value=fake_client):
+            events = list(
+                stream_coach_interaction(
+                    "fake-key",
+                    "You are a cycling coach.",
+                    [],
+                    "What was the original workout forecasted for today?",
+                    COACH_TOOL_DECLARATIONS,
+                    lambda name, args, uid: {"tool_summary": "Checked goal"},
+                    lambda txt: txt.strip(),
+                    user_id=self.user_id,
+                )
+            )
+
+        complete_events = [e for e in events if e["type"] == "complete"]
+        self.assertEqual(len(complete_events), 1)
+        self.assertIn("Your original forecast was 60-Min Endurance.", complete_events[0]["text"])
+        self.assertEqual(len(calls), 2)
+
+        turn2_steps = calls[1]["input"]
+        thought_idx = next(i for i, s in enumerate(turn2_steps) if s.get("type") == "thought")
+        fc_idx = next(i for i, s in enumerate(turn2_steps) if s.get("type") == "function_call")
+        fr_idx = next(i for i, s in enumerate(turn2_steps) if s.get("type") == "function_result")
+        self.assertLess(thought_idx, fc_idx)
+        self.assertLess(fc_idx, fr_idx)
+        self.assertEqual(turn2_steps[thought_idx]["signature"], "sig_encrypted_thought_123")
+
 
 if __name__ == "__main__":
     unittest.main()

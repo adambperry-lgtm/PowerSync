@@ -5,7 +5,7 @@ Uses the official ``google-genai`` SDK (>= 3.5.0) targeting the stable ``v1``
 Interactions API with current Gemini 4 / 3.5 models:
   - Primary: ``gemini-4-hydrogen`` (fast, balanced agentic & multimodal coach)
   - Fast fallback: ``gemini-3.5-flash-lite`` (high-throughput, lowest latency)
-  - Reasoning fallback: ``gemini-4-argon`` (frontier reasoning)
+  - Reasoning fallback: ``gemini-4-neon`` (frontier reasoning)
 
 All requests run stateless (``store=False``) so athlete telemetry and multi-user
 conversations remain strictly isolated inside PowerSync's per-user database.
@@ -26,7 +26,7 @@ PRIMARY_GEMINI_MODEL = "gemini-4-hydrogen"
 FALLBACK_GEMINI_MODELS: Tuple[str, ...] = (
     "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
-    "gemini-4-argon",
+    "gemini-4-neon",
 )
 
 # Gemini 4 models share a unified 1M token window for input + thinking + output;
@@ -191,6 +191,8 @@ def _step_to_dict(step: Any) -> Dict[str, Any]:
         return step
     if hasattr(step, "model_dump"):
         return step.model_dump(by_alias=True, exclude_none=True)
+    if hasattr(step, "__dict__"):
+        return {k: v for k, v in vars(step).items() if v is not None}
     return dict(step)
 
 
@@ -491,6 +493,7 @@ def stream_coach_interaction(
 
                 turn_text_chunks: List[str] = []
                 active_fn_calls: Dict[int, Dict[str, Any]] = {}
+                streamed_steps: Dict[int, Dict[str, Any]] = {}
                 completed_interaction = None
 
                 for event in stream:
@@ -498,13 +501,28 @@ def stream_coach_interaction(
                     if ev_type == "step.start":
                         step = _step_attr(event, "step")
                         idx = _step_attr(event, "index", 0)
-                        if step and _step_attr(step, "type") == "function_call":
+                        step_type = _step_attr(step, "type") if step else ""
+                        if step_type == "function_call":
                             active_fn_calls[idx] = {
                                 "id": _step_attr(step, "id") or "",
                                 "name": _step_attr(step, "name") or "",
                                 "arguments_raw": "",
                                 "arguments": _step_attr(step, "arguments") or {},
                             }
+                        elif step_type == "thought":
+                            raw_summary = _step_attr(step, "summary") or []
+                            streamed_steps[idx] = {
+                                "type": "thought",
+                                "signature": _step_attr(step, "signature") or "",
+                                "summary": [_step_to_dict(s) for s in raw_summary],
+                            }
+                        elif step_type == "model_output":
+                            streamed_steps[idx] = {
+                                "type": "model_output",
+                                "text": "",
+                            }
+                        elif step_type:
+                            streamed_steps[idx] = _step_to_dict(step)
                     elif ev_type == "step.delta":
                         delta = _step_attr(event, "delta")
                         idx = _step_attr(event, "index", 0)
@@ -515,10 +533,42 @@ def stream_coach_interaction(
                                 turn_text_chunks.append(chunk)
                                 emitted_any_text = True
                                 yield {"type": "delta", "text": chunk}
+                                if idx in streamed_steps and streamed_steps[idx].get("type") == "model_output":
+                                    streamed_steps[idx]["text"] = (
+                                        streamed_steps[idx].get("text") or ""
+                                    ) + chunk
                         elif delta_type == "arguments_delta" and idx in active_fn_calls:
                             arg_chunk = _step_attr(delta, "arguments") or ""
                             if isinstance(arg_chunk, str):
                                 active_fn_calls[idx]["arguments_raw"] += arg_chunk
+                        elif delta_type == "thought_signature":
+                            sig = _step_attr(delta, "signature") or ""
+                            if sig:
+                                if idx not in streamed_steps:
+                                    streamed_steps[idx] = {
+                                        "type": "thought",
+                                        "signature": "",
+                                        "summary": [],
+                                    }
+                                streamed_steps[idx]["signature"] = (
+                                    streamed_steps[idx].get("signature") or ""
+                                ) + sig
+                        elif delta_type == "thought_summary":
+                            if idx not in streamed_steps:
+                                streamed_steps[idx] = {
+                                    "type": "thought",
+                                    "signature": "",
+                                    "summary": [],
+                                }
+                            content = _step_attr(delta, "content")
+                            if content is not None:
+                                streamed_steps[idx]["summary"].append(_step_to_dict(content))
+                            else:
+                                summary_txt = _step_attr(delta, "text") or ""
+                                if summary_txt:
+                                    streamed_steps[idx]["summary"].append(
+                                        {"type": "text", "text": summary_txt}
+                                    )
                     elif ev_type == "interaction.completed":
                         completed_interaction = _step_attr(event, "interaction")
 
@@ -568,15 +618,44 @@ def stream_coach_interaction(
                     for step in _step_attr(completed_interaction, "steps") or []:
                         cur_steps.append(_step_to_dict(step))
                 else:
-                    for fc in fn_calls:
-                        cur_steps.append(
-                            {
-                                "type": "function_call",
-                                "id": fc["id"],
-                                "name": fc["name"],
-                                "arguments": fc["arguments"],
-                            }
-                        )
+                    for idx in sorted(set(streamed_steps.keys()) | set(active_fn_calls.keys())):
+                        if idx in active_fn_calls:
+                            entry = active_fn_calls[idx]
+                            parsed_args = entry.get("arguments") or {}
+                            if entry.get("arguments_raw"):
+                                try:
+                                    parsed_args = json.loads(entry["arguments_raw"])
+                                except Exception:
+                                    pass
+                            cur_steps.append(
+                                {
+                                    "type": "function_call",
+                                    "id": entry["id"],
+                                    "name": entry["name"],
+                                    "arguments": parsed_args if isinstance(parsed_args, dict) else {},
+                                }
+                            )
+                        elif idx in streamed_steps:
+                            s = streamed_steps[idx]
+                            s_type = s.get("type")
+                            if s_type == "thought":
+                                thought_step: Dict[str, Any] = {"type": "thought"}
+                                if s.get("signature"):
+                                    thought_step["signature"] = s["signature"]
+                                if s.get("summary"):
+                                    thought_step["summary"] = s["summary"]
+                                if thought_step.get("signature") or thought_step.get("summary"):
+                                    cur_steps.append(thought_step)
+                            elif s_type == "model_output":
+                                if s.get("text"):
+                                    cur_steps.append(
+                                        {
+                                            "type": "model_output",
+                                            "content": [{"type": "text", "text": s["text"]}],
+                                        }
+                                    )
+                            else:
+                                cur_steps.append(dict(s))
 
                 # Execute tools and notify the stream client in real time
                 for fc in fn_calls:

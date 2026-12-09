@@ -3,6 +3,13 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.0.8] - 2026-12-09
+### Fixed
+- **Gemini SSE Streaming Tool-Call `thought_signature` & Fallback Model Fix**:
+  - Updated [`stream_coach_interaction()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/gemini_client.py#L428-L658) in [`gemini_client.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/gemini_client.py) to capture streamed `thought` steps, `thought_signature` deltas, and `thought_summary` deltas in chronological step order so multi-turn stateless function calling preserves required thought signatures instead of failing with `400 BadRequestError`.
+  - Updated [`_step_to_dict()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/gemini_client.py#L188-L197) to safely serialize plain attribute objects alongside Pydantic models and dicts.
+  - Replaced unavailable `gemini-4-argon` in `FALLBACK_GEMINI_MODELS` with `gemini-4-neon` to prevent `404 NotFoundError` fallback failures.
+
 ## [3.0.7] - 2026-12-08
 ### Changed
 - **Post-Ride Daily Debrief & Outlook Prioritization**:
