@@ -3,6 +3,12 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.2.1] - 2026-12-09
+### Fixed & Changed
+- **Full-Screen Pill Menu Toggle for Workout Library vs. AI Generator & Customizer**:
+  - Replaced the split sticky layout in `#viewArchiveContainer` with a top segmented pill toggle (`#archiveWorkspaceToggle`: **📚 Library & Archive** vs. **✨ AI Generator & Customizer**) in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html#L1944-L1952), [`style.css`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/css/style.css#L7151-L7257) (`style.css?v=84`), and [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L11328-L11354) (`app.js?v=188`).
+  - Removed `position: sticky` clipping on `.archive-editor-panel` so the AI Generator & Customizer scrolls freely in full-screen mode, and automatically switches to the customizer pane when clicking any workout card or `+ New Custom`.
+
 ## [3.2.0] - 2026-12-09
 ### Added
 - **Workout Library AI Prompt Generator**:

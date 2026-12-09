@@ -18,7 +18,7 @@
     document.documentElement.setAttribute("data-theme", "light");
     document.documentElement.setAttribute("data-theme-mode", "light");
   </script>
-  <link rel="stylesheet" href="/static/css/style.css?v=83">
+  <link rel="stylesheet" href="/static/css/style.css?v=84">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
   <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=32">
@@ -1941,9 +1941,19 @@
 
   <!-- VIEW 3: WORKOUT ARCHIVE & CUSTOMIZER -->
   <div id="viewArchiveContainer" class="main-view-pane hidden-pane" role="tabpanel" aria-labelledby="tabMainViewArchive" style="display:none;">
-    <!-- Split Workspace: Library/Archive Panel + Interactive Workout Customizer Panel -->
+    <!-- Full-Screen Workspace Pill Toggle: Library & Archive vs AI Generator & Customizer -->
+    <div class="archive-mode-toggle" id="archiveWorkspaceToggle" role="tablist" aria-label="Workout Library workspace view" style="margin-bottom:0.85rem;">
+      <button type="button" class="archive-mode-btn active" id="btnArchivePaneLibrary" data-pane="library" role="tab" aria-selected="true" aria-controls="cardWorkoutArchive">
+        📚 Library &amp; Archive
+      </button>
+      <button type="button" class="archive-mode-btn" id="btnArchivePaneCustomizer" data-pane="customizer" role="tab" aria-selected="false" aria-controls="archiveEditorPanel">
+        ✨ AI Generator &amp; Customizer
+      </button>
+    </div>
+
+    <!-- Workspace Panes (Toggled Full-Screen via Pill Menu) -->
     <div class="archive-workspace-grid" style="margin-top:0;">
-      <!-- Left: Workout Archive & Library Panel -->
+      <!-- Pane 1: Workout Library & Archive Panel -->
       <section class="card collapsible-tile" id="cardWorkoutArchive" style="margin-top:0;">
         <div class="card-header collapsible-tile-header has-actions" id="archiveLibraryHeader" role="button" tabindex="0" title="Click to collapse or expand Workout Library" aria-expanded="true">
           <div class="collapsible-header-main">
@@ -3739,6 +3749,6 @@
 
   <!-- Leaflet Interactive Map (deferred for non-blocking initial paint) -->
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script defer src="/static/js/app.js?v=187"></script>
+  <script defer src="/static/js/app.js?v=188"></script>
 </body>
 </html>

@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.2.0",
-        "release_name": "Workout Library AI Studio & One-Click Today Scheduling",
+        "version": "3.2.1",
+        "release_name": "Full-Screen Workout Library & AI Customizer Pill Toggle",
         "build_date": "2026-12-09",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.2.1",
+                "date": "2026-12-09",
+                "title": "Full-Screen Workout Library & AI Customizer Pill Toggle",
+                "items": [
+                    "Full-Screen Pill Menu Toggle: Added a segmented pill toggle at the top of Workout Library to switch cleanly between '📚 Library & Archive' and '✨ AI Generator & Customizer' in full-screen mode.",
+                    "Unconstrained Customizer Scrolling: Removed sticky clipping on the customizer panel and auto-switched to the full-screen customizer when selecting a workout or clicking '+ New Custom'."
+                ]
+            },
             {
                 "version": "v3.2.0",
                 "date": "2026-12-09",

@@ -11325,7 +11325,31 @@ function renderArchiveEditorIntervals() {
   });
 }
 
-function openArchiveEditor(workout) {
+function setArchiveWorkspacePane(pane) {
+  const targetPane = pane === "customizer" ? "customizer" : "library";
+  const libCard = document.getElementById("cardWorkoutArchive");
+  const editorPanel = document.getElementById("archiveEditorPanel");
+
+  document.querySelectorAll("#archiveWorkspaceToggle .archive-mode-btn").forEach(btn => {
+    const isSelected = btn.dataset.pane === targetPane;
+    btn.classList.toggle("active", isSelected);
+    btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+  });
+
+  if (libCard) libCard.style.display = targetPane === "library" ? "block" : "none";
+  if (editorPanel) {
+    editorPanel.style.display = targetPane === "customizer" ? "block" : "none";
+    if (targetPane === "customizer") {
+      const editorBody = document.getElementById("archiveEditorBody");
+      if (editorBody && editorBody.style.display === "none") {
+        editorBody.style.display = "flex";
+      }
+      requestAnimationFrame(() => drawArchiveEditorCanvas());
+    }
+  }
+}
+
+function openArchiveEditor(workout, opts = {}) {
   const clone = JSON.parse(JSON.stringify(workout));
   archiveState.editingWorkout = clone;
 
@@ -11352,6 +11376,11 @@ function openArchiveEditor(workout) {
   renderArchiveEditorIntervals();
   drawArchiveEditorCanvas();
   renderArchiveGrid();
+
+  if (opts.switchToCustomizer) {
+    setArchiveWorkspacePane("customizer");
+    document.getElementById("viewArchiveContainer")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 }
 
 function setArchiveMode(mode) {
@@ -11760,7 +11789,7 @@ function renderArchiveGrid() {
 
     cardEl.addEventListener("click", (e) => {
       if (e.target.closest(".archive-card-del") || e.target.closest(".archive-btn-zwift")) return;
-      openArchiveEditor(workoutObj);
+      openArchiveEditor(workoutObj, { switchToCustomizer: true });
     });
 
     cardEl.querySelector(".archive-btn-zwift")?.addEventListener("click", async (e) => {
@@ -12036,8 +12065,14 @@ function initWorkoutArchive() {
         { type: "SteadyState", duration_sec: 900, power_pct: 90, cadence: 92, name: "Sweet Spot Block 2" },
         { type: "Cooldown", duration_sec: 300, power_low_pct: 65, power_high_pct: 40, cadence: 82, name: "Progressive Cooldown Ramp" }
       ]
-    });
+    }, { switchToCustomizer: true });
     previewArchiveEditor({ skipAiNotes: true });
+  });
+
+  document.querySelectorAll("#archiveWorkspaceToggle .archive-mode-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      setArchiveWorkspacePane(btn.dataset.pane || "library");
+    });
   });
 
   document.getElementById("archiveAiGenForm")?.addEventListener("submit", generateAiLibraryWorkout);

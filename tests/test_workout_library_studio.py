@@ -37,6 +37,9 @@ class TestWorkoutLibraryStudio(unittest.TestCase):
 
         self.assertIn(">Workout Library<", html)
         self.assertNotIn("btnArchiveDownloadZwo", html)
+        self.assertIn("archiveWorkspaceToggle", html)
+        self.assertIn("btnArchivePaneLibrary", html)
+        self.assertIn("btnArchivePaneCustomizer", html)
         self.assertIn("archiveAiGenForm", html)
         self.assertIn("btnArchiveRefreshNotes", html)
         self.assertIn("btnArchiveScheduleToday", html)
