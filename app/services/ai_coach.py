@@ -592,6 +592,8 @@ def build_adaptive_workout_local(
     )
     forecast = get_forecast_for_date(cur_date_iso, user_id=uid)
     forecast_divergence_note = ""
+    recovery_adapted_forecast = None
+    recovery_adapted_msg = ""
 
     if forecast and not (note_clean and not wants_rest_note):
         f_title = forecast.get("title") or "Endurance Session"
@@ -702,6 +704,8 @@ def build_adaptive_workout_local(
             # Assumptions diverged (e.g. forecast anticipated Green 75% but athlete woke up Red 28%,
             # or yesterday's expected workout was missed)
             if not forecast_divergence_note:
+                recovery_adapted_forecast = forecast
+                recovery_adapted_msg = validation_msg
                 forecast_divergence_note = (
                     f"⚡ Forecast Adapted: Morning Whoop recovery ({recovery_score}%) diverged from projected "
                     f"{forecast.get('projected_recovery')}% ({validation_msg}). "
@@ -931,6 +935,9 @@ def build_adaptive_workout_local(
         "ai_rationale": ai_rationale,
         "intervals": intervals
     }
+    if recovery_adapted_forecast:
+        workout_obj["forecast_adapted_from"] = recovery_adapted_forecast
+        workout_obj["forecast_divergence_reason"] = recovery_adapted_msg
     workout_obj["zwo_content"] = generate_zwo_xml(workout_obj, ftp)
     workout_obj["intervals_icu_text"] = generate_intervals_icu_text(workout_obj)
     return enrich_workout_strain(workout_obj, ftp)
@@ -992,6 +999,76 @@ def build_alternative_express_workout(
     workout["intervals_icu_text"] = generate_intervals_icu_text(workout)
     return enrich_workout_strain(workout, ftp)
 
+def _build_original_forecast_alternative(
+    forecast: Dict[str, Any],
+    recovery_score: int,
+    divergence_reason: str,
+    ftp: int = 250,
+    user_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Build an alternative workout option representing the original pre-adaptation forecast."""
+    f_title = forecast.get("title") or "Original Forecasted Session"
+    orig_f_dur = int(forecast.get("duration_min") or 0)
+    f_focus = forecast.get("focus_area") or forecast.get("focus") or "Structured Training"
+    f_tss = int(forecast.get("estimated_tss") or (int(orig_f_dur * 0.75) if orig_f_dur > 0 else 0))
+    f_intervals = [dict(iv) for iv in (forecast.get("intervals") or [])]
+    f_rationale = (forecast.get("ai_rationale") or forecast.get("description") or "").strip()
+    proj_rec = forecast.get("projected_recovery", "--")
+    is_forecast_rest = bool(
+        orig_f_dur == 0
+        or forecast.get("is_directive_rest")
+        or forecast.get("is_default_rest")
+    )
+
+    if is_forecast_rest:
+        alt = {
+            "id": "workout_alt_forecast",
+            "option_type": "rest",
+            "badge": "📅 Original Forecast (Rest)",
+            "badge_color": "cyan",
+            "title": f_title,
+            "description": f"Original pre-adaptation forecast (projected {proj_rec}% recovery)",
+            "focus_area": f_focus,
+            "duration_minutes": 0,
+            "estimated_tss": 0,
+            "ai_rationale": (
+                f"Original Forecasted Session (before recovery adaptation): Projected recovery was ~{proj_rec}%, "
+                f"while actual Whoop recovery is {recovery_score}% ({divergence_reason}). {f_rationale}"
+            ).strip(),
+            "intervals": [],
+            "is_original_forecast": True,
+        }
+    else:
+        if not f_intervals and orig_f_dur > 0:
+            uid = user_id or get_current_user_id()
+            fallback_arch = select_diverse_archetype("endurance_base", orig_f_dur, ftp=ftp, user_id=uid)
+            f_intervals = fallback_arch["intervals"]
+            if not forecast.get("estimated_tss"):
+                f_tss = fallback_arch["estimated_tss"]
+
+        alt = {
+            "id": "workout_alt_forecast",
+            "option_type": "forecast_original",
+            "badge": f"📅 Original Forecast ({orig_f_dur}m)",
+            "badge_color": "cyan",
+            "title": f_title,
+            "description": f"Original pre-adaptation forecast (projected {proj_rec}% recovery)",
+            "focus_area": f_focus,
+            "duration_minutes": orig_f_dur,
+            "estimated_tss": f_tss,
+            "ai_rationale": (
+                f"Original Forecasted Session (before recovery adaptation): Projected recovery was ~{proj_rec}%, "
+                f"while actual Whoop recovery is {recovery_score}% ({divergence_reason}). {f_rationale}"
+            ).strip(),
+            "intervals": f_intervals,
+            "is_original_forecast": True,
+        }
+
+    alt["zwo_content"] = generate_zwo_xml(alt, ftp)
+    alt["intervals_icu_text"] = generate_intervals_icu_text(alt)
+    return enrich_workout_strain(alt, ftp)
+
+
 def build_workout_bundle(
     recovery_score: int,
     hrv_rmssd: float,
@@ -1016,7 +1093,7 @@ def build_workout_bundle(
     target_date: Optional[datetime.date] = None,
     has_explicit_duration: bool = False
 ) -> Dict[str, Any]:
-    """Generates the primary prescribed workout and 2 tailored alternatives."""
+    """Generates the primary prescribed workout and tailored alternatives."""
     from app.database import get_setting, get_current_user_id
     cur_eval_date = target_date or get_athlete_date()
     is_eval_today = (cur_eval_date == get_athlete_date())
@@ -1054,6 +1131,23 @@ def build_workout_bundle(
         target_date=target_date,
         has_explicit_duration=has_explicit_duration
     )
+
+    adapted_forecast = primary.pop("forecast_adapted_from", None)
+    adapted_reason = primary.pop("forecast_divergence_reason", "")
+    alt_forecast: Optional[Dict[str, Any]] = None
+    if isinstance(adapted_forecast, dict):
+        candidate_alt = _build_original_forecast_alternative(
+            adapted_forecast,
+            recovery_score=recovery_score,
+            divergence_reason=adapted_reason,
+            ftp=ftp,
+            user_id=get_current_user_id(),
+        )
+        if not (
+            candidate_alt.get("title") == primary.get("title")
+            and candidate_alt.get("duration_minutes") == primary.get("duration_minutes")
+        ):
+            alt_forecast = candidate_alt
 
     if primary.get("is_travel_recovery") or (primary.get("option_type") == "rest" and bool(get_setting("travel_recovery_week_active", False, user_id=get_current_user_id()))):
         alt_cross = {
@@ -1139,10 +1233,11 @@ def build_workout_bundle(
         alt_base["intervals_icu_text"] = generate_intervals_icu_text(alt_base)
         alt_base = enrich_workout_strain(alt_base, ftp)
 
+        alts = [alt_forecast, alt_flush, alt_base] if alt_forecast else [alt_flush, alt_base]
         return {
             "primary": primary,
-            "alternatives": [alt_flush, alt_base],
-            "all_options": [primary, alt_flush, alt_base]
+            "alternatives": alts,
+            "all_options": [primary] + alts,
         }
     
     if is_eval_today and (has_substantial_ride or high_strain_reached) and not has_explicit_ride_override:
@@ -1250,8 +1345,9 @@ def build_workout_bundle(
         ftp=ftp
     )
     
+    alts = [alt_forecast, alt_base, alt_express] if alt_forecast else [alt_base, alt_express]
     return {
         "primary": primary,
-        "alternatives": [alt_base, alt_express],
-        "all_options": [primary, alt_base, alt_express]
+        "alternatives": alts,
+        "all_options": [primary] + alts,
     }

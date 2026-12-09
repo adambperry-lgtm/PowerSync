@@ -3,6 +3,11 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.1.0] - 2026-12-09
+### Added
+- **Original Forecasted Workout Alternative on Recovery Adaptation**:
+  - Updated [`build_adaptive_workout_local()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L430-L942) and [`build_workout_bundle()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L1072-L1354) in [`ai_coach.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py) with [`_build_original_forecast_alternative()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L1002-L1070) so whenever today's forecasted workout is adapted due to morning Whoop recovery divergence, the original pre-adaptation forecasted session (including its intervals, TSS, Zwift `.zwo`, and Intervals.icu export) is preserved as a selectable `"📅 Original Forecast"` alternative card in the Daily Training tab.
+
 ## [3.0.8] - 2026-12-09
 ### Fixed
 - **Gemini SSE Streaming Tool-Call `thought_signature` & Fallback Model Fix**:

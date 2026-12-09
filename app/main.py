@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.0.8",
-        "release_name": "Gemini Streaming Thought-Signature & Fallback Model Fix",
+        "version": "3.1.0",
+        "release_name": "Original Forecast Alternative on Recovery Adaptation",
         "build_date": "2026-12-09",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.1.0",
+                "date": "2026-12-09",
+                "title": "Original Forecast Alternative on Recovery Adaptation",
+                "items": [
+                    "Preserved Original Forecast in Daily Training Options: When today's forecasted workout is adapted because morning Whoop recovery diverged from projections, the original pre-adaptation forecasted workout (intervals, TSS, and Zwift/Intervals.icu export) now remains selectable as a '📅 Original Forecast' alternative card in the Daily Training tab."
+                ]
+            },
             {
                 "version": "v3.0.8",
                 "date": "2026-12-09",
