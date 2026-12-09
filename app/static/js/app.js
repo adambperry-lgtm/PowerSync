@@ -12002,10 +12002,11 @@ async function scheduleArchiveWorkoutToday() {
     const data = await res.json();
     if (data.success && data.workout) {
       archiveState.editingWorkout = data.workout;
+      state.activeOptionId = data.workout.id || null;
       showToast(`📅 Scheduled '${data.workout.title}' as today's workout!`);
       await loadWorkoutArchive();
       openArchiveEditor(data.workout);
-      if (typeof loadWorkout === "function") loadWorkout({ force: true });
+      if (typeof loadWorkout === "function") await loadWorkout();
     } else {
       showToast(`⚠️ ${data.detail || data.error || "Could not schedule workout."}`);
     }

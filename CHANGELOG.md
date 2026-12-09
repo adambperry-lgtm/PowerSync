@@ -3,6 +3,11 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.2.2] - 2026-12-09
+### Fixed
+- **Schedule as Today's Workout Refresh**:
+  - Fixed [`scheduleArchiveWorkoutToday()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L11970-L12015) in [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) (`app.js?v=189`) passing `{ force: true }` as the first positional `duration` argument to [`loadWorkout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L2401), which caused `POST /api/workouts/generate` to fail validation (`422`) and show `"Error generating workout. Check server logs."`. Now sets `state.activeOptionId` to the newly scheduled workout ID and calls `await loadWorkout()`.
+
 ## [3.2.1] - 2026-12-09
 ### Fixed & Changed
 - **Full-Screen Pill Menu Toggle for Workout Library vs. AI Generator & Customizer**:

@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.2.1",
-        "release_name": "Full-Screen Workout Library & AI Customizer Pill Toggle",
+        "version": "3.2.2",
+        "release_name": "Schedule as Today's Workout Refresh Fix",
         "build_date": "2026-12-09",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.2.2",
+                "date": "2026-12-09",
+                "title": "Schedule as Today's Workout Refresh Fix",
+                "items": [
+                    "Fixed Today's Training Refresh: Fixed scheduleArchiveWorkoutToday() passing { force: true } into loadWorkout()'s positional duration parameter, which caused a 422 validation error on /api/workouts/generate."
+                ]
+            },
             {
                 "version": "v3.2.1",
                 "date": "2026-12-09",
