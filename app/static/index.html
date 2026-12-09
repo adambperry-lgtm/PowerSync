@@ -88,8 +88,8 @@
               <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
             </svg>
           </span>
-          <span class="main-view-tab-title">Workout Archive</span>
-          <span class="main-view-tab-badge">Library</span>
+          <span class="main-view-tab-title">Workout Library</span>
+          <span class="main-view-tab-badge">Studio</span>
         </button>
         <button class="main-view-tab-btn" id="tabMainViewHistory" type="button" role="tab" aria-selected="false" data-view="history">
           <span class="main-view-tab-icon" aria-hidden="true">
@@ -1945,17 +1945,17 @@
     <div class="archive-workspace-grid" style="margin-top:0;">
       <!-- Left: Workout Archive & Library Panel -->
       <section class="card collapsible-tile" id="cardWorkoutArchive" style="margin-top:0;">
-        <div class="card-header collapsible-tile-header has-actions" id="archiveLibraryHeader" role="button" tabindex="0" title="Click to collapse or expand Workout Archive &amp; Library" aria-expanded="true">
+        <div class="card-header collapsible-tile-header has-actions" id="archiveLibraryHeader" role="button" tabindex="0" title="Click to collapse or expand Workout Library" aria-expanded="true">
           <div class="collapsible-header-main">
             <div class="card-header-left">
               <span class="card-header-icon">📚</span>
               <div>
                 <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;">
-                  <span class="card-title">Workout Archive &amp; Library</span>
-                  <span class="tag tag-focus" id="archiveCountBadge" style="background:rgba(37,99,235,0.1);color:var(--accent-cyan);border:1px solid rgba(37,99,235,0.28);font-weight:700;">19 Library + Prior</span>
+                  <span class="card-title">Workout Library</span>
+                  <span class="tag tag-focus" id="archiveCountBadge" style="background:rgba(37,99,235,0.1);color:var(--accent-cyan);border:1px solid rgba(37,99,235,0.28);font-weight:700;">19 Library + Saved</span>
                 </div>
                 <div class="card-subtitle collapsible-tile-subtitle" style="font-size:0.76rem;color:var(--text-muted);margin-top:0.15rem;">
-                  Browse prior &amp; saved workouts or Coach archetypes, customize intervals, and push to Zwift.
+                  Browse saved workouts &amp; Coach archetypes, generate with AI, fine-tune intervals, and schedule or push to Zwift.
                 </div>
               </div>
             </div>
@@ -2048,7 +2048,7 @@
 
           <div id="archiveWorkoutsGrid" class="archive-cards-grid" style="margin-top:0.85rem;">
             <div style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--text-muted);">
-              Loading Workout Archive &amp; Library...
+              Loading Workout Library...
             </div>
           </div>
         </div>
@@ -2073,6 +2073,21 @@
         </div>
 
         <div class="collapsible-tile-body archive-editor-body" id="archiveEditorBody" style="padding-top:0.85rem;display:flex;flex-direction:column;gap:0.85rem;">
+          <!-- AI Prompt Workout Generator -->
+          <form id="archiveAiGenForm" aria-label="AI Workout Generator" style="background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.22);border-radius:10px;padding:0.65rem 0.75rem;display:flex;flex-direction:column;gap:0.4rem;">
+            <label for="archiveAiPromptInput" style="font-size:0.74rem;font-weight:700;color:var(--accent-cyan);display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
+              <span>✨ AI Workout Generator</span>
+              <span style="font-size:0.68rem;font-weight:500;color:var(--text-muted);">Builds in customizer for fine-tuning</span>
+            </label>
+            <div style="display:flex;gap:0.45rem;align-items:center;">
+              <input type="text" id="archiveAiPromptInput" name="prompt" class="archive-input" placeholder="e.g. 50m threshold over-unders with 3x8m blocks..." enterkeyhint="go" style="flex:1;min-width:0;" required />
+              <button type="submit" class="btn btn-primary btn-xs" id="btnArchiveAiGenerate" style="white-space:nowrap;padding:0.45rem 0.75rem;font-weight:700;">
+                ✨ Generate
+              </button>
+            </div>
+            <div id="archiveAiGenStatus" role="status" aria-live="polite" style="font-size:0.71rem;color:var(--text-muted);display:none;"></div>
+          </form>
+
           <!-- Title & Date Row -->
           <div style="display:grid;grid-template-columns:1fr 145px;gap:0.6rem;">
             <div>
@@ -2141,26 +2156,34 @@
 
           <!-- Notes / Rationale -->
           <div>
-            <label for="archiveEditNotes" style="display:block;font-size:0.72rem;font-weight:700;color:var(--text-secondary);margin-bottom:0.25rem;">Coaching Notes / Description</label>
-            <textarea id="archiveEditNotes" rows="2" class="archive-input" placeholder="Optional notes or physiological focus..."></textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.25rem;">
+              <label for="archiveEditNotes" style="display:block;font-size:0.72rem;font-weight:700;color:var(--text-secondary);margin:0;">Coaching Notes / Description</label>
+              <div style="display:flex;align-items:center;gap:0.45rem;">
+                <span id="archiveNotesStatus" role="status" aria-live="polite" style="font-size:0.69rem;color:var(--accent-cyan);display:none;">✨ Updating notes...</span>
+                <button type="button" class="btn btn-secondary btn-xs" id="btnArchiveRefreshNotes" title="Regenerate accurate AI coaching notes from the current intervals">
+                  ✨ Refresh AI Notes
+                </button>
+              </div>
+            </div>
+            <textarea id="archiveEditNotes" rows="3" class="archive-input" placeholder="AI-generated coaching notes & physiological focus based on your intervals..."></textarea>
           </div>
 
           <!-- Action Buttons -->
-          <div class="archive-editor-actions">
-            <button type="button" class="btn btn-secondary" id="btnArchiveSave" style="flex:1;">
-              💾 Save to Archive
+          <div class="archive-editor-actions" style="flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary" id="btnArchiveSave" style="flex:1;min-width:130px;">
+              💾 Save to Library
             </button>
-            <button type="button" class="btn btn-secondary" id="btnArchiveDownloadZwo" title="Download .zwo file">
-              ⬇️ .ZWO
+            <button type="button" class="btn btn-secondary" id="btnArchiveScheduleToday" style="flex:1.2;min-width:165px;border-color:rgba(16,185,129,0.45);color:#047857;font-weight:700;">
+              📅 Schedule as Today's Workout
             </button>
-            <button type="button" class="btn btn-primary" id="btnArchivePushZwift" style="flex:1.3;background:linear-gradient(135deg,#2563EB,#FF6B00);border:none;">
+            <button type="button" class="btn btn-primary" id="btnArchivePushZwift" style="flex:1.2;min-width:140px;background:linear-gradient(135deg,#2563EB,#FF6B00);border:none;">
               🚀 Send to Zwift
             </button>
           </div>
         </div>
       </aside>
     </div>
-  </div> <!-- end viewArchiveContainer (Workout Archive & Library) -->
+  </div> <!-- end viewArchiveContainer (Workout Library) -->
 
   <!-- ========================================================================= -->
   <!-- VIEW 4: RIDE HISTORY & EXPLORER (Baseline-Inspired Historical Analytics)  -->
@@ -3716,6 +3739,6 @@
 
   <!-- Leaflet Interactive Map (deferred for non-blocking initial paint) -->
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script defer src="/static/js/app.js?v=186"></script>
+  <script defer src="/static/js/app.js?v=187"></script>
 </body>
 </html>

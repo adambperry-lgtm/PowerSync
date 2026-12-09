@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.1.0",
-        "release_name": "Original Forecast Alternative on Recovery Adaptation",
+        "version": "3.2.0",
+        "release_name": "Workout Library AI Studio & One-Click Today Scheduling",
         "build_date": "2026-12-09",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,18 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.2.0",
+                "date": "2026-12-09",
+                "title": "Workout Library AI Studio & One-Click Today Scheduling",
+                "items": [
+                    "Workout Library Tab: Renamed the Workout Archive tab and studio workspace to Workout Library.",
+                    "AI Prompt Workout Generator: Added a natural-language AI Workout Generator inside the Workout Customizer so you can prompt any session and fine-tune its intervals, duration, and intensity.",
+                    "Live AI Coaching Notes Regeneration: Automatically generates fresh, accurate coaching notes and physiological descriptions whenever you modify intervals in the customizer (plus an on-demand Refresh AI Notes button).",
+                    "Schedule as Today's Workout: Added a 'Schedule as Today's Workout' button in the customizer to immediately set any customized or AI-generated session as today's active workout.",
+                    "Removed .ZWO Downloads: Removed the unused .ZWO download button and backend download endpoints."
+                ]
+            },
             {
                 "version": "v3.1.0",
                 "date": "2026-12-09",

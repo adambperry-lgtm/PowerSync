@@ -11098,6 +11098,58 @@ function _updateArchiveMetricsStrip(w) {
   if (xssEl) xssEl.textContent = w.total_xss != null ? `${Math.round(w.total_xss)}` : "--";
 }
 
+let _archiveNotesDebounceTimer = null;
+let _archiveNotesRequestSeq = 0;
+
+function scheduleArchiveAiNotesRefresh() {
+  if (_archiveNotesDebounceTimer) clearTimeout(_archiveNotesDebounceTimer);
+  const statusEl = document.getElementById("archiveNotesStatus");
+  if (statusEl) statusEl.style.display = "inline";
+  _archiveNotesDebounceTimer = setTimeout(() => {
+    refreshArchiveAiNotes();
+  }, 650);
+}
+
+async function refreshArchiveAiNotes() {
+  if (!archiveState.editingWorkout) return;
+  const w = archiveState.editingWorkout;
+  const seq = ++_archiveNotesRequestSeq;
+  const statusEl = document.getElementById("archiveNotesStatus");
+  const refreshBtn = document.getElementById("btnArchiveRefreshNotes");
+  const titleInput = document.getElementById("archiveEditTitle");
+  const notesInput = document.getElementById("archiveEditNotes");
+
+  if (statusEl) statusEl.style.display = "inline";
+  if (refreshBtn) { refreshBtn.disabled = true; refreshBtn.textContent = "⏳ Updating..."; }
+
+  try {
+    const res = await fetch("/api/workouts/archive/generate-notes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: titleInput?.value?.trim() || w.title || "Custom Workout",
+        focus_area: w.focus_area || "",
+        intervals: w.intervals || []
+      })
+    });
+    const data = await res.json();
+    if (seq !== _archiveNotesRequestSeq) return;
+    if (data.success && data.notes) {
+      w.ai_rationale = data.notes;
+      w.description = data.notes;
+      if (data.focus_area) w.focus_area = data.focus_area;
+      if (notesInput) notesInput.value = data.notes;
+    }
+  } catch (e) {
+    console.warn("Could not refresh AI workout notes:", e);
+  } finally {
+    if (seq === _archiveNotesRequestSeq) {
+      if (statusEl) statusEl.style.display = "none";
+      if (refreshBtn) { refreshBtn.disabled = false; refreshBtn.textContent = "✨ Refresh AI Notes"; }
+    }
+  }
+}
+
 async function previewArchiveEditor(options = {}) {
   if (!archiveState.editingWorkout) return;
   const w = archiveState.editingWorkout;
@@ -11130,7 +11182,6 @@ async function previewArchiveEditor(options = {}) {
       w.low_xss = data.workout.low_xss;
       w.high_xss = data.workout.high_xss;
       w.peak_xss = data.workout.peak_xss;
-      w.zwo_content = data.workout.zwo_content;
       w.intervals_icu_text = data.workout.intervals_icu_text;
 
       const durInput = document.getElementById("archiveReconcileDur");
@@ -11138,6 +11189,9 @@ async function previewArchiveEditor(options = {}) {
       _updateArchiveMetricsStrip(w);
       drawArchiveEditorCanvas();
       if (options.reRenderRows) renderArchiveEditorIntervals();
+      if (!options.skipAiNotes && w.intervals && w.intervals.length > 0) {
+        scheduleArchiveAiNotesRefresh();
+      }
     }
   } catch (e) {
     console.warn("Preview archive workout failed:", e);
@@ -11780,7 +11834,7 @@ async function saveArchiveEditorWorkout() {
     });
     const data = await res.json();
     if (data.success && data.workout) {
-      showToast(`💾 Saved '${data.workout.title}' to Workout Archive!`);
+      showToast(`💾 Saved '${data.workout.title}' to Workout Library!`);
       archiveState.editingWorkout = data.workout;
       await loadWorkoutArchive();
       openArchiveEditor(data.workout);
@@ -11788,9 +11842,9 @@ async function saveArchiveEditorWorkout() {
       showToast(`⚠️ ${data.detail || data.error || "Could not save workout."}`);
     }
   } catch (e) {
-    showToast("⚠️ Error saving workout to archive.");
+    showToast("⚠️ Error saving workout to library.");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "💾 Save to Archive"; }
+    if (btn) { btn.disabled = false; btn.textContent = "💾 Save to Library"; }
   }
 }
 
@@ -11830,7 +11884,7 @@ async function deleteArchiveWorkout(workoutId) {
     const res = await fetch(`/api/workouts/archive/${encodeURIComponent(workoutId)}`, { method: "DELETE" });
     const data = await res.json();
     if (data.success) {
-      showToast("🗑️ Deleted workout from Archive.");
+      showToast("🗑️ Deleted workout from Library.");
       if (archiveState.editingWorkout && archiveState.editingWorkout.id === workoutId) {
         archiveState.editingWorkout = null;
       }
@@ -11841,32 +11895,95 @@ async function deleteArchiveWorkout(workoutId) {
   }
 }
 
-async function downloadArchiveZwo() {
-  if (!archiveState.editingWorkout) return;
-  const w = archiveState.editingWorkout;
-  const titleInput = document.getElementById("archiveEditTitle");
+async function generateAiLibraryWorkout(e) {
+  if (e) e.preventDefault();
+  const promptInput = document.getElementById("archiveAiPromptInput");
+  const btn = document.getElementById("btnArchiveAiGenerate");
+  const statusEl = document.getElementById("archiveAiGenStatus");
+  const promptText = (promptInput?.value || "").trim();
+  if (!promptText) {
+    if (promptInput) promptInput.focus();
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Building..."; }
+  if (statusEl) {
+    statusEl.style.display = "block";
+    statusEl.style.color = "var(--accent-cyan)";
+    statusEl.textContent = "✨ Designing intervals & coaching notes...";
+  }
+
   try {
-    const res = await fetch("/api/workouts/archive/download-zwo", {
+    const durVal = parseInt(document.getElementById("archiveReconcileDur")?.value || "0", 10);
+    const res = await fetch("/api/workouts/archive/generate-ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        title: titleInput?.value || w.title || "PowerSync_Workout",
-        ai_rationale: w.ai_rationale || "",
-        intervals: w.intervals || []
+        prompt: promptText,
+        duration_minutes: durVal >= 15 ? durVal : null
       })
     });
-    if (!res.ok) return;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${(titleInput?.value || w.title || "PowerSync_Workout").replace(/\s+/g, "_")}.zwo`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    const data = await res.json();
+    if (data.success && data.workout) {
+      openArchiveEditor(data.workout);
+      if (statusEl) {
+        statusEl.style.color = "var(--accent-emerald, #047857)";
+        statusEl.textContent = `✅ Built '${data.workout.title}' (${data.workout.duration_minutes}m) — fine-tune intervals below.`;
+      }
+      showToast(`✨ Generated '${data.workout.title}' in customizer!`);
+    } else {
+      if (statusEl) {
+        statusEl.style.color = "#dc2626";
+        statusEl.textContent = `⚠️ ${data.detail || data.error || "Could not generate workout."}`;
+      }
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.style.color = "#dc2626";
+      statusEl.textContent = "⚠️ Network error generating workout.";
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "✨ Generate"; }
+  }
+}
+
+async function scheduleArchiveWorkoutToday() {
+  if (!archiveState.editingWorkout) return;
+  const w = archiveState.editingWorkout;
+  const btn = document.getElementById("btnArchiveScheduleToday");
+  const titleInput = document.getElementById("archiveEditTitle");
+  const notesInput = document.getElementById("archiveEditNotes");
+
+  const payload = {
+    id: w.id || null,
+    title: (titleInput?.value || w.title || "Custom Workout").trim(),
+    description: (notesInput?.value || w.description || "").trim(),
+    focus_area: w.focus_area || "Custom",
+    ai_rationale: (notesInput?.value || w.ai_rationale || "").trim(),
+    intervals: w.intervals || []
+  };
+
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ Scheduling..."; }
+  try {
+    const res = await fetch("/api/workouts/archive/schedule-today", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.success && data.workout) {
+      archiveState.editingWorkout = data.workout;
+      showToast(`📅 Scheduled '${data.workout.title}' as today's workout!`);
+      await loadWorkoutArchive();
+      openArchiveEditor(data.workout);
+      if (typeof loadWorkout === "function") loadWorkout({ force: true });
+    } else {
+      showToast(`⚠️ ${data.detail || data.error || "Could not schedule workout."}`);
+    }
   } catch (e) {
-    showToast("⚠️ Failed to download .zwo file.");
+    showToast("⚠️ Network error scheduling workout.");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "📅 Schedule as Today's Workout"; }
   }
 }
 
@@ -11910,7 +12027,7 @@ function initWorkoutArchive() {
       title: "Custom Interval Session",
       focus_area: "Custom",
       duration_minutes: 45,
-      ai_rationale: "Custom workout built in PowerSync Workout Archive.",
+      ai_rationale: "Custom workout built in PowerSync Workout Library.",
       source: "archive",
       intervals: [
         { type: "Warmup", duration_sec: 420, power_low_pct: 45, power_high_pct: 75, cadence: 88, name: "Progressive Warmup Ramp" },
@@ -11920,8 +12037,14 @@ function initWorkoutArchive() {
         { type: "Cooldown", duration_sec: 300, power_low_pct: 65, power_high_pct: 40, cadence: 82, name: "Progressive Cooldown Ramp" }
       ]
     });
-    previewArchiveEditor();
+    previewArchiveEditor({ skipAiNotes: true });
   });
+
+  document.getElementById("archiveAiGenForm")?.addEventListener("submit", generateAiLibraryWorkout);
+  document.getElementById("archiveAiPromptInput")?.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
+  });
+  document.getElementById("btnArchiveRefreshNotes")?.addEventListener("click", refreshArchiveAiNotes);
 
   document.getElementById("btnArchiveAddInterval")?.addEventListener("click", () => {
     if (!archiveState.editingWorkout) return;
@@ -11951,7 +12074,7 @@ function initWorkoutArchive() {
   });
 
   document.getElementById("btnArchiveSave")?.addEventListener("click", saveArchiveEditorWorkout);
-  document.getElementById("btnArchiveDownloadZwo")?.addEventListener("click", downloadArchiveZwo);
+  document.getElementById("btnArchiveScheduleToday")?.addEventListener("click", scheduleArchiveWorkoutToday);
   document.getElementById("btnArchivePushZwift")?.addEventListener("click", async () => {
     if (!archiveState.editingWorkout) return;
     const btn = document.getElementById("btnArchivePushZwift");

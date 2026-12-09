@@ -909,27 +909,6 @@ def get_active_fueling_plan(temp_f: int = 74, humidity_pct: int = 50, is_outdoor
         ftp=ftp
     ))
 
-@router.get("/download-zwo")
-def download_zwo_file():
-    uid = get_current_user_id()
-    ftp = int(get_setting("athlete_ftp", 250, user_id=uid))
-    workout_cache = get_current_workout_cache()
-    options_cache = get_current_options_cache()
-    workout = workout_cache or options_cache.get("workout_primary")
-    if not workout:
-        gen = generate_workout(WorkoutGenerateRequest(duration_min=60))
-        workout = gen["active_workout"]
-        
-    zwo_content = generate_zwo_xml(workout, ftp) if workout.get("intervals") else workout.get("zwo_content", "")
-    title = (workout.get("title") or "PowerSync_Workout").replace(" ", "_")
-    filename = f"{title}.zwo"
-    
-    return Response(
-        content=zwo_content,
-        media_type="application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
-    )
-
 @router.post("/push-intervals-icu")
 def push_to_zwift_via_intervals(req: IntervalsPushRequest):
     uid = get_current_user_id()
@@ -1465,31 +1444,355 @@ def push_archive_workout_to_zwift(req: ArchivePushZwiftRequest):
     return result
 
 
-@router.post("/archive/download-zwo")
-def download_archive_zwo(req: ArchiveWorkoutPreviewRequest):
-    """Generates and downloads a .zwo file for any archived or customized workout."""
+class ArchiveGenerateAiRequest(BaseModel):
+    prompt: str
+    duration_minutes: Optional[int] = None
+
+
+class ArchiveGenerateNotesRequest(BaseModel):
+    title: Optional[str] = "Custom Workout"
+    focus_area: Optional[str] = ""
+    intervals: List[Dict[str, Any]] = []
+
+
+def _summarize_intervals_for_ai(intervals: List[Dict[str, Any]], ftp: int) -> str:
+    parts: List[str] = []
+    for iv in intervals or []:
+        t = str(iv.get("type") or "SteadyState")
+        tl = t.lower()
+        name = iv.get("name") or t
+        if tl in ("repeats", "intervalblock", "intervals"):
+            rep = int(iv.get("repeat") or 1)
+            on_s = int(iv.get("on_duration_sec") or 60)
+            off_s = int(iv.get("off_duration_sec") or 60)
+            on_p = int(iv.get("on_power_pct") or 95)
+            off_p = int(iv.get("off_power_pct") or 55)
+            on_w = round(ftp * on_p / 100.0)
+            off_w = round(ftp * off_p / 100.0)
+            parts.append(f"{name}: {rep}x ({on_s}s @ {on_p}% FTP [{on_w}W] / {off_s}s @ {off_p}% FTP [{off_w}W])")
+        elif tl in ("warmup", "cooldown", "ramp"):
+            mins = round(int(iv.get("duration_sec") or 300) / 60.0, 1)
+            lo = int(iv.get("power_low_pct") or 45)
+            hi = int(iv.get("power_high_pct") or 75)
+            parts.append(f"{name}: {mins:g}m ramp {lo}%->{hi}% FTP")
+        else:
+            mins = round(int(iv.get("duration_sec") or 300) / 60.0, 1)
+            p = int(iv.get("power_pct") or 75)
+            w = round(ftp * p / 100.0)
+            parts.append(f"{name}: {mins:g}m @ {p}% FTP ({w}W)")
+    return "; ".join(parts) if parts else "No intervals defined"
+
+
+def _build_fallback_workout_notes(hydrated: Dict[str, Any], ftp: int) -> str:
+    dur = int(hydrated.get("duration_minutes") or 0)
+    np_w = int(hydrated.get("normalized_power_watts") or 0)
+    if_val = float(hydrated.get("intensity_factor") or 0.0)
+    tss = int(hydrated.get("estimated_tss") or 0)
+    xss = round(float(hydrated.get("total_xss") or 0.0))
+    low_x = round(float(hydrated.get("low_xss") or 0.0))
+    high_x = round(float(hydrated.get("high_xss") or 0.0))
+    peak_x = round(float(hydrated.get("peak_xss") or 0.0))
+    summary = _summarize_intervals_for_ai(hydrated.get("intervals") or [], ftp)
+    return (
+        f"{dur}-minute structured session calibrated to {ftp}W FTP "
+        f"(NP {np_w}W, IF {if_val:.2f}, ~{tss} TSS, {xss} XSS [{low_x} Low / {high_x} High / {peak_x} Peak]). "
+        f"Structure: {summary}."
+    )
+
+
+def _normalize_ai_intervals(raw_intervals: Any) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    if not isinstance(raw_intervals, list):
+        return out
+    for iv in raw_intervals:
+        if not isinstance(iv, dict):
+            continue
+        t = str(iv.get("type") or "SteadyState").strip()
+        tl = t.lower()
+        name = str(iv.get("name") or t).strip()[:60]
+        cadence = max(55, min(130, int(iv.get("cadence") or 90)))
+        if tl in ("repeats", "intervalblock", "intervals"):
+            out.append({
+                "type": "Repeats",
+                "repeat": max(1, min(40, int(iv.get("repeat") or 4))),
+                "on_duration_sec": max(10, min(3600, int(iv.get("on_duration_sec") or 120))),
+                "off_duration_sec": max(10, min(3600, int(iv.get("off_duration_sec") or 60))),
+                "on_power_pct": max(40, min(250, int(iv.get("on_power_pct") or 105))),
+                "off_power_pct": max(35, min(140, int(iv.get("off_power_pct") or 55))),
+                "cadence": cadence,
+                "name": name or "Intervals",
+            })
+        elif tl in ("warmup", "cooldown", "ramp"):
+            canon = "Warmup" if tl == "warmup" else ("Cooldown" if tl == "cooldown" else "Ramp")
+            out.append({
+                "type": canon,
+                "duration_sec": max(60, min(7200, int(iv.get("duration_sec") or 300))),
+                "power_low_pct": max(35, min(180, int(iv.get("power_low_pct") or (65 if canon == "Cooldown" else 45)))),
+                "power_high_pct": max(35, min(180, int(iv.get("power_high_pct") or (40 if canon == "Cooldown" else 75)))),
+                "cadence": cadence,
+                "name": name or canon,
+            })
+        else:
+            out.append({
+                "type": "SteadyState",
+                "duration_sec": max(30, min(10800, int(iv.get("duration_sec") or 300))),
+                "power_pct": max(35, min(220, int(iv.get("power_pct") or 80))),
+                "cadence": cadence,
+                "name": name or "Steady Block",
+            })
+    return out
+
+
+@router.post("/archive/generate-ai")
+def generate_ai_library_workout(req: ArchiveGenerateAiRequest):
+    """Generates a structured cycling workout from a natural-language prompt for the Workout Customizer."""
+    uid = get_current_user_id()
+    prompt_text = (req.prompt or "").strip()
+    if not prompt_text:
+        raise HTTPException(status_code=400, detail="Please enter a workout prompt.")
+
+    ftp = int(get_setting("athlete_ftp", 250, user_id=uid))
+    from app.services.workout_archive_service import adjust_workout_structure
+    from app.services.coach_chat_service import get_gemini_api_key
+    from app.services.gemini_client import generate_structured_json
+
+    dur_match = re.search(r"(\d{2,3})\s*(?:m|min|mins|minute|minutes)\b", prompt_text.lower())
+    parsed_dur = int(req.duration_minutes or (dur_match.group(1) if dur_match else 0) or 0)
+    target_dur = max(20, min(240, parsed_dur)) if parsed_dur > 0 else None
+
+    api_key = get_gemini_api_key()
+    generated: Optional[Dict[str, Any]] = None
+    model_used: Optional[str] = None
+    provider = "fallback"
+
+    if api_key:
+        schema = {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string"},
+                "focus_area": {"type": "string"},
+                "ai_rationale": {"type": "string"},
+                "intervals": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "type": {"type": "string"},
+                            "name": {"type": "string"},
+                            "duration_sec": {"type": "integer"},
+                            "power_pct": {"type": "integer"},
+                            "power_low_pct": {"type": "integer"},
+                            "power_high_pct": {"type": "integer"},
+                            "repeat": {"type": "integer"},
+                            "on_duration_sec": {"type": "integer"},
+                            "off_duration_sec": {"type": "integer"},
+                            "on_power_pct": {"type": "integer"},
+                            "off_power_pct": {"type": "integer"},
+                            "cadence": {"type": "integer"},
+                        },
+                        "required": ["type", "name"],
+                    },
+                },
+            },
+            "required": ["title", "focus_area", "ai_rationale", "intervals"],
+        }
+        ai_prompt = (
+            f"Design a structured indoor cycling workout for an athlete with FTP {ftp}W based on this request:\n"
+            f"\"{prompt_text}\"\n"
+            f"{f'Target total duration: {target_dur} minutes.' if target_dur else ''}\n\n"
+            "Rules:\n"
+            "- Always include a Warmup, structured main work blocks (SteadyState, Ramp, or Repeats), and a Cooldown.\n"
+            "- Allowed interval `type` values: 'Warmup', 'SteadyState', 'Repeats', 'Ramp', 'Cooldown'.\n"
+            "- For Warmup/Cooldown/Ramp: provide `duration_sec`, `power_low_pct`, `power_high_pct`, `cadence`, `name`.\n"
+            "- For SteadyState: provide `duration_sec`, `power_pct`, `cadence`, `name`.\n"
+            "- For Repeats: provide `repeat`, `on_duration_sec`, `off_duration_sec`, `on_power_pct`, `off_power_pct`, `cadence`, `name`.\n"
+            "- Write `ai_rationale` as concise, accurate coaching notes explaining the physiological stimulus and execution cues."
+        )
+        parsed_json, model_used = generate_structured_json(
+            api_key,
+            ai_prompt,
+            schema,
+            system_instruction="You are an elite WorldTour cycling Directeur Sportive and exercise physiologist.",
+            timeout=20.0,
+            user_id=uid,
+        )
+        if isinstance(parsed_json, dict) and parsed_json.get("intervals"):
+            norm_intervals = _normalize_ai_intervals(parsed_json.get("intervals"))
+            if norm_intervals:
+                generated = {
+                    "id": None,
+                    "title": str(parsed_json.get("title") or "AI Custom Workout").strip()[:90],
+                    "focus_area": str(parsed_json.get("focus_area") or "Structured Training").strip()[:50],
+                    "ai_rationale": str(parsed_json.get("ai_rationale") or "").strip(),
+                    "source": "archive",
+                    "intervals": norm_intervals,
+                }
+                provider = "gemini"
+
+    if not generated:
+        from app.services.workout_catalog import select_diverse_archetype
+        pl = prompt_text.lower()
+        cat = "sweet_spot"
+        if any(k in pl for k in ("vo2", "v02", "40/20", "30/30", "30/15", "max aerobic", "5m")):
+            cat = "vo2_max"
+        elif any(k in pl for k in ("threshold", "ftp", "over-under", "over under", "20m")):
+            cat = "threshold"
+        elif any(k in pl for k in ("tempo", "torque", "climb", "muscular")):
+            cat = "tempo"
+        elif any(k in pl for k in ("endurance", "zone 2", "z2", "base", "aerobic", "easy", "recovery", "flush")):
+            cat = "endurance_base"
+        elif any(k in pl for k in ("sprint", "anaerobic", "neuromuscular", "express", "short", "time-crunched")):
+            cat = "express"
+
+        dur_val = target_dur or 60
+        arch = select_diverse_archetype(cat, dur_val, ftp=ftp, user_id=uid)
+        generated = {
+            "id": None,
+            "title": arch.get("title") or "Custom AI Workout",
+            "focus_area": arch.get("focus_area") or "Structured Training",
+            "ai_rationale": arch.get("ai_rationale") or "",
+            "source": "archive",
+            "intervals": arch.get("intervals") or [],
+        }
+
+    hydrated = adjust_workout_structure(
+        generated,
+        target_duration_min=target_dur if provider == "fallback" else None,
+        ftp=ftp,
+    )
+    if not hydrated.get("ai_rationale"):
+        hydrated["ai_rationale"] = _build_fallback_workout_notes(hydrated, ftp)
+    hydrated["description"] = hydrated["ai_rationale"]
+    hydrated["source"] = "archive"
+    return {
+        "success": True,
+        "provider": provider,
+        "model": model_used or "powersync-sports-science",
+        "workout": hydrated,
+    }
+
+
+@router.post("/archive/generate-notes")
+def generate_ai_workout_notes(req: ArchiveGenerateNotesRequest):
+    """Generates fresh, accurate coaching notes & description based on the current modified intervals."""
     uid = get_current_user_id()
     ftp = int(get_setting("athlete_ftp", 250, user_id=uid))
     from app.services.workout_archive_service import adjust_workout_structure
+    from app.services.coach_chat_service import get_gemini_api_key
+    from app.services.gemini_client import generate_structured_json
 
     hydrated = adjust_workout_structure(
         {
-            "title": req.title or "Custom_Workout",
-            "ai_rationale": req.ai_rationale or "",
-            "intervals": req.intervals,
+            "title": (req.title or "Custom Workout").strip(),
+            "focus_area": (req.focus_area or "").strip(),
+            "ai_rationale": "",
+            "intervals": req.intervals or [],
         },
-        target_duration_min=req.duration_minutes,
-        intensity_adjust_pct=int(req.intensity_adjust_pct or 0),
         ftp=ftp,
     )
-    zwo_content = hydrated.get("zwo_content", "")
-    safe_title = re.sub(r"[^A-Za-z0-9_-]+", "_", hydrated.get("title") or "PowerSync_Workout").strip("_")
-    filename = f"{safe_title or 'PowerSync_Workout'}.zwo"
-    return Response(
-        content=zwo_content,
-        media_type="application/octet-stream",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
+    interval_summary = _summarize_intervals_for_ai(hydrated.get("intervals") or [], ftp)
+    fallback_notes = _build_fallback_workout_notes(hydrated, ftp)
+
+    api_key = get_gemini_api_key()
+    if api_key and hydrated.get("intervals"):
+        schema = {
+            "type": "object",
+            "properties": {
+                "notes": {"type": "string"},
+                "focus_area": {"type": "string"},
+            },
+            "required": ["notes", "focus_area"],
+        }
+        prompt = (
+            f"Write concise, accurate coaching notes (2-3 sentences) for this modified cycling workout:\n"
+            f"- Title: {hydrated.get('title')}\n"
+            f"- Athlete FTP: {ftp}W\n"
+            f"- Duration: {hydrated.get('duration_minutes')} min\n"
+            f"- Normalized Power: {hydrated.get('normalized_power_watts')}W (IF {hydrated.get('intensity_factor')})\n"
+            f"- Estimated TSS: {hydrated.get('estimated_tss')} | Total XSS: {round(float(hydrated.get('total_xss') or 0))}\n"
+            f"- Intervals: {interval_summary}\n\n"
+            "Describe the actual physiological stimulus, target wattage/zones, and pacing focus of these exact intervals."
+        )
+        parsed, model_used = generate_structured_json(
+            api_key,
+            prompt,
+            schema,
+            system_instruction="You are a cycling coach writing concise, accurate workout descriptions.",
+            timeout=14.0,
+            user_id=uid,
+        )
+        if isinstance(parsed, dict) and str(parsed.get("notes") or "").strip():
+            return {
+                "success": True,
+                "provider": "gemini",
+                "model": model_used,
+                "notes": str(parsed["notes"]).strip(),
+                "focus_area": str(parsed.get("focus_area") or hydrated.get("focus_area") or "Custom").strip(),
+            }
+
+    return {
+        "success": True,
+        "provider": "fallback",
+        "model": "powersync-sports-science",
+        "notes": fallback_notes,
+        "focus_area": hydrated.get("focus_area") or "Custom",
+    }
+
+
+@router.post("/archive/schedule-today")
+def schedule_library_workout_today(req: ArchiveWorkoutSaveRequest):
+    """Saves the customized workout and schedules it as today's active workout."""
+    uid = get_current_user_id()
+    if uid == "usr_guest":
+        raise HTTPException(status_code=401, detail="Sign in required to schedule today's workout.")
+
+    ftp = int(get_setting("athlete_ftp", 250, user_id=uid))
+    today_iso = get_athlete_date(uid).isoformat()
+    from app.database import save_scheduled_workout
+    from app.services.workout_archive_service import adjust_workout_structure, save_custom_workout
+
+    base = {
+        "id": req.id,
+        "title": req.title.strip() or "Custom Workout",
+        "description": req.description or req.ai_rationale or "",
+        "focus_area": req.focus_area or "Custom",
+        "ai_rationale": req.ai_rationale or "",
+        "date": today_iso,
+        "status": "scheduled",
+        "intervals": req.intervals,
+    }
+    if req.duration_minutes or (req.intensity_adjust_pct and req.intensity_adjust_pct != 0):
+        base = adjust_workout_structure(
+            base,
+            target_duration_min=req.duration_minutes,
+            intensity_adjust_pct=int(req.intensity_adjust_pct or 0),
+            ftp=ftp,
+        )
+        base["id"] = req.id
+        base["date"] = today_iso
+        base["status"] = "scheduled"
+
+    saved = save_custom_workout(base, user_id=uid, ftp=ftp)
+    saved["badge"] = "⭐ Coach's Choice"
+    saved["badge_color"] = "emerald"
+    saved["date"] = today_iso
+    saved["status"] = "scheduled"
+
+    save_scheduled_workout(saved, today_iso, user_id=uid)
+
+    workout_cache = get_current_workout_cache()
+    options_cache = get_current_options_cache()
+    workout_cache.clear()
+    workout_cache.update(saved)
+    options_cache[saved["id"]] = saved
+    USER_WORKOUT_CACHE_DATE[uid] = today_iso
+
+    return {
+        "success": True,
+        "message": f"Scheduled '{saved['title']}' as today's workout.",
+        "target_date": today_iso,
+        "workout": saved,
+    }
 
 
 class ArchivePushGarminRequest(BaseModel):

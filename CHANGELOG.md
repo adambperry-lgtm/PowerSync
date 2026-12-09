@@ -3,6 +3,23 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.2.0] - 2026-12-09
+### Added
+- **Workout Library AI Prompt Generator**:
+  - Added an interactive **AI Workout Generator** (`#archiveAiGenForm`, `POST /api/workouts/archive/generate-ai`) inside the Workout Customizer that builds a structured workout from any natural-language prompt and loads it directly into the customizer for fine-tuning.
+- **Automatic AI Coaching Notes Regeneration**:
+  - Added `POST /api/workouts/archive/generate-notes` and [`refreshArchiveAiNotes()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L11113-L11151) so modifying intervals, intensity, or duration in the customizer automatically replaces stale notes with accurate coaching notes & physiological descriptions based on the modified intervals (plus an on-demand `✨ Refresh AI Notes` button).
+- **Schedule as Today's Workout**:
+  - Added `POST /api/workouts/archive/schedule-today` and the `📅 Schedule as Today's Workout` button (`#btnArchiveScheduleToday`) in the Workout Customizer to immediately set any customized or AI-generated session as today's active workout.
+
+### Changed
+- **Renamed Workout Archive Tab to Workout Library**:
+  - Renamed the navigation tab and panel header from **Workout Archive** to **Workout Library** (`Studio`) across [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html) (`app.js?v=187`).
+
+### Removed
+- **`.ZWO` File Download Functionality**:
+  - Removed the `⬇️ .ZWO` download button (`#btnArchiveDownloadZwo`), [`downloadArchiveZwo()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js), and the `/api/workouts/download-zwo` / `/api/workouts/archive/download-zwo` endpoints.
+
 ## [3.1.0] - 2026-12-09
 ### Added
 - **Original Forecasted Workout Alternative on Recovery Adaptation**:
