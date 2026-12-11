@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.2.5",
-        "release_name": "Post-Ride Fueling Guidance Debrief",
+        "version": "3.3.0",
+        "release_name": "Plan Pause & Phase-Back-In Ramp",
         "build_date": "2026-12-11",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.3.0",
+                "date": "2026-12-11",
+                "title": "Plan Pause & Phase-Back-In Ramp",
+                "items": [
+                    "Coach Chat Plan Pause & Phase-Back-In: Ask Coach Chat to pause your training plan for upcoming or current travel/breaks without deleting your target plans or Spiderweb goals, and automatically build a progressive phase-back-in ramp (Aerobic Re-Entry -> Tempo -> Sweet Spot) across daily workouts, 3-day forecast, and macrocycle phase."
+                ]
+            },
             {
                 "version": "v3.2.5",
                 "date": "2026-12-11",

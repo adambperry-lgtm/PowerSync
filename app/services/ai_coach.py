@@ -132,8 +132,10 @@ def build_adaptive_workout_local(
 
     # 0. Parse explicit duration or intent from user_note if provided
     from app.database import get_setting, get_current_user_id
+    from app.services.plan_service import get_plan_pause_state
     uid = get_current_user_id()
-    is_travel_recovery = bool(get_setting("travel_recovery_week_active", False, user_id=uid))
+    pause_state = get_plan_pause_state(target_date=target_date, user_id=uid)
+    is_travel_recovery = bool(pause_state.get("is_paused"))
 
     import re
     note_clean = (user_note or "").strip().lower()
@@ -147,11 +149,53 @@ def build_adaptive_workout_local(
     )
 
     if is_travel_recovery and not has_explicit_override:
-        title = "Rest Day & Light Mobility (Travel Week)"
+        p_reason = pause_state.get("reason") or "Travel & Recovery"
+        p_start = pause_state.get("pause_start")
+        p_end = pause_state.get("pause_end")
+        r_start = pause_state.get("ramp_start")
+        r_end = pause_state.get("ramp_end")
+        r_days = pause_state.get("ramp_days", 0)
+        window_str = f" ({p_start} to {p_end})" if (p_start and p_end) else ""
+        ramp_str = f" Your {r_days}-day phase-back-in ramp begins {r_start} through {r_end}." if (r_days and r_start and r_end) else ""
+
+        if pause_state.get("mode") == "light_maintenance":
+            title = f"30-Min Light Maintenance Spin ({p_reason})"
+            focus_area = "Active Recovery & Mobility"
+            badge_text = "🧘 Plan Paused • Light Maintenance"
+            ai_rationale = (
+                f"Training Plan Paused{window_str}: Maintaining gentle aerobic blood flow with an optional 30-min Zone 1 spin (<55% FTP, ~{round(ftp * 0.50)}W) "
+                f"and mobility work.{ramp_str}"
+            )
+            intervals = [
+                {"type": "Warmup", "duration_sec": 300, "power_low_pct": 38, "power_high_pct": 48, "cadence": 85, "name": "Easy Warmup"},
+                {"type": "SteadyState", "duration_sec": 1200, "power_pct": 50, "cadence": 88, "name": "Zone 1 Maintenance Spin"},
+                {"type": "Cooldown", "duration_sec": 300, "power_low_pct": 48, "power_high_pct": 38, "cadence": 82, "name": "Relaxed Cooldown"}
+            ]
+            workout_obj = {
+                "id": "workout_primary",
+                "option_type": "recovery",
+                "badge": badge_text,
+                "badge_color": "emerald",
+                "title": title,
+                "description": f"Plan paused{window_str}. Optional light maintenance spin & mobility.",
+                "focus_area": focus_area,
+                "duration_minutes": 30,
+                "estimated_tss": 12,
+                "ai_rationale": ai_rationale,
+                "intervals": intervals,
+                "is_travel_recovery": True,
+                "is_plan_paused": True,
+            }
+            workout_obj["zwo_content"] = generate_zwo_xml(workout_obj, ftp)
+            workout_obj["intervals_icu_text"] = generate_intervals_icu_text(workout_obj)
+            return enrich_workout_strain(workout_obj, ftp)
+
+        title = f"Rest Day & Light Mobility ({p_reason})"
         focus_area = "Rest & Recovery"
-        badge_text = "🧘 Travel & Recovery Week"
+        badge_text = "🧘 Plan Paused • Travel & Recovery"
         ai_rationale = (
-            "Travel & Recovery Week Active: High-intensity intervals are cleared. Today is designated for restorative passive rest, travel adaptation, or light mobility to absorb prior training load before starting your new block next week."
+            f"Training Plan Paused{window_str}: High-intensity intervals are paused while your active goals remain preserved. "
+            f"Today is designated for restorative passive rest, travel adaptation, or light mobility.{ramp_str}"
         )
         workout_obj = {
             "id": "workout_primary",
@@ -159,13 +203,14 @@ def build_adaptive_workout_local(
             "badge": badge_text,
             "badge_color": "emerald",
             "title": title,
-            "description": "Rest, travel recovery, and light mobility work.",
+            "description": f"Plan paused{window_str}. Rest, travel recovery, and light mobility work.",
             "focus_area": focus_area,
             "duration_minutes": 0,
             "estimated_tss": 0,
             "ai_rationale": ai_rationale,
             "intervals": [],
-            "is_travel_recovery": True
+            "is_travel_recovery": True,
+            "is_plan_paused": True,
         }
         workout_obj["zwo_content"] = generate_zwo_xml(workout_obj, ftp)
         workout_obj["intervals_icu_text"] = generate_intervals_icu_text(workout_obj)
@@ -273,6 +318,50 @@ def build_adaptive_workout_local(
             "estimated_tss": estimated_tss,
             "ai_rationale": ai_rationale,
             "intervals": intervals
+        }
+        workout_obj["zwo_content"] = generate_zwo_xml(workout_obj, ftp)
+        workout_obj["intervals_icu_text"] = generate_intervals_icu_text(workout_obj)
+        return enrich_workout_strain(workout_obj, ftp)
+
+    # 0B-2. Phase-Back-In Progressive Ramp (following a scheduled plan pause)
+    if pause_state.get("is_phase_in") and not has_explicit_override:
+        tier = pause_state.get("phase_in_tier") or "early_aerobic"
+        ramp_idx = pause_state.get("ramp_day_index", 1)
+        ramp_days = pause_state.get("ramp_days", 4)
+        dur_scale = float(pause_state.get("duration_scale") or 0.7)
+        ramp_dur = max(25, min(duration, int(round((duration * dur_scale) / 5.0) * 5)))
+
+        if tier == "early_aerobic" or recovery_score < 50:
+            zone_key = "endurance_base"
+            tier_label = "Aerobic Re-Entry (Z1/Z2)"
+        elif tier == "mid_tempo":
+            zone_key = "tempo" if recovery_score >= 55 else "endurance_base"
+            tier_label = "Progressive Tempo Re-Entry" if zone_key == "tempo" else "Aerobic Base Re-Entry"
+        else:
+            zone_key = "sweet_spot" if (recovery_score >= 60 and not has_glycolytic_surge) else "tempo"
+            tier_label = "Sub-Threshold Re-Entry" if zone_key == "sweet_spot" else "Tempo Re-Entry"
+
+        plan_ctx_str = f"Phase-Back-In Day {ramp_idx}/{ramp_days}"
+        selected = select_diverse_archetype(zone_key, ramp_dur, ftp=ftp, plan_ctx=plan_ctx_str, user_id=uid)
+        p_reason = pause_state.get("reason") or "Travel / Break"
+        workout_obj = {
+            "id": "workout_primary",
+            "option_type": "primary",
+            "badge": f"🔄 Phase-Back-In (Day {ramp_idx}/{ramp_days})",
+            "badge_color": "blue",
+            "title": f"{selected['title']} (Phase-In)",
+            "description": f"{tier_label} following your {p_reason} pause ({ramp_dur}m, capped at ~{pause_state.get('intensity_cap_pct', 75)}% FTP).",
+            "focus_area": f"Phase-Back-In • {tier_label}",
+            "duration_minutes": ramp_dur,
+            "estimated_tss": selected["estimated_tss"],
+            "ai_rationale": (
+                f"Phase-Back-In Day {ramp_idx} of {ramp_days} (following {p_reason} pause {pause_state.get('pause_start')} to {pause_state.get('pause_end')}): "
+                f"Volume scaled to {ramp_dur} min ({int(round(dur_scale * 100))}% of normal) with {tier_label} to rebuild aerobic rhythm "
+                f"and protect recovery ({recovery_score}% Whoop recovery) before returning to full block intensity."
+            ),
+            "intervals": selected["intervals"],
+            "is_phase_in": True,
+            "archetype_id": selected.get("archetype_id"),
         }
         workout_obj["zwo_content"] = generate_zwo_xml(workout_obj, ftp)
         workout_obj["intervals_icu_text"] = generate_intervals_icu_text(workout_obj)

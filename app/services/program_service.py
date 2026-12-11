@@ -273,22 +273,42 @@ def get_current_program(
             except Exception:
                 target_date = today + datetime.timedelta(days=35)
 
+    from app.services.plan_service import get_plan_pause_state
+    pause_state = get_plan_pause_state(target_date=today, user_id=uid)
+    paused_offset = int(pause_state.get("paused_days_elapsed") or 0) if not has_specific_event else 0
+
     total_days = max(7, (target_date - start_date).days)
-    elapsed_days = max(0, (today - start_date).days)
+    elapsed_days = max(0, (today - start_date).days - paused_offset)
     total_weeks = max(1, round(total_days / 7))
     current_week = min(total_weeks, max(1, (elapsed_days // 7) + 1))
     pct_elapsed = min(1.0, elapsed_days / float(total_days))
 
     # Determine Periodization Phase (Base -> Build -> Peak / Specialty -> Taper / Mastery)
-    is_travel_recovery = bool(get_setting("travel_recovery_week_active", False, user_id=uid))
+    is_travel_recovery = bool(pause_state.get("is_paused"))
 
     if is_travel_recovery:
-        phase = "Recovery & Travel Week"
-        phase_focus = "Rest, Recovery & Light Cross-Training"
-        phase_desc = "Scheduled deload & travel week. Priority is metabolic recovery, mobility, and shedding chronic fatigue before launching a new training block next week."
+        p_reason = pause_state.get("reason") or "Travel & Recovery"
+        p_window = f" ({pause_state['pause_start']} to {pause_state['pause_end']})" if pause_state.get("pause_start") else ""
+        r_note = f" Phase-back-in ({pause_state['ramp_days']}d) starts {pause_state['ramp_start']}." if pause_state.get("ramp_days") else ""
+        phase = f"Plan Paused ({p_reason})"
+        phase_focus = "Rest, Recovery & Light Mobility"
+        phase_desc = f"Training plan paused{p_window}. Your target goals are preserved while prioritizing recovery.{r_note}"
         target_focus_duration = "Active Recovery & Mobility"
         target_strain_distribution = {"low_pct": 95, "high_pct": 5, "peak_pct": 0}
         phase_4_label = "4. Recovery Deload"
+    elif pause_state.get("is_phase_in"):
+        r_idx = pause_state.get("ramp_day_index", 1)
+        r_days = pause_state.get("ramp_days", 4)
+        phase = f"Phase-Back-In (Day {r_idx}/{r_days})"
+        phase_focus = "Progressive Aerobic Re-Entry"
+        phase_desc = (
+            f"Gradual ramp-up following your {pause_state.get('reason') or 'travel'} pause "
+            f"({pause_state.get('ramp_start')} to {pause_state.get('ramp_end')}). "
+            f"Volume is scaled to {int(round(pause_state.get('duration_scale', 0.7) * 100))}% and intensity capped at ~{pause_state.get('intensity_cap_pct', 75)}% FTP."
+        )
+        target_focus_duration = "Aerobic & Tempo Re-Entry"
+        target_strain_distribution = {"low_pct": 88, "high_pct": 12, "peak_pct": 0}
+        phase_4_label = "4. Mastery & Test" if not has_specific_event else "4. Taper & Fresh"
     elif has_specific_event:
         # Event lead-up with true race taper
         phase_4_label = "4. Taper & Fresh"

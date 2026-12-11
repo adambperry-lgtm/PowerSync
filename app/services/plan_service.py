@@ -661,15 +661,17 @@ def execute_clear_travel_recovery_week(user_id: Optional[str] = None) -> Dict[st
     uid = user_id or get_current_user_id()
     today_dt = get_athlete_date(uid)
 
-    # 1. Clear Travel & Recovery Week flags and any stale travel-rest entries in coach_forecast_plan
+    # 1. Clear Travel & Recovery Week flags, plan_pause_config, and any stale travel-rest entries in coach_forecast_plan
     set_setting("travel_recovery_week_active", False, user_id=uid)
     set_setting("travel_recovery_week_start", "", user_id=uid)
     set_setting("travel_recovery_week_notes", "", user_id=uid)
+    set_setting("plan_pause_config", {"active": False}, user_id=uid)
+    set_setting("cached_daily_debrief", None, user_id=uid)
     existing_fc = get_setting("coach_forecast_plan", {}, user_id=uid)
     if isinstance(existing_fc, dict):
         cleaned_fc = {
             k: v for k, v in existing_fc.items()
-            if not (isinstance(v, dict) and "travel" in str(v.get("title") or "").lower())
+            if not (isinstance(v, dict) and any(tok in str(v.get("title") or "").lower() for tok in ["travel", "paused", "phase-back-in"]))
         }
         if len(cleaned_fc) != len(existing_fc):
             set_setting("coach_forecast_plan", cleaned_fc, user_id=uid)
@@ -752,3 +754,322 @@ def execute_clear_travel_recovery_week(user_id: Optional[str] = None) -> Dict[st
         "forecast": refreshed_outlook,
         "program": updated_program
     }
+
+
+def get_plan_pause_state(
+    target_date: Optional[datetime.date] = None,
+    user_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Evaluates the athlete's scheduled training plan pause & phase-back-in ramp
+    for a given target_date (defaults to athlete's today).
+    """
+    from app.database import get_current_user_id, get_athlete_date, get_setting
+
+    uid = user_id or get_current_user_id()
+    check_date = target_date or get_athlete_date(uid)
+    if isinstance(check_date, datetime.datetime):
+        check_date = check_date.date()
+
+    default_state = {
+        "configured": False,
+        "status": "none",
+        "is_paused": False,
+        "is_phase_in": False,
+        "is_upcoming": False,
+        "pause_start": "",
+        "pause_end": "",
+        "pause_days": 0,
+        "ramp_start": "",
+        "ramp_end": "",
+        "ramp_days": 0,
+        "ramp_day_index": 0,
+        "ramp_progress_pct": 0,
+        "intensity_cap_pct": 100,
+        "duration_scale": 1.0,
+        "phase_in_tier": None,
+        "reason": "",
+        "mode": "rest_or_mobility",
+        "paused_days_elapsed": 0,
+    }
+
+    cfg = get_setting("plan_pause_config", None, user_id=uid)
+    if isinstance(cfg, dict) and cfg.get("active"):
+        try:
+            p_start = datetime.date.fromisoformat(str(cfg["pause_start"])[:10])
+            p_end = datetime.date.fromisoformat(str(cfg["pause_end"])[:10])
+            r_days = max(0, int(cfg.get("ramp_days") or 0))
+            r_end_str = cfg.get("ramp_end")
+            if r_end_str:
+                r_end = datetime.date.fromisoformat(str(r_end_str)[:10])
+            else:
+                r_end = p_end + datetime.timedelta(days=r_days)
+            r_start = p_end + datetime.timedelta(days=1)
+            pause_days = max(1, (p_end - p_start).days + 1)
+            reason = str(cfg.get("reason") or "Travel / Break")
+            mode = str(cfg.get("mode") or "rest_or_mobility")
+
+            if check_date > r_end:
+                return default_state
+
+            # Calculate how many pause days have elapsed up to check_date (for macrocycle pause offset)
+            if check_date < p_start:
+                paused_days_elapsed = 0
+            elif check_date <= p_end:
+                paused_days_elapsed = (check_date - p_start).days + 1
+            else:
+                paused_days_elapsed = pause_days
+
+            state = {
+                **default_state,
+                "configured": True,
+                "pause_start": p_start.isoformat(),
+                "pause_end": p_end.isoformat(),
+                "pause_days": pause_days,
+                "ramp_start": r_start.isoformat() if r_days > 0 else "",
+                "ramp_end": r_end.isoformat() if r_days > 0 else "",
+                "ramp_days": r_days,
+                "reason": reason,
+                "mode": mode,
+                "paused_days_elapsed": paused_days_elapsed,
+            }
+
+            if check_date < p_start:
+                state["status"] = "upcoming"
+                state["is_upcoming"] = True
+            elif p_start <= check_date <= p_end:
+                state["status"] = "paused"
+                state["is_paused"] = True
+                state["intensity_cap_pct"] = 55 if mode == "light_maintenance" else 0
+                state["duration_scale"] = 0.4 if mode == "light_maintenance" else 0.0
+            else:
+                # Inside phase-back-in ramp window
+                ramp_idx = (check_date - p_end).days
+                progress = ramp_idx / float(max(1, r_days))
+                state["status"] = "phase_in"
+                state["is_phase_in"] = True
+                state["ramp_day_index"] = ramp_idx
+                state["ramp_progress_pct"] = min(100, max(10, round(progress * 100)))
+                if progress <= 0.35:
+                    state["intensity_cap_pct"] = 68
+                    state["duration_scale"] = 0.55
+                    state["phase_in_tier"] = "early_aerobic"
+                elif progress <= 0.70:
+                    state["intensity_cap_pct"] = 80
+                    state["duration_scale"] = 0.75
+                    state["phase_in_tier"] = "mid_tempo"
+                else:
+                    state["intensity_cap_pct"] = 92
+                    state["duration_scale"] = 0.90
+                    state["phase_in_tier"] = "late_sweet_spot"
+
+            return state
+        except Exception as e:
+            print("Error evaluating plan_pause_config:", e)
+
+    # Backward compatibility with legacy boolean flag
+    if bool(get_setting("travel_recovery_week_active", False, user_id=uid)):
+        return {
+            **default_state,
+            "configured": True,
+            "status": "paused",
+            "is_paused": True,
+            "reason": "Travel & Recovery Week",
+            "mode": "rest_or_mobility",
+            "intensity_cap_pct": 0,
+            "duration_scale": 0.0,
+        }
+
+    return default_state
+
+
+def _refresh_caches_for_plan_change(uid: str) -> Dict[str, Any]:
+    """Rebuilds today's workout cache, 3-day forecast, and program snapshot after a plan pause change."""
+    from app.database import get_athlete_date, get_setting, set_setting, get_db_connection
+    from app.services.forecast_service import save_coach_forecast_plan
+    from app.services.review_coach import build_preference_aligned_outlook_days
+    from app.services.program_service import get_current_program
+    from app.services.ai_coach import build_workout_bundle
+    from app.services.preferences_service import get_day_target_config
+    from app.routers.workouts import USER_WORKOUT_CACHE, USER_OPTIONS_CACHE
+
+    today_dt = get_athlete_date(uid)
+    set_setting("cached_daily_debrief", None, user_id=uid)
+
+    conn = get_db_connection()
+    c = conn.cursor()
+    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+    whoop_row = c.fetchone()
+    conn.close()
+
+    whoop_dict = dict(whoop_row) if whoop_row else {}
+    rec_score = int(whoop_dict.get("recovery_score") or 65)
+    hrv_val = float(whoop_dict.get("hrv_rmssd") or 45.0)
+    sleep_sc = int(whoop_dict.get("sleep_performance") or 75)
+    try:
+        athlete_ftp = int(get_setting("athlete_ftp", 250, user_id=uid))
+    except Exception:
+        athlete_ftp = 250
+
+    day_cfg = get_day_target_config(today_dt)
+    if day_cfg.get("is_default_rest") or day_cfg.get("is_directive_rest"):
+        target_dur = 0
+    else:
+        pref_dur = day_cfg.get("preferred_duration_min", 45)
+        target_dur = pref_dur if pref_dur > 0 else 45
+
+    bundle = build_workout_bundle(
+        recovery_score=rec_score,
+        hrv_rmssd=hrv_val,
+        sleep_score=sleep_sc,
+        recent_volume_hours=4.5,
+        recent_high_intensity=False,
+        target_duration_min=target_dur,
+        ftp=athlete_ftp,
+        target_date=today_dt,
+    )
+
+    primary_w = bundle["primary"]
+    all_opts = bundle["all_options"]
+
+    w_cache = USER_WORKOUT_CACHE.setdefault(uid, {})
+    o_cache = USER_OPTIONS_CACHE.setdefault(uid, {})
+    w_cache.clear()
+    w_cache.update(primary_w)
+    o_cache.clear()
+    for opt in all_opts:
+        o_cache[opt["id"]] = opt
+
+    refreshed_outlook = []
+    try:
+        refreshed_outlook = build_preference_aligned_outlook_days(
+            today=today_dt,
+            today_recovery=rec_score,
+            today_strain=0.0,
+            workout_strain=0.0,
+            is_today=False,
+            is_yesterday=False,
+            has_trained_today=False,
+            session_summary={},
+            ftp=athlete_ftp,
+            program={},
+        )
+        save_coach_forecast_plan(uid, refreshed_outlook)
+    except Exception as e:
+        print("Error refreshing outlook after plan pause change:", e)
+
+    updated_program = get_current_program(user_id=uid)
+    return {
+        "active_workout": primary_w,
+        "options": all_opts,
+        "forecast": refreshed_outlook,
+        "program": updated_program,
+    }
+
+
+def schedule_plan_pause_and_ramp(
+    pause_start: str,
+    pause_end: str,
+    ramp_days: Optional[int] = None,
+    reason: str = "Travel / Break",
+    mode: str = "rest_or_mobility",
+    user_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Schedules a non-destructive training plan pause for [pause_start, pause_end]
+    followed by an automatic progressive phase-back-in ramp period.
+    Preserves active target plans and Spiderweb goals.
+    """
+    from app.database import get_current_user_id, get_athlete_date, set_setting
+
+    uid = user_id or get_current_user_id()
+    today_dt = get_athlete_date(uid)
+
+    try:
+        start_dt = datetime.date.fromisoformat(str(pause_start)[:10])
+        end_dt = datetime.date.fromisoformat(str(pause_end)[:10])
+    except Exception:
+        return {"success": False, "error": "Invalid date format. Please use YYYY-MM-DD."}
+
+    if end_dt < start_dt:
+        start_dt, end_dt = end_dt, start_dt
+
+    pause_days = (end_dt - start_dt).days + 1
+    if ramp_days is None or int(ramp_days) <= 0:
+        if pause_days <= 2:
+            computed_ramp = 2
+        elif pause_days <= 5:
+            computed_ramp = 4
+        elif pause_days <= 10:
+            computed_ramp = 5
+        else:
+            computed_ramp = 7
+    else:
+        computed_ramp = max(1, min(14, int(ramp_days)))
+
+    ramp_start_dt = end_dt + datetime.timedelta(days=1)
+    ramp_end_dt = end_dt + datetime.timedelta(days=computed_ramp)
+
+    clean_mode = mode if mode in ("rest_or_mobility", "light_maintenance") else "rest_or_mobility"
+    cfg = {
+        "active": True,
+        "pause_start": start_dt.isoformat(),
+        "pause_end": end_dt.isoformat(),
+        "pause_days": pause_days,
+        "ramp_days": computed_ramp,
+        "ramp_start": ramp_start_dt.isoformat(),
+        "ramp_end": ramp_end_dt.isoformat(),
+        "reason": (reason or "Travel / Break").strip(),
+        "mode": clean_mode,
+        "created_at": today_dt.isoformat(),
+    }
+
+    set_setting("plan_pause_config", cfg, user_id=uid)
+    # Use plan_pause_config as the clean, date-scoped source of truth
+    set_setting("travel_recovery_week_active", False, user_id=uid)
+    set_setting("travel_recovery_week_start", "", user_id=uid)
+    set_setting("travel_recovery_week_notes", "", user_id=uid)
+
+    refreshed = _refresh_caches_for_plan_change(uid)
+    today_state = get_plan_pause_state(target_date=today_dt, user_id=uid)
+
+    return {
+        "success": True,
+        "action_type": "pause_training_plan",
+        "pause_config": cfg,
+        "current_state": today_state,
+        "message": (
+            f"Training plan paused from {cfg['pause_start']} to {cfg['pause_end']} ({pause_days} days, '{cfg['reason']}'), "
+            f"with a {computed_ramp}-day phase-back-in ramp from {cfg['ramp_start']} to {cfg['ramp_end']}."
+        ),
+        **refreshed,
+    }
+
+
+def clear_plan_pause(user_id: Optional[str] = None) -> Dict[str, Any]:
+    """Clears any active or upcoming plan pause / phase-back-in window and restores normal training."""
+    from app.database import get_current_user_id, set_setting, get_setting
+
+    uid = user_id or get_current_user_id()
+    set_setting("plan_pause_config", {"active": False}, user_id=uid)
+    set_setting("travel_recovery_week_active", False, user_id=uid)
+    set_setting("travel_recovery_week_start", "", user_id=uid)
+    set_setting("travel_recovery_week_notes", "", user_id=uid)
+
+    existing_fc = get_setting("coach_forecast_plan", {}, user_id=uid)
+    if isinstance(existing_fc, dict):
+        cleaned_fc = {
+            k: v for k, v in existing_fc.items()
+            if not (isinstance(v, dict) and any(tok in str(v.get("title") or "").lower() for tok in ["travel", "paused", "phase-back-in"]))
+        }
+        if len(cleaned_fc) != len(existing_fc):
+            set_setting("coach_forecast_plan", cleaned_fc, user_id=uid)
+
+    refreshed = _refresh_caches_for_plan_change(uid)
+    return {
+        "success": True,
+        "action_type": "clear_plan_pause",
+        "message": "Plan pause cleared. Normal training schedule and 3-day forecast restored.",
+        **refreshed,
+    }
+

@@ -3,6 +3,13 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.3.0] - 2026-12-11
+### Added
+- **Coach Chat Training Plan Pause & Phase-Back-In Ramp**:
+  - Added non-destructive, date-aware plan pausing (`plan_pause_config`) via [`schedule_plan_pause_and_ramp()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/plan_service.py#L964-L1044), [`get_plan_pause_state()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/plan_service.py#L756-L879), and [`clear_plan_pause()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/plan_service.py#L1047-L1072) in [`plan_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/plan_service.py), preserving active target plans and Spiderweb goals during travel or breaks.
+  - Added `pause_training_plan`, `get_plan_pause_status`, and `resume_or_clear_plan_pause` Gemini function-calling tools in [`coach_tools.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_tools.py) and updated [`coach_chat_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/coach_chat_service.py) so upcoming travel/pause requests are never hijacked by legacy plan-clear heuristics.
+  - Integrated per-date pause and progressive 3-tier phase-back-in ramp-up (`early_aerobic` -> `mid_tempo` -> `late_sweet_spot`, scaling duration and capping intensity) into [`ai_coach.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py), [`review_coach.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/review_coach.py), and [`program_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/program_service.py).
+
 ## [3.2.5] - 2026-12-11
 ### Changed
 - **Post-Ride Fueling Guidance in Today's Debrief**:

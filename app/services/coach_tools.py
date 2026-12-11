@@ -271,6 +271,63 @@ COACH_TOOL_DECLARATIONS = [
             "type": "OBJECT",
             "properties": {}
         }
+    },
+    {
+        "name": "pause_training_plan",
+        "description": (
+            "Pauses the athlete's training plan for a specific date window (e.g. an upcoming week of travel, vacation, or break) "
+            "WITHOUT deleting their active target plans or Spiderweb goals, and automatically builds a progressive phase-back-in "
+            "ramp-up period afterward (gradually scaling volume and intensity from Z1/Z2 aerobic re-entry to tempo/sweet spot). "
+            "Use this whenever the athlete asks to pause their plan for travel/vacation/break or asks to build in a phase-back-in period."
+        ),
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "start_date": {
+                    "type": "STRING",
+                    "description": "Start date of the pause/travel window in ISO format YYYY-MM-DD."
+                },
+                "end_date": {
+                    "type": "STRING",
+                    "description": "End date of the pause/travel window in ISO format YYYY-MM-DD."
+                },
+                "ramp_days": {
+                    "type": "INTEGER",
+                    "description": "Optional number of phase-back-in days after end_date (1-14). Auto-calculated from pause length if omitted (e.g. 5 days for a 1-week trip)."
+                },
+                "reason": {
+                    "type": "STRING",
+                    "description": "Optional reason for the pause (e.g. 'Travel', 'Work trip', 'Vacation', 'Illness recovery')."
+                },
+                "mode": {
+                    "type": "STRING",
+                    "description": "'rest_or_mobility' (default, full rest & light mobility) or 'light_maintenance' (optional 30m Z1 spin/cross-training)."
+                }
+            },
+            "required": ["start_date", "end_date"]
+        }
+    },
+    {
+        "name": "get_plan_pause_status",
+        "description": (
+            "Checks whether a training plan pause or phase-back-in ramp is currently scheduled, active, or in progress, "
+            "returning the exact pause dates, ramp dates, and current phase-in progress."
+        ),
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {}
+        }
+    },
+    {
+        "name": "resume_or_clear_plan_pause",
+        "description": (
+            "Cancels/clears any scheduled or active training plan pause and phase-back-in ramp, "
+            "immediately restoring normal daily workouts and 3-day forecast."
+        ),
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {}
+        }
     }
 ]
 
@@ -967,6 +1024,38 @@ def execute_coach_tool(name: str, args: Dict[str, Any], user_id: Optional[str] =
         from app.services.plan_service import execute_clear_travel_recovery_week
         res = execute_clear_travel_recovery_week(user_id=uid)
         res["tool_summary"] = "Cleared Travel & Recovery Week tag and restored normal training schedule"
+        return res
+    elif name == "pause_training_plan":
+        from app.services.plan_service import schedule_plan_pause_and_ramp
+        res = schedule_plan_pause_and_ramp(
+            pause_start=args.get("start_date", ""),
+            pause_end=args.get("end_date", ""),
+            ramp_days=args.get("ramp_days"),
+            reason=args.get("reason") or "Travel / Break",
+            mode=args.get("mode") or "rest_or_mobility",
+            user_id=uid,
+        )
+        if res.get("success"):
+            cfg = res.get("pause_config", {})
+            res["tool_summary"] = (
+                f"Paused training plan {cfg.get('pause_start')} to {cfg.get('pause_end')} ({cfg.get('reason')}) "
+                f"with {cfg.get('ramp_days')}-day phase-back-in ({cfg.get('ramp_start')} to {cfg.get('ramp_end')})"
+            )
+        else:
+            res["tool_summary"] = f"Failed to pause training plan: {res.get('error', 'Unknown error')}"
+        return res
+    elif name == "get_plan_pause_status":
+        from app.services.plan_service import get_plan_pause_state
+        st = get_plan_pause_state(user_id=uid)
+        if st.get("configured"):
+            summary = f"Plan pause status: {st['status']} ({st['pause_start']} to {st['pause_end']}, ramp {st['ramp_start']} to {st['ramp_end']})"
+        else:
+            summary = "No active or scheduled training plan pause"
+        return {**st, "tool_summary": summary}
+    elif name == "resume_or_clear_plan_pause":
+        from app.services.plan_service import clear_plan_pause
+        res = clear_plan_pause(user_id=uid)
+        res["tool_summary"] = "Cleared scheduled/active plan pause and restored normal training"
         return res
     else:
         return {"error": f"Unknown tool '{name}'", "tool_summary": f"Unknown tool '{name}'"}

@@ -533,7 +533,9 @@ def build_preference_aligned_outlook_days(
     planned_sessions = get_athlete_planned_sessions(uid)
     active_target_plan = get_active_target_plan(uid)
 
-    is_travel_recovery = bool(get_setting("travel_recovery_week_active", False, user_id=uid))
+    from app.services.plan_service import get_plan_pause_state
+    today_pause = get_plan_pause_state(target_date=today, user_id=uid)
+    is_travel_recovery = bool(today_pause.get("is_paused"))
 
     # Proactive weekly directive rest-day placement inside the 3-day outlook:
     # When the athlete has a weekly rest-day quota (e.g. 'one of Mon/Tue/Wed/Thu as an additional rest day')
@@ -636,12 +638,18 @@ def build_preference_aligned_outlook_days(
 
         has_specific_planned_session = bool(planned_sessions and tgt_iso in planned_sessions)
 
-        # CASE -1: Travel & Recovery Deload Week Active (when no explicit session is scheduled for this date)
-        if is_travel_recovery and not has_specific_planned_session:
+        day_pause = get_plan_pause_state(target_date=target_date, user_id=uid)
+
+        # CASE -1: Plan Paused / Travel & Recovery Window Active (when no explicit session is scheduled for this date)
+        if day_pause.get("is_paused") and not has_specific_planned_session:
+            p_reason = day_pause.get("reason") or "Travel & Recovery"
+            r_start = day_pause.get("ramp_start")
+            r_days = day_pause.get("ramp_days", 0)
+            ramp_tail = f" Phase-back-in ramp starts {r_start} ({r_days} days)." if (r_days and r_start) else ""
             if offset == 1:
                 desc = (
-                    f"Expected Recovery: ~{rec_est}% ({zone.capitalize()}). Travel & Recovery Week: Light 30m cross-training & mobility session "
-                    f"focusing on hips, core, and thoracic spine to ease travel fatigue without cardiovascular strain."
+                    f"Expected Recovery: ~{rec_est}% ({zone.capitalize()}). Plan Paused ({p_reason}): Light 30m cross-training & mobility session "
+                    f"focusing on hips, core, and thoracic spine to ease travel fatigue without cardiovascular strain.{ramp_tail}"
                 )
                 item = {
                     "day_offset": offset,
@@ -651,7 +659,7 @@ def build_preference_aligned_outlook_days(
                     "date_formatted": date_formatted,
                     "projected_recovery": rec_est,
                     "projected_zone": zone,
-                    "title": "30-Min Light Cross-Training & Mobility",
+                    "title": f"30-Min Light Cross-Training ({p_reason})",
                     "duration_min": 30,
                     "estimated_tss": 15,
                     "estimated_xss": 15,
@@ -660,6 +668,7 @@ def build_preference_aligned_outlook_days(
                     "peak_xss": 0,
                     "focus_duration": "Active Recovery & Mobility",
                     "focus": "Cross-Training",
+                    "is_travel_recovery": True,
                     "intervals": [
                         {"type": "Warmup", "duration_sec": 300, "power_low_pct": 35, "power_high_pct": 45, "cadence": 80, "name": "Dynamic Joint Mobility & Breathing"},
                         {"type": "SteadyState", "duration_sec": 1200, "power_pct": 45, "cadence": 85, "name": "Gentle Aerobic Flow / Core Stability"},
@@ -670,8 +679,8 @@ def build_preference_aligned_outlook_days(
                 }
             elif offset == 2:
                 desc = (
-                    f"Expected Recovery: ~{min(85, rec_est + 10)}% (Rebound). Travel & Recovery Week: Dedicated rest day. "
-                    f"Focus on hydration, restorative sleep, and letting autonomic nervous system fully rebound."
+                    f"Expected Recovery: ~{min(85, rec_est + 10)}% (Rebound). Plan Paused ({p_reason}): Dedicated rest day. "
+                    f"Focus on hydration, restorative sleep, and letting autonomic nervous system fully rebound.{ramp_tail}"
                 )
                 item = {
                     "day_offset": offset,
@@ -681,7 +690,7 @@ def build_preference_aligned_outlook_days(
                     "date_formatted": date_formatted,
                     "projected_recovery": min(85, rec_est + 10),
                     "projected_zone": "green",
-                    "title": "Rest Day (Travel & Recovery)",
+                    "title": f"Rest Day ({p_reason} Pause)",
                     "duration_min": 0,
                     "estimated_tss": 0,
                     "estimated_xss": 0,
@@ -691,14 +700,15 @@ def build_preference_aligned_outlook_days(
                     "focus_duration": "Rest & Recovery",
                     "focus": "Rest & Recovery",
                     "is_default_rest": True,
+                    "is_travel_recovery": True,
                     "intervals": [],
                     "ai_rationale": desc,
                     "description": desc
                 }
             else:
                 desc = (
-                    f"Expected Recovery: ~{rec_est}% ({zone.capitalize()}). Travel & Recovery Week: Light 20m active recovery flush "
-                    f"or walk (<50% FTP) to maintain metabolic suppleness ahead of your new training block next week."
+                    f"Expected Recovery: ~{rec_est}% ({zone.capitalize()}). Plan Paused ({p_reason}): Light 20m active recovery flush "
+                    f"or walk (<50% FTP) to maintain metabolic suppleness.{ramp_tail}"
                 )
                 item = {
                     "day_offset": offset,
@@ -708,7 +718,7 @@ def build_preference_aligned_outlook_days(
                     "date_formatted": date_formatted,
                     "projected_recovery": rec_est,
                     "projected_zone": zone,
-                    "title": "20-Min Active Recovery Flush",
+                    "title": f"20-Min Active Recovery Flush ({p_reason})",
                     "duration_min": 20,
                     "estimated_tss": 10,
                     "estimated_xss": 10,
@@ -717,6 +727,7 @@ def build_preference_aligned_outlook_days(
                     "peak_xss": 0,
                     "focus_duration": "Active Flush",
                     "focus": "Active Recovery",
+                    "is_travel_recovery": True,
                     "intervals": [
                         {"type": "Warmup", "duration_sec": 300, "power_low_pct": 40, "power_high_pct": 50, "cadence": 85, "name": "Gentle Spin"},
                         {"type": "SteadyState", "duration_sec": 600, "power_pct": 50, "cadence": 88, "name": "Easy Flush"},
@@ -726,6 +737,65 @@ def build_preference_aligned_outlook_days(
                     "description": desc
                 }
             outlook_days.append(item)
+            continue
+
+        # CASE -0.5: Phase-Back-In Progressive Ramp (following a scheduled plan pause)
+        if day_pause.get("is_phase_in") and not has_specific_planned_session and not is_default_rest and not is_directive_rest:
+            tier = day_pause.get("phase_in_tier") or "early_aerobic"
+            ramp_idx = day_pause.get("ramp_day_index", 1)
+            ramp_days = day_pause.get("ramp_days", 4)
+            dur_scale = float(day_pause.get("duration_scale") or 0.7)
+            base_pref = preferred_dur if preferred_dur > 0 else 45
+            ramp_dur = max(25, min(base_pref, int(round((base_pref * dur_scale) / 5.0) * 5)))
+
+            if tier == "early_aerobic" or rec_est < 50:
+                zone_key = "endurance_base"
+                tier_label = "Aerobic Re-Entry (Z1/Z2)"
+            elif tier == "mid_tempo":
+                zone_key = "tempo" if rec_est >= 55 else "endurance_base"
+                tier_label = "Progressive Tempo Re-Entry" if zone_key == "tempo" else "Aerobic Base Re-Entry"
+            else:
+                zone_key = "sweet_spot" if rec_est >= 60 else "tempo"
+                tier_label = "Sub-Threshold Re-Entry" if zone_key == "sweet_spot" else "Tempo Re-Entry"
+
+            arch = select_diverse_archetype(
+                zone_key,
+                ramp_dur,
+                ftp=ftp,
+                exclude_ids=forecast_history,
+                plan_ctx=f"Phase-Back-In Day {ramp_idx}/{ramp_days}",
+                user_id=uid,
+            )
+            if arch.get("archetype_id"):
+                forecast_history.append(arch["archetype_id"])
+            st = calculate_intervals_strain(arch["intervals"], ftp=ftp)
+            p_reason = day_pause.get("reason") or "Travel / Break"
+            desc = (
+                f"Expected Recovery: ~{rec_est}% ({zone.capitalize()}). Phase-Back-In Day {ramp_idx}/{ramp_days} after {p_reason}: "
+                f"{tier_label} scaled to {ramp_dur}m ({int(round(dur_scale * 100))}% volume) to rebuild aerobic rhythm safely."
+            )
+            outlook_days.append({
+                "day_offset": offset,
+                "target_date": target_date.isoformat(),
+                "date_iso": target_date.isoformat(),
+                "date_relative": date_relative,
+                "date_formatted": date_formatted,
+                "projected_recovery": rec_est,
+                "projected_zone": zone,
+                "title": f"{arch['title']} (Phase-In {ramp_idx}/{ramp_days})",
+                "duration_min": ramp_dur,
+                "estimated_tss": arch["estimated_tss"],
+                "estimated_xss": st.get("total_xss", arch["estimated_tss"]),
+                "low_xss": st.get("low_xss", arch["estimated_tss"]),
+                "high_xss": st.get("high_xss", 0),
+                "peak_xss": st.get("peak_xss", 0),
+                "focus_duration": f"Phase-Back-In • {tier_label}",
+                "focus": tier_label,
+                "is_phase_in": True,
+                "intervals": arch["intervals"],
+                "ai_rationale": desc,
+                "description": desc,
+            })
             continue
 
         # CASE 0: Directive-Mandated Rest / Easy Day (e.g. Thursday when Mon/Tue/Wed workouts are planned/logged)

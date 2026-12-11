@@ -209,7 +209,9 @@ def compile_athlete_context() -> Dict[str, Any]:
             rec_source = "apple_health"
     rec_score = int(whoop_rec if whoop_rec is not None else 50)
 
-    is_travel_recovery = bool(get_setting("travel_recovery_week_active", False, user_id=uid))
+    from app.services.plan_service import get_plan_pause_state
+    plan_pause_state = get_plan_pause_state(target_date=today_date, user_id=uid)
+    is_travel_recovery = bool(plan_pause_state.get("is_paused"))
 
     # Core agent 3-day forward forecast & planned sessions
     raw_forecast = get_setting("coach_forecast_plan", {}, user_id=uid)
@@ -248,6 +250,7 @@ def compile_athlete_context() -> Dict[str, Any]:
         "tomorrow_date": tomorrow_iso,
         "local_time": athlete_now.strftime("%Y-%m-%d %H:%M (%A)"),
         "travel_recovery_week_active": is_travel_recovery,
+        "plan_pause_status": plan_pause_state,
         "athlete": {
             "ftp_watts": ftp,
             "ftp_w_kg": ftp_w_kg,
@@ -367,9 +370,10 @@ def build_system_prompt(snapshot: Dict[str, Any], memory: Optional[Dict[str, Any
         "COACHING & CONVERSATIONAL DIRECTIVES:\n"
         "1. DIRECTLY ANSWER THE QUESTION & STOP: Always answer whatever specific question, analysis, or directive Adam brings up immediately and clearly. Never give evasive, canned, or generic template speeches. When Adam asks an analytical or review question (e.g. 'analyze my last week of riding', 'how did my ride go', 'how is my recovery'), answer it thoroughly and STOP—do NOT tack on an unsolicited workout proposal or ask 'Would you like me to push [some workout] to Zwift?' unless Adam explicitly asks what to do today, asks for a workout change, or asks to schedule/push a workout.\n"
         "2. ONE INTEGRATED COACHING APP (STRICT CORE-AGENT ALIGNMENT): You and the PowerSync dashboard/daily workout engine are ONE unified coach. "
-        "The fields `today_prescribed_workout`, `upcoming_3_day_forecast`, `athlete_planned_sessions`, and `travel_recovery_week_active` in the live snapshot ARE your own active prescriptions.\n"
+        "The fields `today_prescribed_workout`, `upcoming_3_day_forecast`, `athlete_planned_sessions`, `travel_recovery_week_active`, and `plan_pause_status` in the live snapshot ARE your own active prescriptions.\n"
         "   - NEVER invent or suggest a different workout for today that contradicts `today_prescribed_workout` unless Adam explicitly asks to swap/adapt today's workout.\n"
-        "   - NEVER claim tomorrow or this week is a travel day or recovery week unless `travel_recovery_week_active` is true OR `upcoming_3_day_forecast` / `athlete_planned_sessions` explicitly shows travel/rest for that date.\n"
+        "   - NEVER claim tomorrow or this week is a travel day or recovery week unless `travel_recovery_week_active` is true, `plan_pause_status.status` is `'paused'`/`'phase_in'`/`'upcoming'`, OR `upcoming_3_day_forecast` / `athlete_planned_sessions` explicitly shows travel/rest for that date.\n"
+        "   - PAUSING PLAN FOR TRAVEL/BREAK + PHASE-BACK-IN: Whenever Adam says he has upcoming or current travel, vacation, a work trip, or a break and wants to pause his training plan (with or without a phase-back-in / ramp-up period), call `pause_training_plan(start_date, end_date, ramp_days, reason, mode)` using exact `YYYY-MM-DD` dates resolved from `athlete_today_date`. Do NOT clear/delete his target plan unless he explicitly asks to cancel/delete it. To check an existing pause, call `get_plan_pause_status`; to cancel a scheduled/active pause and resume immediately, call `resume_or_clear_plan_pause`.\n"
         "3. LIVE SNAPSHOT IS THE SINGLE SOURCE OF TRUTH OVER HISTORY & MEMORY: "
         "Today's exact date is `athlete_today_date`, tomorrow's date is `tomorrow_date`, and today's exact recovery score is `whoop_readiness_today.recovery_score_pct`%. "
         "Earlier chat messages (tagged with `[Message from YYYY-MM-DD]`) and persistent memory may contain recovery scores or relative travel statements ('tomorrow is a travel day') from PAST days. NEVER cite a recovery score or relative-date travel plan from past chat history or memory as if it applies today or tomorrow.\n"
@@ -714,15 +718,20 @@ def build_sports_science_action(user_message: str, snapshot: Dict[str, Any]) -> 
         return None
 
     # 0. Check for plan cancellation / clear intent or travel / recovery week intent
+    is_pause_or_phase_in = any(k in msg for k in [
+        "pause", "phase back", "phase-back", "phase in", "phase-in",
+        "ramp back", "ramp-back", "ramp up", "ramp-up", "ease back",
+        "coming up", "next week", "following week", "from monday", "until"
+    ])
     has_cancel_verb = any(v in msg for v in ["cancel", "clear", "remove", "delete", "drop", "reset", "stop"])
     has_plan_noun = any(n in msg for n in ["plan", "upcoming", "event", "target", "schedule", "week", "training"])
-    is_recovery_travel = any(k in msg for k in [
+    is_recovery_travel = (not is_pause_or_phase_in) and any(k in msg for k in [
         "travel", "recovery week", "recoveyr", "rest week", "rest and recovery", "rest and recoveyr",
         "cross-train", "cross train", "cross-trainig", "crosstraining", "deload", "vacation",
         "taking this week off", "take this week off", "start something new next week",
         "new plan next week", "reset my week"
     ])
-    is_clear_intent = (has_cancel_verb and has_plan_noun) or any(k in msg for k in [
+    is_clear_intent = ((has_cancel_verb and has_plan_noun) and not is_pause_or_phase_in) or any(k in msg for k in [
         "no longer doing", "wont be doing", "won't be doing", "not doing", "cancel plan", "clear plan",
         "cancel the plan", "clear the plan", "cancel my plan", "clear my plan", "cancelled the plan",
         "canceled the plan", "cancelled my plan", "canceled my plan", "cancelled", "cancel it", "clear it",
@@ -994,15 +1003,20 @@ def generate_sports_science_fallback_response(user_message: str, snapshot: Dict[
         )
 
     # 0a. Clear / Cancel upcoming target event or activate travel/recovery week
+    is_pause_or_phase_in = any(k in msg for k in [
+        "pause", "phase back", "phase-back", "phase in", "phase-in",
+        "ramp back", "ramp-back", "ramp up", "ramp-up", "ease back",
+        "coming up", "next week", "following week", "from monday", "until"
+    ])
     has_cancel_verb = any(v in msg for v in ["cancel", "clear", "remove", "delete", "drop", "reset", "stop"])
     has_plan_noun = any(n in msg for n in ["plan", "upcoming", "event", "target", "schedule", "week", "training"])
-    is_recovery_travel = any(k in msg for k in [
+    is_recovery_travel = (not is_pause_or_phase_in) and any(k in msg for k in [
         "travel", "recovery week", "recoveyr", "rest week", "rest and recovery", "rest and recoveyr",
         "cross-train", "cross train", "cross-trainig", "crosstraining", "deload", "vacation",
         "taking this week off", "take this week off", "start something new next week",
         "new plan next week", "reset my week"
     ])
-    is_clear = (has_cancel_verb and has_plan_noun) or any(k in msg for k in [
+    is_clear = ((has_cancel_verb and has_plan_noun) and not is_pause_or_phase_in) or any(k in msg for k in [
         "no longer doing", "wont be doing", "won't be doing", "not doing", "cancel plan", "clear plan",
         "cancel the plan", "clear the plan", "cancel my plan", "clear my plan", "cancelled the plan",
         "canceled the plan", "cancelled my plan", "canceled my plan", "cancelled", "cancel it", "clear it",
