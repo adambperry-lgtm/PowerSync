@@ -3,6 +3,13 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.2.4] - 2026-12-11
+### Fixed
+- **Original Forecast & Alternative Duration Adjustment Isolation**:
+  - Fixed [`generate_workout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py#L220-L570) in [`workouts.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py) so tweaking the prescribed ride's duration no longer overwrites `coach_forecast_plan` with the recovery-adapted or scheduled workout, and adjusting the duration of an alternative option (such as `"📅 Original Forecast"`) scales that option cleanly without mutating `scheduled_target` or copying the prescribed ride.
+- **Time-Crunched Option Duration**:
+  - Fixed [`build_workout_bundle()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L1072-L1354) in [`ai_coach.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py) so `"⏱️ Time-Crunched"` (`workout_alt_express`) always stays genuinely shorter than the primary workout (35m when primary > 45m, 30m when primary is 36–45m, or 20–25m when shorter) instead of adopting explicit 60m/75m target durations.
+
 ## [3.2.3] - 2026-12-09
 ### Fixed
 - **True Full-Screen Workout Library & Customizer Panes (No Empty Collapse Bars)**:

@@ -171,9 +171,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.2.3",
-        "release_name": "Full-Screen Workout Library & Customizer Polish",
-        "build_date": "2026-12-09",
+        "version": "3.2.4",
+        "release_name": "Ride Selector Original Forecast & Time-Crunched Fixes",
+        "build_date": "2026-12-11",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -184,6 +184,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.2.4",
+                "date": "2026-12-11",
+                "title": "Ride Selector Original Forecast & Time-Crunched Fixes",
+                "items": [
+                    "Original Forecast Preservation: Tweaking the prescribed ride's duration no longer overwrites the stored Original Forecast, and adjusting the duration of Original Forecast (or other alternatives) scales that option directly instead of copying the prescribed ride.",
+                    "Time-Crunched Option Duration: Fixed the Time-Crunched option adopting explicit 60m/75m target durations; it now stays genuinely compact (30–35m, or shorter when the primary ride is <= 35m)."
+                ]
+            },
             {
                 "version": "v3.2.3",
                 "date": "2026-12-09",

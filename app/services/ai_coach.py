@@ -1334,11 +1334,13 @@ def build_workout_bundle(
     alt_base["badge"] = f"🚴 Low-Strain Base ({opt_base_dur}m)"
     alt_base["title"] = f"Optional {opt_base_dur}m Aerobic Endurance"
     
-    opt_express_dur = (
-        int(target_duration_min)
-        if (has_explicit_duration and target_duration_min and target_duration_min > 0)
-        else (30 if (target_duration_min and target_duration_min <= 35) else 35)
-    )
+    primary_dur = int(primary.get("duration_minutes") or target_duration_min or 60)
+    if primary_dur > 45:
+        opt_express_dur = 35
+    elif primary_dur > 35:
+        opt_express_dur = 30
+    else:
+        opt_express_dur = max(20, primary_dur - 10)
     alt_express = build_alternative_express_workout(
         recovery_score=recovery_score,
         duration_min=opt_express_dur,

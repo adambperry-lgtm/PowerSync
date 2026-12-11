@@ -409,9 +409,20 @@ def generate_workout(req: WorkoutGenerateRequest):
     from app.services.ai_coach import enrich_workout_strain
     scheduled_target = get_scheduled_workout_for_date(target_iso, user_id=uid)
 
-    # If user explicitly adjusted duration while a scheduled workout exists (without a conflicting text note),
-    # scale the scheduled workout to match the requested duration and persist it.
-    if scheduled_target and has_explicit_duration and not note_clean:
+    options_cache = get_current_options_cache()
+    workout_cache = get_current_workout_cache()
+    cached_id = workout_cache.get("id") if USER_WORKOUT_CACHE_DATE.get(uid) == cur_date_iso else None
+    chosen_id = req.selected_option_id or cached_id
+    scheduled_target_id = scheduled_target.get("id") if scheduled_target else None
+    is_adjusting_alternative = bool(
+        chosen_id
+        and chosen_id != "workout_primary"
+        and chosen_id != scheduled_target_id
+    )
+
+    # If user explicitly adjusted duration while a scheduled workout exists (without a conflicting text note
+    # and without an alternative option selected), scale the scheduled workout to match the requested duration and persist it.
+    if scheduled_target and has_explicit_duration and not note_clean and not is_adjusting_alternative:
         if target_dur > 0 and scheduled_target.get("duration_minutes") != target_dur:
             scheduled_target = rebuild_workout_for_duration(scheduled_target, target_dur, ftp=ftp)
             try:
@@ -451,15 +462,11 @@ def generate_workout(req: WorkoutGenerateRequest):
                 o for o in bundle["all_options"] if o.get("id") != bundle["primary"].get("id") and o.get("id") != scheduled_target.get("id")
             ] + [scheduled_target]
 
-    options_cache = get_current_options_cache()
-    workout_cache = get_current_workout_cache()
     options_cache.clear()
     for opt in bundle["all_options"]:
         options_cache[opt["id"]] = opt
 
     # Determine active workout: check if athlete had selected an alternative option today
-    cached_id = workout_cache.get("id") if USER_WORKOUT_CACHE_DATE.get(uid) == cur_date_iso else None
-    chosen_id = req.selected_option_id or cached_id
     if note_clean or wants_rest:
         active_workout = bundle["primary"]
         is_adapted = True
@@ -487,8 +494,15 @@ def generate_workout(req: WorkoutGenerateRequest):
     workout_cache.update(active_workout)
     USER_WORKOUT_CACHE_DATE[uid] = cur_date_iso
 
-    # Persist explicit duration adjustment into coach_forecast_plan for target date so subsequent loads stay synced
-    if has_explicit_duration and forecast_entry:
+    # Persist explicit duration adjustment into coach_forecast_plan ONLY when adjusting the confirmed forecast primary
+    # (never overwrite the original forecast with a recovery-adapted, scheduled, or alternative workout)
+    is_confirmed_forecast_primary = (
+        not is_adjusting_alternative
+        and not scheduled_target
+        and active_workout.get("id") == "workout_primary"
+        and not any(o.get("id") == "workout_alt_forecast" for o in bundle["all_options"])
+    )
+    if has_explicit_duration and forecast_entry and is_confirmed_forecast_primary:
         try:
             plan_map = get_setting("coach_forecast_plan", {}, user_id=uid)
             if isinstance(plan_map, dict) and cur_date_iso in plan_map:
