@@ -5050,7 +5050,7 @@ function renderDebrief(data) {
 
       _renderPillar(pillars.physiological_response, "pillarPhysStatus", "pillarPhysChips", "pillarPhysSummary");
       _renderPillar(pillars.readiness_fit, "pillarReadinessStatus", "pillarReadinessChips", "pillarReadinessSummary");
-      _renderPillar(pillars.execution_nuances, "pillarExecutionStatus", "pillarExecutionChips", "pillarExecutionSummary");
+      _renderPillar(pillars.post_ride_fueling || pillars.execution_nuances, "pillarFuelingStatus", "pillarFuelingChips", "pillarFuelingSummary");
       _renderPillar(pillars.goal_progress, "pillarGoalStatus", "pillarGoalChips", "pillarGoalSummary");
 
       // Goal progress bar (Weekly TSS pace toward macrocycle goal)

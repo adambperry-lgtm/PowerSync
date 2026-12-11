@@ -340,7 +340,7 @@ class TestFourPillarDebrief(unittest.TestCase):
             "debriefPillarsGrid",
             "pillarPhysStatus",
             "pillarReadinessStatus",
-            "pillarExecutionStatus",
+            "pillarFuelingStatus",
             "pillarGoalStatus",
             "pillarGoalBarFill",
         ):
@@ -821,6 +821,86 @@ class TestFourPillarDebrief(unittest.TestCase):
         self.assertIn("5m", r30_map)
         self.assertEqual(r30_map["5m"]["all_time_pr_watts"], 290)
         self.assertEqual(r30_map["5m"]["gap_to_all_time_watts"], 6)
+
+    def test_post_ride_fueling_pillar_and_ui_replacement(self):
+        from app.services.debrief_analytics import analyze_post_ride_fueling, build_four_pillar_debrief
+
+        today = get_athlete_date(self.user_a)
+        today_iso = today.isoformat()
+
+        fuel_high = analyze_post_ride_fueling(
+            has_cycling=True,
+            primary_act={"average_watts": 220, "kilojoules": 1190},
+            primary_watts=235,
+            primary_pct_ftp=90,
+            act_min=90,
+            calculated_tss=120,
+            low_xss=70.0,
+            high_xss=28.0,
+            peak_xss=6.0,
+            total_xss=104.0,
+            workout_strain=15.4,
+            workout_recovery=68,
+            today_recovery=68,
+            user_id=self.user_a,
+        )
+        self.assertEqual(fuel_high["status"], "Rapid Glycogen Refill")
+        self.assertGreaterEqual(fuel_high["target_carbs_g"], 70)
+        self.assertGreaterEqual(fuel_high["target_protein_g"], 20)
+        self.assertGreater(fuel_high["target_fluid_l"], 0.8)
+        self.assertIn("1190 kJ", " ".join(fuel_high["chips"]))
+
+        fuel_rest = analyze_post_ride_fueling(has_cycling=False, today_recovery=72, user_id=self.user_a)
+        self.assertEqual(fuel_rest["status"], "Baseline Nutrition")
+        self.assertEqual(fuel_rest["est_kj"], 0)
+
+        bundle = build_four_pillar_debrief(
+            has_cycling=True,
+            primary_act={"average_watts": 195, "kilojoules": 700, "moving_time_sec": 3600},
+            primary_watts=205,
+            primary_pct_ftp=79,
+            act_min=60,
+            act_hr=148,
+            act_max_hr=168,
+            max_hr=185,
+            calculated_tss=62,
+            low_xss=48.0,
+            high_xss=12.0,
+            peak_xss=2.0,
+            total_xss=62.0,
+            battery_depleted_pct=18.0,
+            workout_strain=12.1,
+            workout_recovery=72,
+            workout_hrv=60.0,
+            today_recovery=72,
+            today_hrv=60.0,
+            sleep_score=86,
+            acute_tss=240,
+            program={"title": "Build", "weekly_tss_target": 360},
+            active_plan=None,
+            day_cfg=None,
+            prescribed_info={},
+            is_today=True,
+            is_yesterday=False,
+            act_date_str=today_iso,
+            today=today,
+            ftp=260,
+            user_id=self.user_a,
+        )
+        self.assertIn("post_ride_fueling", bundle)
+        self.assertEqual(bundle["post_ride_fueling"]["status"], "3:1 Carb-Protein Window")
+
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(repo_root, "app", "static", "index.html"), "r", encoding="utf-8") as f:
+            html_src = f.read()
+        with open(os.path.join(repo_root, "app", "static", "js", "app.js"), "r", encoding="utf-8") as f:
+            js_src = f.read()
+        self.assertNotIn("Execution Nuances", html_src)
+        self.assertIn("Post-Ride Fueling Guidance", html_src)
+        for elem_id in ("debriefPillarFueling", "pillarFuelingStatus", "pillarFuelingChips", "pillarFuelingSummary"):
+            self.assertIn(elem_id, html_src)
+        self.assertIn("post_ride_fueling", js_src)
+        self.assertIn("pillarFuelingStatus", js_src)
 
 
 if __name__ == "__main__":

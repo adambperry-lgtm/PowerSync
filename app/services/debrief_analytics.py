@@ -1234,6 +1234,148 @@ def analyze_execution_nuances(
     }
 
 
+def analyze_post_ride_fueling(
+    *,
+    has_cycling: bool,
+    primary_act: Optional[Dict[str, Any]] = None,
+    primary_watts: int = 0,
+    primary_pct_ftp: int = 0,
+    act_min: int = 0,
+    calculated_tss: int = 0,
+    low_xss: float = 0.0,
+    high_xss: float = 0.0,
+    peak_xss: float = 0.0,
+    total_xss: float = 0.0,
+    workout_strain: float = 0.0,
+    workout_recovery: int = 65,
+    today_recovery: int = 65,
+    user_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """
+    Pillar 3: Post-Ride Fueling Guidance tailored to glycogen depletion (kJ, XSS tiers, TSS),
+    athlete body mass, and recovery window.
+    """
+    from app.database import get_athlete_weight_kg
+
+    uid = user_id or get_current_user_id()
+    weight_kg = float(get_athlete_weight_kg(user_id=uid) or 70.0)
+    if weight_kg <= 20:
+        weight_kg = 70.0
+
+    if not has_cycling:
+        daily_prot_low = round(weight_kg * 1.6)
+        daily_prot_high = round(weight_kg * 2.0)
+        return {
+            "status": "Baseline Nutrition",
+            "color": "emerald",
+            "target_carbs_g": 0,
+            "target_protein_g": round(weight_kg * 0.35),
+            "target_fluid_l": 2.5,
+            "est_kj": 0,
+            "chips": [
+                f"🥩 {daily_prot_low}–{daily_prot_high}g Daily Protein",
+                "💧 2.5L+ Fluids & Electrolytes",
+                "🥗 Anti-Inflammatory Whole Foods",
+            ],
+            "summary": (
+                "No cycling glycogen depletion today. Anchor meals with ~25–35g lean protein, "
+                "steady hydration with light electrolytes, and colorful whole foods to prime tomorrow's session."
+            ),
+        }
+
+    act = primary_act or {}
+    avg_watts = float(act.get("average_watts") or 0.0)
+    raw_kj = float(act.get("kilojoules") or 0.0)
+    est_kj = int(round(raw_kj)) if raw_kj > 0 else int(
+        round((avg_watts if avg_watts > 0 else primary_watts * 0.92) * max(0, act_min) * 60 / 1000.0)
+    )
+
+    glycolytic_xss = float(high_xss or 0.0) + float(peak_xss or 0.0)
+    is_high_depletion = (
+        glycolytic_xss >= 25.0
+        or calculated_tss >= 95
+        or act_min >= 90
+        or primary_pct_ftp >= 85
+    )
+    is_moderate_depletion = (
+        not is_high_depletion
+        and (calculated_tss >= 45 or act_min >= 50 or glycolytic_xss >= 8.0)
+    )
+
+    if is_high_depletion:
+        carb_factor = 1.2
+        protein_factor = 0.4
+        status = "Rapid Glycogen Refill"
+        color = "amber" if (calculated_tss >= 110 or act_min >= 105 or glycolytic_xss >= 35.0) else "emerald"
+        window_str = "within 30 min"
+    elif is_moderate_depletion:
+        carb_factor = 0.95
+        protein_factor = 0.35
+        status = "3:1 Carb-Protein Window"
+        color = "emerald"
+        window_str = "within 30–45 min"
+    else:
+        carb_factor = 0.6
+        protein_factor = 0.3
+        status = "Light Refuel & Hydrate"
+        color = "cyan"
+        window_str = "within 45–60 min"
+
+    carbs_g = max(25, round(weight_kg * carb_factor))
+    protein_g = max(20, min(45, round(weight_kg * protein_factor)))
+
+    hourly_sweat_ml = 600 + max(0, int(primary_pct_ftp) - 55) * 6
+    est_fluid_ml = (max(15, act_min) / 60.0) * hourly_sweat_ml
+    target_fluid_ml = max(400, round((est_fluid_ml * 1.25) / 50.0) * 50)
+    target_fluid_l = round(target_fluid_ml / 1000.0, 1)
+    sodium_mg = 750 if (act_min >= 75 or calculated_tss >= 75) else (500 if act_min >= 45 else 300)
+
+    chips = [
+        f"🍞 {carbs_g}g Carbs ({window_str.replace('within ', '')})",
+        f"🥩 {protein_g}g Protein",
+        f"💧 {target_fluid_l:.1f}L + {sodium_mg}mg Na",
+    ]
+    if est_kj > 0:
+        chips.append(f"⚡ ~{est_kj} kJ Burned")
+
+    if is_high_depletion:
+        lead = (
+            f"High glycogen & glycolytic demand ({glycolytic_xss:.0f} High/Peak XSS, ~{est_kj} kJ) "
+            f"requires rapid resynthesis {window_str}:"
+        )
+    elif is_moderate_depletion:
+        lead = (
+            f"Moderate aerobic/tempo burn (~{est_kj} kJ, {calculated_tss} TSS) — "
+            f"hit the recovery window {window_str}:"
+        )
+    else:
+        lead = (
+            f"Light aerobic/recovery spin (~{est_kj} kJ) caused minimal glycogen depletion — "
+            f"keep recovery fueling light {window_str}:"
+        )
+
+    rec_note = ""
+    if today_recovery < 50 or workout_recovery < 50:
+        rec_note = " Extra evening complex carbs & tart cherry/magnesium will support overnight HRV rebound."
+
+    summary = (
+        f"{lead} target {carbs_g}g fast-digesting carbs + {protein_g}g lean protein, "
+        f"and rehydrate with {target_fluid_l:.1f}L fluid + ~{sodium_mg}mg sodium over the next 2 hours.{rec_note}"
+    )
+
+    return {
+        "status": status,
+        "color": color,
+        "target_carbs_g": carbs_g,
+        "target_protein_g": protein_g,
+        "target_fluid_l": target_fluid_l,
+        "sodium_mg": sodium_mg,
+        "est_kj": est_kj,
+        "chips": chips,
+        "summary": summary,
+    }
+
+
 def analyze_long_term_goal_progress(
     *,
     program: Dict[str, Any],
@@ -1597,6 +1739,23 @@ def build_four_pillar_debrief(
         custom_prompt=custom_prompt,
     )
 
+    p3_fueling = analyze_post_ride_fueling(
+        has_cycling=has_cycling,
+        primary_act=primary_act or {},
+        primary_watts=primary_watts,
+        primary_pct_ftp=primary_pct_ftp,
+        act_min=act_min,
+        calculated_tss=calculated_tss,
+        low_xss=low_xss,
+        high_xss=high_xss,
+        peak_xss=peak_xss,
+        total_xss=total_xss,
+        workout_strain=workout_strain,
+        workout_recovery=workout_recovery,
+        today_recovery=today_recovery,
+        user_id=uid,
+    )
+
     p4_goal = analyze_long_term_goal_progress(
         program=program,
         active_plan=active_plan,
@@ -1645,6 +1804,7 @@ def build_four_pillar_debrief(
         "physiological_response": p1_phys,
         "readiness_fit": p2_readiness,
         "execution_nuances": p3_execution,
+        "post_ride_fueling": p3_fueling,
         "goal_progress": p4_goal,
         "session_power_prs": session_power_prs,
         "has_stream_telemetry": bool(stream_metrics and stream_metrics.get("has_streams")),

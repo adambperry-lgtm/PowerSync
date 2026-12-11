@@ -3,6 +3,12 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.2.5] - 2026-12-11
+### Changed
+- **Post-Ride Fueling Guidance in Today's Debrief**:
+  - Replaced the **Execution Nuances** pillar card (`#debriefPillarExecution`) with **🍽️ Post-Ride Fueling Guidance** (`#debriefPillarFueling`) in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html#L1296-L1304) and [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L5053) (`app.js?v=191`).
+  - Added [`analyze_post_ride_fueling()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/debrief_analytics.py#L1237-L1378) in [`debrief_analytics.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/debrief_analytics.py) and wired `post_ride_fueling` into [`build_four_pillar_debrief()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/debrief_analytics.py#L1612-L1800) and [`review_coach.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/review_coach.py#L2460-L2685) (`DEBRIEF_CACHE_VERSION = 8`) to surface personalized post-ride carb, protein, fluid, electrolyte, and kJ-burn recovery targets.
+
 ## [3.2.4] - 2026-12-11
 ### Fixed
 - **Original Forecast & Alternative Duration Adjustment Isolation**:

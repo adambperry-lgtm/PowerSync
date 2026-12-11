@@ -1882,6 +1882,7 @@ def build_daily_review_and_outlook_local(
             today=today,
             user_id=uid,
         )
+        from app.services.debrief_analytics import analyze_post_ride_fueling
         rest_pillars = {
             "physiological_response": {
                 "status": "Passive Absorption",
@@ -1902,6 +1903,11 @@ def build_daily_review_and_outlook_local(
                 "chips": ["0m Moving Time", "0 XSS"],
                 "summary": "Zero on-bike work logged. Focus on sleep, hydration, and light mobility.",
             },
+            "post_ride_fueling": analyze_post_ride_fueling(
+                has_cycling=False,
+                today_recovery=today_recovery,
+                user_id=uid,
+            ),
             "goal_progress": rest_goal_pillar,
             "has_stream_telemetry": False,
             "is_erg_like": False,
@@ -2184,7 +2190,7 @@ def build_daily_review_and_outlook_local(
         }
     }
 
-DEBRIEF_CACHE_VERSION = 7
+DEBRIEF_CACHE_VERSION = 8
 
 
 def _build_debrief_activity_signature(
@@ -2389,6 +2395,7 @@ def generate_ai_review_and_outlook(custom_prompt: str = "", force_refresh: bool 
                     key_map = {
                         "physiological": "physiological_response",
                         "readiness": "readiness_fit",
+                        "post_ride_fueling": "post_ride_fueling",
                         "execution": "execution_nuances",
                         "goal": "goal_progress",
                     }
@@ -2455,10 +2462,10 @@ DEBRIEF_RESPONSE_SCHEMA: Dict[str, Any] = {
             "properties": {
                 "physiological": {"type": "string", "description": "1 concise insight sentence (<28 words)."},
                 "readiness": {"type": "string", "description": "1 concise insight sentence (<28 words)."},
-                "execution": {"type": "string", "description": "1 concise insight sentence (<28 words)."},
+                "post_ride_fueling": {"type": "string", "description": "1 concise post-ride fueling & rehydration insight sentence (<28 words)."},
                 "goal": {"type": "string", "description": "1 concise insight sentence (<28 words)."},
             },
-            "required": ["physiological", "readiness", "execution", "goal"],
+            "required": ["physiological", "readiness", "post_ride_fueling", "goal"],
         },
     },
     "required": ["insights", "tomorrow_guidance", "pillar_notes"],
@@ -2539,6 +2546,7 @@ def call_gemini_coach_review(api_key: str, review_data: Dict[str, Any], whoop_da
     p_phys = pillars.get("physiological_response") or {}
     p_read = pillars.get("readiness_fit") or {}
     p_exec = pillars.get("execution_nuances") or {}
+    p_fuel = pillars.get("post_ride_fueling") or {}
     p_goal = pillars.get("goal_progress") or {}
     sess_prs = pillars.get("session_power_prs") or sess.get("session_power_prs") or {}
     macro = review_data.get("macrocycle_context") or {}
@@ -2605,8 +2613,8 @@ def call_gemini_coach_review(api_key: str, review_data: Dict[str, Any], whoop_da
         f"(Chips: {', '.join(p_phys.get('chips') or [])})\n"
         f"2. Independent Readiness & Strategic Fit [{p_read.get('status', 'N/A')}]: {p_read.get('summary', 'Evaluated against WHOOP recovery.')} "
         f"(Chips: {', '.join(p_read.get('chips') or [])})\n"
-        f"3. Execution Nuances [{p_exec.get('status', 'N/A')}]: {p_exec.get('summary', 'Standard pacing profile.')} "
-        f"(Pacing Mode: {pacing_mode_label}; ERG-locked={is_erg_locked}; Chips: {', '.join(p_exec.get('chips') or [])})\n"
+        f"3. Post-Ride Fueling Guidance [{p_fuel.get('status', 'N/A')}]: {p_fuel.get('summary', 'Prioritize carbs, protein, and hydration.')} "
+        f"(Chips: {', '.join(p_fuel.get('chips') or [])}; Pacing Mode: {pacing_mode_label}; ERG-locked={is_erg_locked})\n"
         f"4. Long-Term Goal Progress [{p_goal.get('status', 'N/A')}]: {p_goal.get('summary', '')} "
         f"(Goal: '{p_goal.get('goal_title', macro.get('goal_title', 'FTP Build'))}', Phase: {p_goal.get('phase', macro.get('phase', 'Build'))}, "
         f"Week {wk_num}/{wk_tot} [Mon–Sun calendar week starting {wk_start_str}{f', Day {wk_day_num}/7' if wk_day_num else ''}]: "
@@ -2671,7 +2679,7 @@ def call_gemini_coach_review(api_key: str, review_data: Dict[str, Any], whoop_da
         f"Mandatory: When referencing weekly TSS or Week {wk_num} pacing, ALWAYS cite the Current-Week Actual TSS ({wk_tss_act}/{wk_tss_tgt} TSS, Mon–today) above—NEVER quote Rolling 7-Day trailing TSS or XSS as the current week's total.\n"
         f"Mandatory: Session and target wattage figures above are Normalized Power (NP) unless explicitly labeled 'avg'. Always refer to NP figures as Normalized Power or NP (e.g. '195W NP'), NEVER as 'average power' or 'avg watts'.\n"
         f"Mandatory: All advice and tomorrow guidance MUST strictly respect the athlete's workout and schedule preferences.\n"
-        f"Format response as strict JSON: {{\"insights\": \"2 tight paragraphs synthesizing physiological response, readiness fit, execution nuances, and long-term goal progress (plus any new Power PRs), under 190 words\", \"tomorrow_guidance\": \"short 1-2 sentence guidance for tomorrow, under 40 words\", \"pillar_notes\": {{\"physiological\": \"1 concise insight sentence (<28 words)\", \"readiness\": \"1 concise insight sentence (<28 words)\", \"execution\": \"1 concise insight sentence (<28 words)\", \"goal\": \"1 concise insight sentence (<28 words)\"}}}}"
+        f"Format response as strict JSON: {{\"insights\": \"2 tight paragraphs synthesizing physiological response, readiness fit, execution/pacing, and long-term goal progress (plus any new Power PRs), under 190 words\", \"tomorrow_guidance\": \"short 1-2 sentence guidance for tomorrow, under 40 words\", \"pillar_notes\": {{\"physiological\": \"1 concise insight sentence (<28 words)\", \"readiness\": \"1 concise insight sentence (<28 words)\", \"post_ride_fueling\": \"1 concise post-ride fueling & rehydration insight sentence (<28 words)\", \"goal\": \"1 concise insight sentence (<28 words)\"}}}}"
     )
     if custom_prompt:
         prompt += f"\nAthlete note: '{custom_prompt}'"

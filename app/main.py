@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.2.4",
-        "release_name": "Ride Selector Original Forecast & Time-Crunched Fixes",
+        "version": "3.2.5",
+        "release_name": "Post-Ride Fueling Guidance Debrief",
         "build_date": "2026-12-11",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.2.5",
+                "date": "2026-12-11",
+                "title": "Post-Ride Fueling Guidance Debrief",
+                "items": [
+                    "Post-Ride Fueling Guidance Pillar: Replaced the Execution Nuances card in Today's Debrief with Post-Ride Fueling Guidance showing tailored carbohydrate, protein, fluid, electrolyte, and kJ-burn recovery targets based on session load and athlete body weight (app.js?v=191)."
+                ]
+            },
             {
                 "version": "v3.2.4",
                 "date": "2026-12-11",
