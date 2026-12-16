@@ -211,5 +211,226 @@ class TestWhoopAutoSyncAndPersistence(unittest.TestCase):
             self.assertIn("session_token=", loc)
             self.assertIn("powersync_session", client.cookies)
 
+    def test_04_pending_score_and_no_yesterday_leak_onto_today(self):
+        """When today's recovery is PENDING_SCORE/null, do not crash and do not leak yesterday's recovery onto today."""
+        today = get_athlete_date()
+        today_iso = today.isoformat()
+        yesterday_iso = (today - datetime.timedelta(days=1)).isoformat()
+
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("DELETE FROM whoop_metrics WHERE user_id IN (?, ?)", (DEFAULT_USER_ID, GUEST_USER_ID))
+        conn.commit()
+        conn.close()
+
+        set_setting("whoop_tokens", {
+            "access_token": "mock_whoop_access_token_123",
+            "refresh_token": "mock_refresh_token_123"
+        }, user_id=DEFAULT_USER_ID)
+
+        mock_rec = MagicMock()
+        mock_rec.status_code = 200
+        mock_rec.json.return_value = {
+            "records": [
+                {
+                    "cycle_id": 20002,
+                    "sleep_id": "sleep-uuid-today",
+                    "created_at": f"{today_iso}T11:00:00.000Z",
+                    "score_state": "PENDING_SCORE",
+                    "score": None,
+                },
+                {
+                    "cycle_id": 20001,
+                    "sleep_id": "sleep-uuid-yest",
+                    "created_at": f"{yesterday_iso}T11:00:00.000Z",
+                    "score_state": "SCORED",
+                    "score": {
+                        "recovery_score": 44,
+                        "resting_heart_rate": 58,
+                        "hrv_rmssd_milli": 41.2,
+                    },
+                },
+            ]
+        }
+
+        mock_sleep = MagicMock()
+        mock_sleep.status_code = 200
+        mock_sleep.json.return_value = {
+            "records": [
+                {
+                    "id": "sleep-uuid-today",
+                    "cycle_id": 20002,
+                    "start": f"{yesterday_iso}T23:00:00.000Z",
+                    "end": f"{today_iso}T06:00:00.000Z",
+                    "nap": False,
+                    "score_state": "PENDING_SCORE",
+                    "score": None,
+                },
+                {
+                    "id": "sleep-uuid-yest",
+                    "cycle_id": 20001,
+                    "start": f"{(today - datetime.timedelta(days=2)).isoformat()}T23:00:00.000Z",
+                    "end": f"{yesterday_iso}T11:00:00.000Z",
+                    "nap": False,
+                    "score_state": "SCORED",
+                    "score": {
+                        "sleep_performance_percentage": 78,
+                        "stage_summary": {"total_in_bed_time_milli": 25200000},
+                    },
+                },
+            ]
+        }
+
+        mock_cycle = MagicMock()
+        mock_cycle.status_code = 200
+        mock_cycle.json.return_value = {
+            "records": [
+                {
+                    "id": 20002,
+                    "start": f"{today_iso}T05:00:00.000Z",
+                    "end": None,
+                    "score": {"strain": 4.2},
+                },
+                {
+                    "id": 20001,
+                    "start": f"{yesterday_iso}T05:00:00.000Z",
+                    "end": f"{today_iso}T05:00:00.000Z",
+                    "score": {"strain": 13.8},
+                },
+            ]
+        }
+
+        def fake_get(url, headers=None, timeout=10):
+            if "/recovery" in url:
+                return mock_rec
+            if "/activity/sleep" in url:
+                return mock_sleep
+            if "/cycle" in url:
+                return mock_cycle
+            r = MagicMock()
+            r.status_code = 404
+            return r
+
+        with patch("requests.get", side_effect=fake_get):
+            res = fetch_latest_whoop_metrics(user_id=DEFAULT_USER_ID)
+
+        self.assertTrue(res.get("success"))
+        # Must NOT have written yesterday's 44% onto today_iso
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND date = ?", (DEFAULT_USER_ID, today_iso))
+        row_today = c.fetchone()
+        self.assertIsNotNone(row_today)
+        self.assertIsNone(row_today["recovery_score"])
+        self.assertEqual(float(row_today["day_strain"]), 4.2)
+
+        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND date = ?", (DEFAULT_USER_ID, yesterday_iso))
+        row_yest = c.fetchone()
+        self.assertIsNotNone(row_yest)
+        self.assertEqual(int(row_yest["recovery_score"]), 44)
+        conn.close()
+
+        # Dashboard should fall back to yesterday's scored recovery (is_today=False) with today's active strain
+        set_setting("last_whoop_sync_timestamp", datetime.datetime.now().timestamp(), user_id=DEFAULT_USER_ID)
+        with patch("app.services.whoop_service.fetch_latest_whoop_metrics", return_value=res):
+            dash = get_dashboard_data()
+        self.assertEqual(dash["whoop"]["recovery_score"], 44)
+        self.assertEqual(dash["whoop"]["date"], yesterday_iso)
+        self.assertFalse(dash["whoop"]["is_today"])
+        self.assertEqual(dash["whoop"]["day_strain"], 4.2)
+
+    def test_05_float_rounding_nap_skipping_and_zero_recovery(self):
+        """Verify float recovery scores round (not truncate), naps don't block today's sleep, and 0% is preserved."""
+        today = get_athlete_date()
+        today_iso = today.isoformat()
+        yesterday_iso = (today - datetime.timedelta(days=1)).isoformat()
+
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("DELETE FROM whoop_metrics WHERE user_id IN (?, ?)", (DEFAULT_USER_ID, GUEST_USER_ID))
+        conn.commit()
+        conn.close()
+
+        mock_rec = MagicMock()
+        mock_rec.status_code = 200
+        mock_rec.json.return_value = {
+            "records": [
+                {
+                    "cycle_id": 30002,
+                    "sleep_id": "sleep-main",
+                    "created_at": f"{today_iso}T11:30:00.000Z",
+                    "score_state": "SCORED",
+                    "score": {
+                        "recovery_score": 82.7,
+                        "resting_heart_rate": 49.6,
+                        "hrv_rmssd_milli": 72.34,
+                    },
+                }
+            ]
+        }
+        mock_sleep = MagicMock()
+        mock_sleep.status_code = 200
+        mock_sleep.json.return_value = {
+            "records": [
+                {
+                    "id": "sleep-nap",
+                    "cycle_id": 30002,
+                    "start": f"{today_iso}T18:00:00.000Z",
+                    "end": f"{today_iso}T18:45:00.000Z",
+                    "nap": True,
+                    "score": {"sleep_performance_percentage": 20},
+                },
+                {
+                    "id": "sleep-main",
+                    "cycle_id": 30002,
+                    "start": f"{yesterday_iso}T23:00:00.000Z",
+                    "end": f"{today_iso}T11:20:00.000Z",
+                    "nap": False,
+                    "score": {
+                        "sleep_performance_percentage": 94.6,
+                        "stage_summary": {"total_in_bed_time_milli": 28800000},
+                    },
+                },
+            ]
+        }
+        mock_cycle = MagicMock()
+        mock_cycle.status_code = 200
+        mock_cycle.json.return_value = {
+            "records": [
+                {"id": 30002, "start": f"{today_iso}T05:00:00.000Z", "end": None, "score": {"strain": 8.4}}
+            ]
+        }
+
+        def fake_get(url, headers=None, timeout=10):
+            if "/recovery" in url:
+                return mock_rec
+            if "/activity/sleep" in url:
+                return mock_sleep
+            if "/cycle" in url:
+                return mock_cycle
+            r = MagicMock()
+            r.status_code = 404
+            return r
+
+        with patch("requests.get", side_effect=fake_get):
+            res = fetch_latest_whoop_metrics(user_id=DEFAULT_USER_ID)
+
+        self.assertTrue(res.get("success"))
+        self.assertEqual(res.get("recovery_score"), 83)
+        self.assertEqual(res.get("resting_heart_rate"), 50)
+        self.assertEqual(res.get("sleep_performance"), 95)
+
+        # Verify 0% recovery is preserved as 0 (red) and not coerced to 50
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("UPDATE whoop_metrics SET recovery_score = 0 WHERE user_id = ? AND date = ?", (DEFAULT_USER_ID, today_iso))
+        conn.commit()
+        conn.close()
+
+        set_setting("last_whoop_sync_timestamp", datetime.datetime.now().timestamp(), user_id=DEFAULT_USER_ID)
+        dash = get_dashboard_data()
+        self.assertEqual(dash["whoop"]["recovery_score"], 0)
+        self.assertEqual(dash["whoop"]["recovery_zone"], "red")
+
 if __name__ == "__main__":
     unittest.main()

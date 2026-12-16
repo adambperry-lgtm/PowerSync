@@ -156,8 +156,11 @@ def get_dashboard_data(request: Request = None, fast: bool = False):
     conn = get_db_connection()
     c = conn.cursor()
     if enabled_conns["whoop"]:
-        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (uid,))
         row = c.fetchone()
+        if not row:
+            c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+            row = c.fetchone()
     c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 60", (uid,))
     rows = c.fetchall()
     conn.close()
@@ -168,7 +171,7 @@ def get_dashboard_data(request: Request = None, fast: bool = False):
     if enabled_conns["whoop"] and whoop_tokens:
         if not row or row["date"] != today_iso:
             needs_whoop_sync = True
-        elif not row["recovery_score"] or row["recovery_score"] <= 0:
+        elif row["recovery_score"] is None or row["recovery_score"] < 0:
             needs_whoop_sync = True
         elif (now_ts - last_whoop_sync_time) > 120:
             needs_whoop_sync = True
@@ -232,32 +235,53 @@ def get_dashboard_data(request: Request = None, fast: bool = False):
         set_setting(last_strava_sync_key, now_ts, user_id=uid)
         strava_synced_live = True
 
+    today_strain_override = None
     if whoop_synced_live or strava_synced_live:
         conn = get_db_connection()
         c = conn.cursor()
         if whoop_synced_live:
-            c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+            c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (uid,))
             row = c.fetchone()
+            if not row:
+                c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+                row = c.fetchone()
+            if row and row["date"] != today_iso:
+                c.execute("SELECT day_strain FROM whoop_metrics WHERE user_id = ? AND date = ?", (uid, today_iso))
+                ts_row = c.fetchone()
+                if ts_row and ts_row["day_strain"] is not None:
+                    today_strain_override = float(ts_row["day_strain"])
         if strava_synced_live:
             c.execute("SELECT * FROM strava_activities WHERE user_id = ? ORDER BY start_date DESC LIMIT 60", (uid,))
             rows = c.fetchall()
         conn.close()
+    elif row and row["date"] != today_iso:
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute("SELECT day_strain FROM whoop_metrics WHERE user_id = ? AND date = ?", (uid, today_iso))
+        ts_row = c.fetchone()
+        conn.close()
+        if ts_row and ts_row["day_strain"] is not None:
+            today_strain_override = float(ts_row["day_strain"])
 
     if row:
         from app.services.whoop_service import get_trailing_whoop_stats
         trailing_stats = get_trailing_whoop_stats(days=7, user_id=uid)
         is_today = (row["date"] == today_iso)
+        rec_val = int(row["recovery_score"]) if row["recovery_score"] is not None else 50
+        effective_day_strain = today_strain_override if today_strain_override is not None else (
+            float(row["day_strain"]) if row["day_strain"] is not None else 0.0
+        )
         whoop_data = {
             "date": row["date"],
             "is_today": is_today,
             "auth_expired": whoop_auth_expired,
-            "recovery_score": int(row["recovery_score"] or 50),
-            "recovery_zone": "green" if (row["recovery_score"] or 0) > 66 else ("yellow" if (row["recovery_score"] or 0) >= 34 else "red"),
+            "recovery_score": rec_val,
+            "recovery_zone": "green" if rec_val > 66 else ("yellow" if rec_val >= 34 else "red"),
             "hrv_rmssd": round(float(row["hrv_rmssd"]), 1) if row["hrv_rmssd"] is not None else 40.0,
             "resting_heart_rate": int(row["resting_heart_rate"]) if row["resting_heart_rate"] is not None else 60,
-            "sleep_performance": int(row["sleep_performance"] or 85),
-            "sleep_duration_hours": round(float(row["sleep_duration_hours"] or 7.5), 1),
-            "day_strain": round(float(row["day_strain"] or 0.0), 1),
+            "sleep_performance": int(row["sleep_performance"]) if row["sleep_performance"] is not None else 85,
+            "sleep_duration_hours": round(float(row["sleep_duration_hours"]), 1) if row["sleep_duration_hours"] is not None else 7.5,
+            "day_strain": round(effective_day_strain, 1),
             "trailing_7d_strain_avg": trailing_stats.get("trailing_7d_strain_avg", 0.0),
             "recent_weighted_strain": trailing_stats.get("recent_weighted_strain", 0.0),
             "yesterday_strain": trailing_stats.get("yesterday_strain", 0.0),

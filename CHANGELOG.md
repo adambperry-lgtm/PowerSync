@@ -3,6 +3,14 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.3.1] - 2026-12-16
+### Fixed
+- **Whoop Recovery Sync, Date Attribution & Score Accuracy**:
+  - Fixed [`fetch_latest_whoop_metrics()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/whoop_service.py#L221-L490) in [`whoop_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/whoop_service.py) crashing with `AttributeError` when Whoop v2 returns `"score": null` for `PENDING_SCORE` or `UNSCORABLE` cycle/sleep/recovery records.
+  - Stopped blindly copying the most recent recovery/sleep record (`idx == 0`) onto today's date when today's recovery has not been scored yet, preventing yesterday's recovery score from being saved and shown as today's recovery.
+  - Fixed non-nap sleep mapping when a nap precedes overnight sleep, and switched recovery, resting heart rate, and sleep performance integers from truncation (`int(...)`) to rounding (`int(round(float(...)))`).
+  - Updated [`dashboard.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/dashboard.py) and [`workouts.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py) to query the latest scored `whoop_metrics` row (`recovery_score IS NOT NULL`), preserve today's active `day_strain` when today's recovery is pending, and preserve `0%` recovery instead of coercing it to `50%`.
+
 ## [3.3.0] - 2026-12-11
 ### Added
 - **Coach Chat Training Plan Pause & Phase-Back-In Ramp**:

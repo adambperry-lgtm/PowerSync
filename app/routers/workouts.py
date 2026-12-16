@@ -33,10 +33,10 @@ def _get_user_fueling_context(uid: str) -> Dict[str, Any]:
     ftp = int(get_setting("athlete_ftp", 250))
     conn = get_db_connection()
     c = conn.cursor()
-    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (uid,))
     whoop_row = c.fetchone()
     conn.close()
-    rec_score = int(whoop_row["recovery_score"]) if whoop_row else 50
+    rec_score = int(whoop_row["recovery_score"]) if (whoop_row and whoop_row["recovery_score"] is not None) else 50
     from app.services.whoop_service import get_trailing_whoop_stats
     whoop_trailing = get_trailing_whoop_stats(days=7)
     strava_trailing = get_strava_trailing_stats(days=7)
@@ -181,8 +181,11 @@ def generate_workout(req: WorkoutGenerateRequest):
 
     conn = get_db_connection()
     c = conn.cursor()
-    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (uid,))
     row = c.fetchone()
+    if not row:
+        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+        row = c.fetchone()
     conn.close()
 
     # Auto-sync live Whoop if connected and today's record missing or >15m elapsed
@@ -190,7 +193,7 @@ def generate_workout(req: WorkoutGenerateRequest):
         last_whoop_sync_key = "last_whoop_sync_timestamp"
         last_whoop_sync = float(get_setting(last_whoop_sync_key, 0.0, user_id=uid) or 0.0)
         now_ts = datetime.datetime.now().timestamp()
-        if (not row) or (row["date"] != today_iso) or (not row["recovery_score"] or row["recovery_score"] <= 0) or (now_ts - last_whoop_sync > 900):
+        if (not row) or (row["date"] != today_iso) or (row["recovery_score"] is None or row["recovery_score"] < 0) or (now_ts - last_whoop_sync > 900):
             try:
                 from app.services.whoop_service import fetch_latest_whoop_metrics
                 s_res = fetch_latest_whoop_metrics(user_id=uid)
@@ -198,8 +201,11 @@ def generate_workout(req: WorkoutGenerateRequest):
                     set_setting(last_whoop_sync_key, now_ts, user_id=uid)
                     conn = get_db_connection()
                     c = conn.cursor()
-                    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+                    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (uid,))
                     row = c.fetchone()
+                    if not row:
+                        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+                        row = c.fetchone()
                     conn.close()
             except Exception:
                 pass
@@ -208,10 +214,18 @@ def generate_workout(req: WorkoutGenerateRequest):
         row_date = str(row["date"] or "")[:10]
         is_today_whoop = (row_date == today_iso)
         today_strain = float(row["day_strain"] or 0.0) if is_today_whoop else 0.0
+        if not is_today_whoop:
+            conn = get_db_connection()
+            c = conn.cursor()
+            c.execute("SELECT day_strain FROM whoop_metrics WHERE user_id = ? AND date = ?", (uid, today_iso))
+            ts_row = c.fetchone()
+            conn.close()
+            if ts_row and ts_row["day_strain"] is not None:
+                today_strain = float(ts_row["day_strain"])
         whoop = {
-            "recovery_score": int(row["recovery_score"] or 50),
-            "hrv_rmssd": float(row["hrv_rmssd"] or 35.0),
-            "sleep_performance": int(row["sleep_performance"] or 85),
+            "recovery_score": int(row["recovery_score"]) if row["recovery_score"] is not None else 50,
+            "hrv_rmssd": float(row["hrv_rmssd"]) if row["hrv_rmssd"] is not None else 35.0,
+            "sleep_performance": int(row["sleep_performance"]) if row["sleep_performance"] is not None else 85,
             "day_strain": today_strain
         }
     else:

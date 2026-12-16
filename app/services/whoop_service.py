@@ -300,103 +300,112 @@ def fetch_latest_whoop_metrics(user_id: Optional[str] = None) -> Dict[str, Any]:
 
     # Map cycles (strain)
     # cycle_records is in descending order (index 0 is current day, index 1 is yesterday, etc.)
+    active_cycle_id = None
+    if cycle_records:
+        first_cycle = cycle_records[0]
+        if first_cycle.get("end") is None:
+            active_cycle_id = first_cycle.get("id")
+
+    cycle_to_date: Dict[Any, str] = {}
     for idx, cycle in enumerate(cycle_records):
         cid = cycle.get("id")
-        strain = round(float(cycle.get("score", {}).get("strain", 0.0) or 0.0), 1)
+        cycle_score = cycle.get("score") or {}
+        strain_raw = cycle_score.get("strain")
+        strain = round(float(strain_raw or 0.0), 1) if strain_raw is not None else None
         is_completed_cycle = bool(cycle.get("end"))
         parsed_start_date = parse_whoop_iso_date(cycle.get("start"), tz)
 
-        # Primary date: (today - idx days), unless idx == 0 is already a completed prior-day cycle
-        if idx == 0 and is_completed_cycle and parsed_start_date and parsed_start_date < today_iso:
-            cycle_date = parsed_start_date
+        cycle_date = None
+        if idx == 0 and not is_completed_cycle:
+            cycle_date = today_iso
         else:
-            cycle_date = (get_athlete_date(user_id=uid) - datetime.timedelta(days=idx)).isoformat()
+            rec = rec_by_cycle.get(cid)
+            slp_for_cycle = sleep_by_cycle.get(cid)
+            if slp_for_cycle and (slp_for_cycle.get("end") or slp_for_cycle.get("start")):
+                cycle_date = parse_whoop_iso_date(slp_for_cycle.get("end") or slp_for_cycle.get("start"), tz)
+            elif rec and rec.get("created_at"):
+                cycle_date = parse_whoop_iso_date(rec.get("created_at"), tz)
+            elif parsed_start_date:
+                cycle_date = parsed_start_date
+            else:
+                cycle_date = (get_athlete_date(user_id=uid) - datetime.timedelta(days=idx)).isoformat()
 
-        # Cross-reference with matching recovery if available
-        rec = rec_by_cycle.get(cid)
-        if rec and rec.get("created_at"):
-            parsed_rec_date = parse_whoop_iso_date(rec.get("created_at"), tz)
-            if parsed_rec_date:
-                if idx == 0 and not (is_completed_cycle and parsed_rec_date < today_iso):
-                    cycle_date = today_iso
-                elif parsed_rec_date != today_iso:
-                    cycle_date = parsed_rec_date
+        if cid is not None and cycle_date:
+            cycle_to_date[cid] = cycle_date
 
-        if cycle_date:
+        if cycle_date and strain is not None:
             day_entry = get_or_create_day(cycle_date)
             if (idx == 0 and cycle_date == today_iso) or day_entry["day_strain"] is None:
                 day_entry["day_strain"] = strain
 
-    # Map sleeps
-    for idx, slp in enumerate(sleep_records):
+    # Map sleeps (non-nap) by wake date (or active cycle)
+    for slp in sleep_records:
         if slp.get("nap"):
             continue
-        perf = slp.get("score", {}).get("sleep_performance_percentage")
-        milli = slp.get("score", {}).get("stage_summary", {}).get("total_in_bed_time_milli", 0) or 0
+        slp_score = slp.get("score") or {}
+        perf = slp_score.get("sleep_performance_percentage")
+        milli = (slp_score.get("stage_summary") or {}).get("total_in_bed_time_milli", 0) or 0
         hrs = round(milli / (1000.0 * 3600.0), 1) if milli > 0 else None
-        wake_date = parse_whoop_iso_date(slp.get("end") or slp.get("start"), tz)
-        if idx == 0:
-            today_entry = get_or_create_day(today_iso)
-            if perf is not None:
-                today_entry["sleep_performance"] = int(perf)
-            if hrs is not None:
-                today_entry["sleep_duration_hours"] = hrs
-        if wake_date and wake_date != today_iso:
+
+        cid = slp.get("cycle_id")
+        if active_cycle_id is not None and cid == active_cycle_id:
+            wake_date = today_iso
+        else:
+            wake_date = parse_whoop_iso_date(slp.get("end") or slp.get("start"), tz)
+
+        if wake_date:
             day_entry = get_or_create_day(wake_date)
             if day_entry["sleep_performance"] is None and perf is not None:
-                day_entry["sleep_performance"] = int(perf)
+                day_entry["sleep_performance"] = int(round(float(perf)))
             if day_entry["sleep_duration_hours"] is None and hrs is not None:
                 day_entry["sleep_duration_hours"] = hrs
 
-    # Map recoveries
-    for idx, rec in enumerate(rec_records):
-        rec_score = rec.get("score", {}).get("recovery_score")
-        hrv_val = rec.get("score", {}).get("hrv_rmssd_milli")
-        rhr_val = rec.get("score", {}).get("resting_heart_rate")
+    # Map recoveries by actual sleep wake date / active cycle / created_at (never copy yesterday onto today)
+    for rec in rec_records:
+        score_state = str(rec.get("score_state") or "").upper()
+        rec_score_obj = rec.get("score") or {}
+        if score_state and score_state != "SCORED" and not rec_score_obj:
+            continue
+
+        rec_score = rec_score_obj.get("recovery_score")
+        hrv_val = rec_score_obj.get("hrv_rmssd_milli")
+        rhr_val = rec_score_obj.get("resting_heart_rate")
+
+        if rec_score is None and hrv_val is None and rhr_val is None:
+            continue
 
         cid = rec.get("cycle_id")
         sid = rec.get("sleep_id")
         slp = sleep_by_id.get(sid) or sleep_by_cycle.get(cid)
-        
-        # Recovery date resolution
+
+        # Recovery date resolution: active in-progress cycle maps to today_iso; otherwise sleep wake date or created_at
         rec_date = None
-        if slp and slp.get("end"):
+        if active_cycle_id is not None and cid == active_cycle_id:
+            rec_date = today_iso
+        elif slp and slp.get("end"):
             rec_date = parse_whoop_iso_date(slp.get("end"), tz)
         if not rec_date and rec.get("created_at"):
             rec_date = parse_whoop_iso_date(rec.get("created_at"), tz)
+        if not rec_date and cid in cycle_to_date:
+            rec_date = cycle_to_date[cid]
+        if not rec_date:
+            continue
 
-        # Most recent recovery always populates today's card so athlete sees active recovery all day
-        if idx == 0:
-            today_entry = get_or_create_day(today_iso)
-            if rec_score is not None:
-                today_entry["recovery_score"] = int(rec_score)
-            if hrv_val is not None:
-                today_entry["hrv_rmssd"] = round(float(hrv_val), 1)
-            if rhr_val is not None:
-                today_entry["resting_heart_rate"] = int(rhr_val)
-            if slp:
-                s_perf = slp.get("score", {}).get("sleep_performance_percentage")
-                s_milli = slp.get("score", {}).get("stage_summary", {}).get("total_in_bed_time_milli", 0) or 0
-                if s_perf is not None:
-                    today_entry["sleep_performance"] = int(s_perf)
-                if s_milli > 0:
-                    today_entry["sleep_duration_hours"] = round(s_milli / (1000.0 * 3600.0), 1)
-
-        if rec_date and rec_date != today_iso:
-            day_entry = get_or_create_day(rec_date)
-            if day_entry["recovery_score"] is None and rec_score is not None:
-                day_entry["recovery_score"] = int(rec_score)
-            if day_entry["hrv_rmssd"] is None and hrv_val is not None:
-                day_entry["hrv_rmssd"] = round(float(hrv_val), 1)
-            if day_entry["resting_heart_rate"] is None and rhr_val is not None:
-                day_entry["resting_heart_rate"] = int(rhr_val)
-            if slp:
-                s_perf = slp.get("score", {}).get("sleep_performance_percentage")
-                s_milli = slp.get("score", {}).get("stage_summary", {}).get("total_in_bed_time_milli", 0) or 0
-                if day_entry["sleep_performance"] is None and s_perf is not None:
-                    day_entry["sleep_performance"] = int(s_perf)
-                if day_entry["sleep_duration_hours"] is None and s_milli > 0:
-                    day_entry["sleep_duration_hours"] = round(s_milli / (1000.0 * 3600.0), 1)
+        day_entry = get_or_create_day(rec_date)
+        if day_entry["recovery_score"] is None and rec_score is not None:
+            day_entry["recovery_score"] = int(round(float(rec_score)))
+        if day_entry["hrv_rmssd"] is None and hrv_val is not None:
+            day_entry["hrv_rmssd"] = round(float(hrv_val), 1)
+        if day_entry["resting_heart_rate"] is None and rhr_val is not None:
+            day_entry["resting_heart_rate"] = int(round(float(rhr_val)))
+        if slp:
+            slp_score = slp.get("score") or {}
+            s_perf = slp_score.get("sleep_performance_percentage")
+            s_milli = (slp_score.get("stage_summary") or {}).get("total_in_bed_time_milli", 0) or 0
+            if day_entry["sleep_performance"] is None and s_perf is not None:
+                day_entry["sleep_performance"] = int(round(float(s_perf)))
+            if day_entry["sleep_duration_hours"] is None and s_milli > 0:
+                day_entry["sleep_duration_hours"] = round(s_milli / (1000.0 * 3600.0), 1)
 
     # Persist all assembled days to SQLite
     target_users = {DEFAULT_USER_ID, GUEST_USER_ID} if uid in (DEFAULT_USER_ID, GUEST_USER_ID) else {uid}
@@ -438,23 +447,36 @@ def fetch_latest_whoop_metrics(user_id: Optional[str] = None) -> Dict[str, Any]:
     for u in target_users:
         set_setting("last_whoop_sync_timestamp", now_ts, user_id=u)
 
-    # Read back latest row (prioritizing today's record)
+    # Read back latest scored row (prioritizing today's scored record, falling back to latest scored record)
     conn = get_db_connection()
     c = conn.cursor()
-    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND date = ?", (uid, today_iso))
+    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND date = ? AND recovery_score IS NOT NULL", (uid, today_iso))
     latest_row = c.fetchone()
+    if not latest_row:
+        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (uid,))
+        latest_row = c.fetchone()
     if not latest_row:
         c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
         latest_row = c.fetchone()
     if not latest_row and uid == GUEST_USER_ID:
-        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND date = ?", (DEFAULT_USER_ID, today_iso))
+        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND date = ? AND recovery_score IS NOT NULL", (DEFAULT_USER_ID, today_iso))
         latest_row = c.fetchone()
     if not latest_row and uid == GUEST_USER_ID:
-        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (DEFAULT_USER_ID,))
+        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (DEFAULT_USER_ID,))
         latest_row = c.fetchone()
+
+    today_strain_row = None
+    if latest_row and latest_row["date"] != today_iso:
+        c.execute("SELECT day_strain FROM whoop_metrics WHERE user_id = ? AND date = ?", (uid, today_iso))
+        today_strain_row = c.fetchone()
     conn.close()
 
     trailing_stats = get_trailing_whoop_stats(days=7, user_id=uid)
+    effective_strain = None
+    if today_strain_row and today_strain_row["day_strain"] is not None:
+        effective_strain = float(today_strain_row["day_strain"])
+    elif latest_row and latest_row["day_strain"] is not None:
+        effective_strain = float(latest_row["day_strain"])
 
     return {
         "success": True,
@@ -464,7 +486,7 @@ def fetch_latest_whoop_metrics(user_id: Optional[str] = None) -> Dict[str, Any]:
         "resting_heart_rate": int(latest_row["resting_heart_rate"]) if (latest_row and latest_row["resting_heart_rate"] is not None) else None,
         "sleep_performance": int(latest_row["sleep_performance"]) if (latest_row and latest_row["sleep_performance"] is not None) else None,
         "sleep_duration_hours": float(latest_row["sleep_duration_hours"]) if (latest_row and latest_row["sleep_duration_hours"] is not None) else None,
-        "day_strain": float(latest_row["day_strain"]) if (latest_row and latest_row["day_strain"] is not None) else None,
+        "day_strain": effective_strain,
         "trailing_7d_strain_avg": trailing_stats.get("trailing_7d_strain_avg", 0.0),
         "trailing_7d_high_strain_count": trailing_stats.get("trailing_7d_high_strain_count", 0),
         "trailing_strains": trailing_stats.get("trailing_strains", [])

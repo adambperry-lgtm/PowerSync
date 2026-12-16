@@ -171,9 +171,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.3.0",
-        "release_name": "Plan Pause & Phase-Back-In Ramp",
-        "build_date": "2026-12-11",
+        "version": "3.3.1",
+        "release_name": "Whoop Recovery Sync & Accuracy Fix",
+        "build_date": "2026-12-16",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -184,6 +184,14 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.3.1",
+                "date": "2026-12-16",
+                "title": "Whoop Recovery Sync & Accuracy Fix",
+                "items": [
+                    "Whoop Recovery Date & Pending-Score Fix: Prevented Whoop v2 null-score payloads (PENDING_SCORE / UNSCORABLE) from aborting sync, stopped yesterday's recovery from leaking onto today's date when today's recovery is still pending, handled naps preceding overnight sleep, rounded recovery/RHR/sleep percentages accurately, and preserved 0% recovery values."
+                ]
+            },
             {
                 "version": "v3.3.0",
                 "date": "2026-12-11",
