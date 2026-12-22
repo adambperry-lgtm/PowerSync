@@ -524,10 +524,23 @@ def generate_workout(req: WorkoutGenerateRequest):
                 updated_entry["duration_min"] = int(active_workout.get("duration_minutes") if active_workout.get("duration_minutes") is not None else target_dur)
                 if active_workout.get("title"):
                     updated_entry["title"] = active_workout["title"]
+                if active_workout.get("focus_area"):
+                    updated_entry["focus_area"] = active_workout["focus_area"]
+                    updated_entry["focus"] = active_workout["focus_area"]
                 if active_workout.get("estimated_tss") is not None:
                     updated_entry["estimated_tss"] = int(active_workout["estimated_tss"])
+                if active_workout.get("total_xss") is not None:
+                    updated_entry["estimated_xss"] = active_workout["total_xss"]
+                for xk in ("low_xss", "high_xss", "peak_xss"):
+                    if active_workout.get(xk) is not None:
+                        updated_entry[xk] = active_workout[xk]
                 if active_workout.get("intervals") is not None:
                     updated_entry["intervals"] = active_workout["intervals"]
+                if active_workout.get("ai_rationale"):
+                    updated_entry["ai_rationale"] = active_workout["ai_rationale"]
+                    updated_entry["description"] = active_workout["ai_rationale"]
+                elif active_workout.get("description"):
+                    updated_entry["description"] = active_workout["description"]
                 if target_dur > 0:
                     updated_entry["is_default_rest"] = False
                     updated_entry["is_directive_rest"] = False

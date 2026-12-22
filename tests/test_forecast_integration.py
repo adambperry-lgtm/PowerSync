@@ -258,5 +258,100 @@ class TestForecastIntegration(unittest.TestCase):
         self.assertIsNotNone(plan_a)
         self.assertEqual(plan_a["title"], "User A 60m Over-Unders")
 
+    def test_corrupted_rest_rationale_on_active_forecast_is_sanitized(self):
+        """
+        If coach_forecast_plan has an active workout (e.g. 45-Min Sweet Spot Sustained Blocks)
+        paired with a stale rest-day ai_rationale, build_adaptive_workout_local must sanitize
+        the Ride Briefing and focus_area so they match the active workout.
+        """
+        from app.database import get_athlete_date
+        set_current_user_context(self.user_a)
+        today_dt = get_athlete_date()
+        today_iso = today_dt.isoformat()
+
+        save_coach_forecast_plan(self.user_a, [{
+            "date_iso": today_iso,
+            "title": "45-Min Sweet Spot Sustained Blocks",
+            "duration_min": 45,
+            "estimated_tss": 35,
+            "projected_recovery": 78,
+            "projected_zone": "green",
+            "focus": "Rest & Recovery",
+            "intervals": [
+                {"name": "Warmup", "duration_sec": 420, "power_low_pct": 50, "power_high_pct": 75, "type": "warmup"},
+                {"name": "Sweet Spot 1", "duration_sec": 900, "power_pct": 88, "type": "steady"},
+                {"name": "Recovery", "duration_sec": 180, "power_pct": 55, "type": "recovery"},
+                {"name": "Sweet Spot 2", "duration_sec": 900, "power_pct": 92, "type": "steady"},
+                {"name": "Cooldown", "duration_sec": 300, "power_low_pct": 65, "power_high_pct": 45, "type": "cooldown"},
+            ],
+            "ai_rationale": (
+                "Expected Recovery: ~78% (Supercompensation). Per your forward directive, Tuesday is recommended "
+                "as a full rest day or gentle active recovery spin (<55% FTP, <142W, ~15 Low XSS) to satisfy "
+                "your weekly rest-day directive and support cellular supercompensation for the rest of the week."
+            ),
+            "is_directive_rest": False,
+            "is_default_rest": False,
+        }])
+
+        workout = build_adaptive_workout_local(
+            recovery_score=84,
+            hrv_rmssd=70.0,
+            sleep_score=88,
+            recent_volume_hours=3.0,
+            recent_high_intensity=False,
+            target_duration_min=45,
+            ftp=259,
+            yesterday_tss=45,
+            target_date=today_dt,
+        )
+        self.assertEqual(workout["title"], "45-Min Sweet Spot Sustained Blocks")
+        self.assertEqual(workout["focus_area"], "Sweet Spot Aerobic Density")
+        rationale_low = workout["ai_rationale"].lower()
+        self.assertNotIn("full rest day", rationale_low)
+        self.assertNotIn("weekly rest-day directive", rationale_low)
+        self.assertNotIn("gentle active recovery spin", rationale_low)
+        self.assertIn("sweet spot", rationale_low)
+
+    def test_explicit_duration_override_of_rest_forecast_keeps_rationale_consistent(self):
+        """
+        Overriding a rest-day forecast with an explicit duration (45m) must update
+        ai_rationale, description, and focus_area in coach_forecast_plan alongside title/intervals.
+        """
+        from app.database import get_athlete_date
+        from app.routers.workouts import generate_workout, WorkoutGenerateRequest
+
+        set_current_user_context(self.user_a)
+        today_dt = get_athlete_date()
+        today_iso = today_dt.isoformat()
+
+        save_coach_forecast_plan(self.user_a, [{
+            "date_iso": today_iso,
+            "title": "Rest Day or Easy Spin",
+            "duration_min": 0,
+            "estimated_tss": 0,
+            "projected_recovery": 78,
+            "projected_zone": "green",
+            "focus": "Rest & Recovery",
+            "intervals": [],
+            "ai_rationale": (
+                "Expected Recovery: ~78% (Supercompensation). Per your forward directive, Tuesday is recommended "
+                "as a full rest day or gentle active recovery spin (<55% FTP, <142W, ~15 Low XSS)."
+            ),
+            "is_directive_rest": True,
+            "is_default_rest": False,
+        }])
+
+        res = generate_workout(WorkoutGenerateRequest(duration_min=45))
+        active = res["active_workout"]
+        self.assertEqual(active["duration_minutes"], 45)
+        self.assertNotIn("full rest day", active["ai_rationale"].lower())
+
+        stored = get_forecast_for_date(today_iso, user_id=self.user_a)
+        self.assertEqual(stored["duration_min"], 45)
+        self.assertEqual(stored["title"], active["title"])
+        self.assertEqual(stored["focus_area"], active["focus_area"])
+        self.assertEqual(stored["ai_rationale"], active["ai_rationale"])
+        self.assertNotIn("full rest day", stored["ai_rationale"].lower())
+
 if __name__ == "__main__":
     unittest.main()

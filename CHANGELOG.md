@@ -3,6 +3,13 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.3.2] - 2026-12-22
+### Fixed
+- **Ride Briefing Text & Target Pill Consistency**:
+  - Fixed [`generate_workout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py#L519-L548) in [`workouts.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py) updating `title`, `duration_min`, and `intervals` in `coach_forecast_plan` on explicit duration overrides without updating `focus_area`, `ai_rationale`, `description`, or `XSS` metrics (which could leave a rest-day directive narrative attached to an active Sweet Spot or interval session).
+  - Added [`_is_rationale_contradictory_to_active_workout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L97-L130), [`_infer_focus_from_workout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L62-L94), and [`_synthesize_active_forecast_rationale()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L133-L159) in [`ai_coach.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py) so any already-persisted forecast entry with stale or contradictory rest-day text is automatically sanitized to match the selected workout's actual intervals and zones.
+  - Updated the Ride Briefing header pill (`#briefingTargetPill`) in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html#L877) and [`renderWorkout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L2607-L2637) (`app.js?v=192`) to dynamically reflect the selected workout's actual target power zones (e.g., Sweet Spot `84–94% FTP`, Zone 2 Base, Active Recovery, or Rest) instead of statically displaying `"Target FTP & Zone 4 Intervals Active"`.
+
 ## [3.3.1] - 2026-12-16
 ### Fixed
 - **Whoop Recovery Sync, Date Attribution & Score Accuracy**:

@@ -46,6 +46,119 @@ def enrich_workout_strain(workout: Dict[str, Any], ftp: int = 250) -> Dict[str, 
     return workout
 
 
+def _max_interval_power_pct(intervals: List[Dict[str, Any]]) -> float:
+    max_pct = 0.0
+    for iv in intervals or []:
+        for key in ("power_pct", "on_power_pct", "power_high_pct", "power_low_pct"):
+            val = iv.get(key)
+            if val is not None:
+                try:
+                    max_pct = max(max_pct, float(val))
+                except (TypeError, ValueError):
+                    pass
+    return max_pct
+
+
+def _infer_focus_from_workout(title: str, intervals: List[Dict[str, Any]], current_focus: str) -> str:
+    cf = (current_focus or "").strip()
+    if cf and cf.lower() not in ("rest & recovery", "rest", ""):
+        return cf
+    t_low = (title or "").lower()
+    if "sweet spot" in t_low:
+        return "Sweet Spot Aerobic Density"
+    if "threshold" in t_low or "ftp" in t_low:
+        return "Threshold Development"
+    if "vo2" in t_low:
+        return "VO2 Max Intervals"
+    if "sprint" in t_low or "anaerobic" in t_low:
+        return "Anaerobic & Sprint Power"
+    if "tempo" in t_low:
+        return "Tempo Endurance"
+    if "endurance" in t_low or "base" in t_low or "z2" in t_low:
+        return "Aerobic Base Endurance"
+    if "recovery" in t_low or "flush" in t_low or "easy spin" in t_low:
+        return "Active Recovery"
+    max_pct = _max_interval_power_pct(intervals)
+    if max_pct > 120:
+        return "Anaerobic & Sprint Power"
+    if max_pct > 105:
+        return "VO2 Max Intervals"
+    if max_pct > 94:
+        return "Threshold Development"
+    if max_pct >= 84:
+        return "Sweet Spot Aerobic Density"
+    if max_pct > 75:
+        return "Tempo Endurance"
+    if max_pct > 55:
+        return "Aerobic Base Endurance"
+    return "Active Recovery"
+
+
+def _is_rationale_contradictory_to_active_workout(
+    rationale: str,
+    title: str,
+    focus: str,
+    intervals: List[Dict[str, Any]],
+) -> bool:
+    r_low = (rationale or "").strip().lower()
+    if not r_low:
+        return True
+    t_low = (title or "").lower()
+    f_low = (focus or "").lower()
+    max_pct = _max_interval_power_pct(intervals)
+    is_easy_title = any(k in t_low for k in ("rest", "recovery", "flush", "easy spin"))
+
+    rest_phrases = (
+        "full rest day",
+        "dedicated weekly rest day",
+        "rest-day directive",
+        "weekly rest-day",
+        "rest day or gentle active recovery spin",
+        "zero training load",
+        "spend the rest of today relaxing",
+        "passive rest day",
+        "designated as your dedicated rest day",
+    )
+    if any(p in r_low for p in rest_phrases):
+        return True
+    if f_low in ("rest & recovery", "rest") and intervals and max_pct > 55:
+        return True
+    if max_pct > 65 and not is_easy_title and any(
+        p in r_low for p in ("gentle active recovery spin", "<55% ftp", "supercompensation before friday's ride")
+    ):
+        return True
+    return False
+
+
+def _synthesize_active_forecast_rationale(
+    title: str,
+    focus: str,
+    duration_min: int,
+    estimated_tss: int,
+    recovery_score: int,
+    intervals: List[Dict[str, Any]],
+) -> str:
+    max_pct = _max_interval_power_pct(intervals)
+    if max_pct > 120:
+        zone_desc = "neuromuscular/anaerobic efforts above 120% FTP"
+    elif max_pct > 105:
+        zone_desc = f"VO2 max intervals (up to {int(round(max_pct))}% FTP)"
+    elif max_pct > 94:
+        zone_desc = f"threshold efforts (up to {int(round(max_pct))}% FTP)"
+    elif max_pct >= 84:
+        zone_desc = f"sustained Sweet Spot blocks (up to {int(round(max_pct))}% FTP)"
+    elif max_pct > 75:
+        zone_desc = f"steady Zone 3 tempo work (up to {int(round(max_pct))}% FTP)"
+    elif max_pct > 55:
+        zone_desc = "aerobic Zone 2 endurance pacing"
+    else:
+        zone_desc = "gentle Zone 1 active recovery (<55% FTP)"
+    return (
+        f"Prescribed {title} ({duration_min} min, ~{estimated_tss} TSS, {focus}) "
+        f"featuring {zone_desc} to align with your {recovery_score}% Whoop recovery."
+    )
+
+
 def _get_goal_aligned_training_focus(uid: Optional[str]) -> Optional[Dict[str, Any]]:
     """
     Inspects the athlete's 1-Hz Spiderweb power profile relative to their Active Goal
@@ -764,10 +877,20 @@ def build_adaptive_workout_local(
                 p_zone = forecast.get("projected_zone", "green")
                 badge_color = "emerald" if p_zone == "green" else ("amber" if p_zone == "yellow" else "rose")
 
-                continuity_desc = (
-                    f"Forecast Confirmed: Projected recovery was ~{proj_rec}%, and actual Whoop recovery is {recovery_score}% ({validation_msg}). "
-                    f"Executing the planned session from your forward forecast: {f_rationale}"
-                )
+                f_focus = _infer_focus_from_workout(f_title, f_intervals, f_focus)
+                if _is_rationale_contradictory_to_active_workout(f_rationale, f_title, f_focus, f_intervals):
+                    effective_rationale = _synthesize_active_forecast_rationale(
+                        f_title, f_focus, orig_f_dur, f_tss, recovery_score, f_intervals
+                    )
+                    continuity_desc = (
+                        f"Forecast Confirmed: Projected recovery was ~{proj_rec}%, and actual Whoop recovery is {recovery_score}% ({validation_msg}). "
+                        f"{effective_rationale}"
+                    )
+                else:
+                    continuity_desc = (
+                        f"Forecast Confirmed: Projected recovery was ~{proj_rec}%, and actual Whoop recovery is {recovery_score}% ({validation_msg}). "
+                        f"Executing the planned session from your forward forecast: {f_rationale}"
+                    )
 
                 workout_obj = {
                     "id": "workout_primary",

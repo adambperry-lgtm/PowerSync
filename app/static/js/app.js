@@ -2604,6 +2604,38 @@ function renderWorkout(w) {
 
   workoutRationale.textContent = w.ai_rationale || w.description || "";
 
+  const briefingTargetPill = document.getElementById("briefingTargetPill");
+  if (briefingTargetPill) {
+    const isRestWorkout = (w.duration_minutes === 0 || w.option_type === "rest");
+    if (isRestWorkout) {
+      briefingTargetPill.textContent = "🛋️ Rest & Cellular Recovery";
+    } else {
+      let maxPct = 0;
+      (w.intervals || []).forEach((iv) => {
+        ["power_pct", "on_power_pct", "power_high_pct", "power_low_pct"].forEach((k) => {
+          const v = Number(iv[k]);
+          if (Number.isFinite(v) && v > maxPct) maxPct = v;
+        });
+      });
+      const labelCtx = `${w.title || ""} ${w.focus_area || ""}`.toLowerCase();
+      if (maxPct <= 60 || labelCtx.includes("recovery") || labelCtx.includes("flush")) {
+        briefingTargetPill.textContent = "🌿 Zone 1 Active Recovery (<60% FTP)";
+      } else if (maxPct <= 76) {
+        briefingTargetPill.textContent = "🚴 Zone 2 Aerobic Base Active";
+      } else if (labelCtx.includes("sweet spot") || (maxPct >= 84 && maxPct <= 94)) {
+        briefingTargetPill.textContent = "⚡ Sweet Spot (84–94% FTP) Active";
+      } else if (maxPct <= 90) {
+        briefingTargetPill.textContent = "⚡ Zone 3 Tempo Intervals Active";
+      } else if (maxPct <= 105) {
+        briefingTargetPill.textContent = "⚡ Target FTP & Zone 4 Intervals Active";
+      } else if (maxPct <= 125) {
+        briefingTargetPill.textContent = "🔥 Zone 5 VO2 Max Intervals Active";
+      } else {
+        briefingTargetPill.textContent = "💥 Anaerobic & Sprint Power Active";
+      }
+    }
+  }
+
   // Show course map preview if route silhouette SVG exists
   const thumbCard = document.getElementById("workoutHeaderThumbCard");
   const thumbSvg = document.getElementById("workoutHeaderThumbSvg");

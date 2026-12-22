@@ -171,9 +171,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.3.1",
-        "release_name": "Whoop Recovery Sync & Accuracy Fix",
-        "build_date": "2026-12-16",
+        "version": "3.3.2",
+        "release_name": "Ride Briefing & Workout Consistency Fix",
+        "build_date": "2026-12-22",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -184,6 +184,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.3.2",
+                "date": "2026-12-22",
+                "title": "Ride Briefing & Workout Consistency Fix",
+                "items": [
+                    "Ride Briefing Narrative & Forecast Sync: Fixed explicit duration overrides in workouts.py leaving stale rest-day rationales attached to active forecast workouts, and added contradiction sanitization in ai_coach.py so Ride Briefing text always matches the prescribed intervals.",
+                    "Dynamic Ride Briefing Target Pill: Updated #briefingTargetPill in renderWorkout() (app.js?v=192) to display the selected workout's actual power zone target (e.g., Sweet Spot 84–94% FTP, Zone 2 Base, Active Recovery, or Rest) instead of a static Zone 4 label."
+                ]
+            },
             {
                 "version": "v3.3.1",
                 "date": "2026-12-16",
