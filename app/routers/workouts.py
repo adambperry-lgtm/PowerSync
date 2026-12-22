@@ -453,6 +453,12 @@ def generate_workout(req: WorkoutGenerateRequest):
         (has_explicit_duration and scheduled_target and target_dur != scheduled_target.get("duration_minutes"))
     )
     if scheduled_target and not day_cfg.get("is_directive_rest") and not wants_rest:
+        from app.services.ai_coach import sanitize_workout_briefing_consistency
+        if sanitize_workout_briefing_consistency(scheduled_target, ftp=ftp, recovery_score=rec_score):
+            try:
+                save_scheduled_workout(scheduled_target, target_iso, user_id=uid)
+            except Exception:
+                pass
         is_synced = bool(scheduled_target.get("synced_to_zwift") or scheduled_target.get("pushed_to_zwift"))
         scheduled_target["badge"] = "🚀 Sent to Zwift" if is_synced else "⭐ Coach's Choice"
         scheduled_target["badge_color"] = "cyan" if is_synced else "emerald"
@@ -509,15 +515,26 @@ def generate_workout(req: WorkoutGenerateRequest):
     USER_WORKOUT_CACHE_DATE[uid] = cur_date_iso
 
     # Persist explicit duration adjustment into coach_forecast_plan ONLY when adjusting the confirmed forecast primary
-    # (never overwrite the original forecast with a recovery-adapted, scheduled, or alternative workout)
+    # (never overwrite the original forecast with a recovery-adapted, rest-overridden, scheduled, or alternative workout)
+    orig_fc_was_rest = bool(
+        forecast_entry
+        and (
+            int(forecast_entry.get("duration_min") or 0) == 0
+            or forecast_entry.get("is_directive_rest")
+            or forecast_entry.get("is_default_rest")
+        )
+    )
     is_confirmed_forecast_primary = (
         not is_adjusting_alternative
         and not scheduled_target
+        and not orig_fc_was_rest
         and active_workout.get("id") == "workout_primary"
+        and "Forecast Confirmed" in str(active_workout.get("badge") or "")
         and not any(o.get("id") == "workout_alt_forecast" for o in bundle["all_options"])
     )
     if has_explicit_duration and forecast_entry and is_confirmed_forecast_primary:
         try:
+            from app.services.ai_coach import _clean_forecast_body_rationale
             plan_map = get_setting("coach_forecast_plan", {}, user_id=uid)
             if isinstance(plan_map, dict) and cur_date_iso in plan_map:
                 updated_entry = dict(plan_map[cur_date_iso])
@@ -537,10 +554,11 @@ def generate_workout(req: WorkoutGenerateRequest):
                 if active_workout.get("intervals") is not None:
                     updated_entry["intervals"] = active_workout["intervals"]
                 if active_workout.get("ai_rationale"):
-                    updated_entry["ai_rationale"] = active_workout["ai_rationale"]
-                    updated_entry["description"] = active_workout["ai_rationale"]
+                    clean_rat = _clean_forecast_body_rationale(active_workout["ai_rationale"]) or active_workout["ai_rationale"]
+                    updated_entry["ai_rationale"] = clean_rat
+                    updated_entry["description"] = clean_rat
                 elif active_workout.get("description"):
-                    updated_entry["description"] = active_workout["description"]
+                    updated_entry["description"] = _clean_forecast_body_rationale(active_workout["description"]) or active_workout["description"]
                 if target_dur > 0:
                     updated_entry["is_default_rest"] = False
                     updated_entry["is_directive_rest"] = False
@@ -665,8 +683,16 @@ def get_current_workout():
             "options": []
         }
     today_iso = get_athlete_date().isoformat()
-    from app.database import get_scheduled_workout_for_date
+    from app.database import get_scheduled_workout_for_date, save_scheduled_workout
+    from app.services.ai_coach import sanitize_workout_briefing_consistency
     scheduled = get_scheduled_workout_for_date(today_iso, user_id=uid)
+    if scheduled:
+        ftp_val = int(get_setting("athlete_ftp", 250, user_id=uid))
+        if sanitize_workout_briefing_consistency(scheduled, ftp=ftp_val):
+            try:
+                save_scheduled_workout(scheduled, today_iso, user_id=uid)
+            except Exception:
+                pass
     workout_cache = get_current_workout_cache()
     options_cache = get_current_options_cache()
     if scheduled and (not workout_cache or workout_cache.get("id") != scheduled.get("id")):

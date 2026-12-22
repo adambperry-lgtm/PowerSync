@@ -171,8 +171,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.3.2",
-        "release_name": "Ride Briefing & Workout Consistency Fix",
+        "version": "3.3.3",
+        "release_name": "Ride Briefing Hardening & Coggan Zone Precision",
         "build_date": "2026-12-22",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +184,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.3.3",
+                "date": "2026-12-22",
+                "title": "Ride Briefing Hardening & Coggan Zone Precision",
+                "items": [
+                    "Prefix Deduplication & Self-Healing Storage: Stripped redundant 'Expected Recovery: ~XX%' and nested 'Forecast Confirmed:' prefixes when confirming or saving forecast adjustments, recovered exact catalog sports-science rationales when healing corrupted forecast/scheduled entries, and preserved '📅 Original Forecast (Rest)' when overriding a forecasted rest day with an explicit ride duration.",
+                    "Coggan-Aligned Target Zone Pill: Hardened #briefingTargetPill (app.js?v=193) to evaluate work intervals excluding warmup/cooldown ramps and removed broad 'flush'/'recovery' substring checks that could misclassify 'Zone 2 Cadence Flushes' or 'Microburst & Cadence Flush' as Zone 1."
+                ]
+            },
             {
                 "version": "v3.3.2",
                 "date": "2026-12-22",

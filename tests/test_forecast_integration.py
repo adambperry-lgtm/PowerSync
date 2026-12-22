@@ -258,11 +258,11 @@ class TestForecastIntegration(unittest.TestCase):
         self.assertIsNotNone(plan_a)
         self.assertEqual(plan_a["title"], "User A 60m Over-Unders")
 
-    def test_corrupted_rest_rationale_on_active_forecast_is_sanitized(self):
+    def test_corrupted_rest_rationale_on_active_forecast_is_sanitized_and_self_healed(self):
         """
         If coach_forecast_plan has an active workout (e.g. 45-Min Sweet Spot Sustained Blocks)
         paired with a stale rest-day ai_rationale, build_adaptive_workout_local must sanitize
-        the Ride Briefing and focus_area so they match the active workout.
+        the Ride Briefing and focus_area using the catalog archetype rationale and self-heal storage.
         """
         from app.database import get_athlete_date
         set_current_user_context(self.user_a)
@@ -310,12 +310,19 @@ class TestForecastIntegration(unittest.TestCase):
         self.assertNotIn("full rest day", rationale_low)
         self.assertNotIn("weekly rest-day directive", rationale_low)
         self.assertNotIn("gentle active recovery spin", rationale_low)
-        self.assertIn("sweet spot", rationale_low)
+        self.assertNotIn("expected recovery:", rationale_low)
+        self.assertIn("sustained aerobic density at 89–91% ftp", rationale_low)
 
-    def test_explicit_duration_override_of_rest_forecast_keeps_rationale_consistent(self):
+        healed = get_forecast_for_date(today_iso, user_id=self.user_a)
+        self.assertEqual(healed["focus_area"], "Sweet Spot Aerobic Density")
+        self.assertNotIn("full rest day", healed["ai_rationale"].lower())
+        self.assertNotIn("forecast confirmed:", healed["ai_rationale"].lower())
+
+    def test_explicit_duration_override_of_rest_forecast_preserves_original_rest_forecast(self):
         """
-        Overriding a rest-day forecast with an explicit duration (45m) must update
-        ai_rationale, description, and focus_area in coach_forecast_plan alongside title/intervals.
+        Overriding a rest-day forecast with an explicit duration (45m) must NOT overwrite
+        coach_forecast_plan to falsely claim the active ride was 'Forecast Confirmed', and
+        must keep 'Original Forecast (Rest)' available as an alternative option.
         """
         from app.database import get_athlete_date
         from app.routers.workouts import generate_workout, WorkoutGenerateRequest
@@ -345,13 +352,113 @@ class TestForecastIntegration(unittest.TestCase):
         active = res["active_workout"]
         self.assertEqual(active["duration_minutes"], 45)
         self.assertNotIn("full rest day", active["ai_rationale"].lower())
+        self.assertNotIn("Forecast Confirmed", active.get("badge", ""))
+
+        alt_ids = [o["id"] for o in res.get("options", [])]
+        self.assertIn("workout_alt_forecast", alt_ids)
 
         stored = get_forecast_for_date(today_iso, user_id=self.user_a)
-        self.assertEqual(stored["duration_min"], 45)
-        self.assertEqual(stored["title"], active["title"])
-        self.assertEqual(stored["focus_area"], active["focus_area"])
-        self.assertEqual(stored["ai_rationale"], active["ai_rationale"])
-        self.assertNotIn("full rest day", stored["ai_rationale"].lower())
+        self.assertEqual(stored["duration_min"], 0)
+        self.assertEqual(stored["title"], "Rest Day or Easy Spin")
+        self.assertTrue(stored["is_directive_rest"])
+
+    def test_confirmed_active_forecast_duration_changes_never_duplicate_prefixes(self):
+        """
+        Adjusting duration on a confirmed active forecast multiple times (60m -> 45m -> 60m)
+        and reloading must never nest or repeat 'Forecast Confirmed:' or 'Expected Recovery:'.
+        """
+        from app.database import get_athlete_date, get_db_connection
+        from app.routers.workouts import generate_workout, WorkoutGenerateRequest
+
+        set_current_user_context(self.user_a)
+        today_dt = get_athlete_date()
+        today_iso = today_dt.isoformat()
+
+        conn = get_db_connection()
+        c = conn.cursor()
+        c.execute(
+            "INSERT OR REPLACE INTO whoop_metrics (user_id, date, recovery_score, hrv_rmssd, sleep_performance, day_strain) VALUES (?, ?, ?, ?, ?, ?)",
+            (self.user_a, today_iso, 82, 68.0, 88, 0.0),
+        )
+        conn.commit()
+        conn.close()
+
+        save_coach_forecast_plan(self.user_a, [{
+            "date_iso": today_iso,
+            "title": "60-Min Sweet Spot Sustained Blocks",
+            "duration_min": 60,
+            "estimated_tss": 47,
+            "projected_recovery": 78,
+            "projected_zone": "green",
+            "focus": "Sweet Spot Aerobic Density",
+            "intervals": [
+                {"name": "Warmup", "duration_sec": 480, "power_low_pct": 45, "power_high_pct": 75, "type": "Warmup"},
+                {"name": "Sweet Spot 1", "duration_sec": 1200, "power_pct": 89, "type": "SteadyState"},
+                {"name": "Recovery", "duration_sec": 180, "power_pct": 55, "type": "SteadyState"},
+                {"name": "Sweet Spot 2", "duration_sec": 1440, "power_pct": 91, "type": "SteadyState"},
+                {"name": "Cooldown", "duration_sec": 300, "power_low_pct": 65, "power_high_pct": 40, "type": "Cooldown"},
+            ],
+            "ai_rationale": (
+                "Expected Recovery: ~78% (Green). Focuses on sustained aerobic density at 89–91% FTP "
+                "to expand mitochondrial density and glycogen efficiency."
+            ),
+            "is_directive_rest": False,
+            "is_default_rest": False,
+        }])
+
+        res1 = generate_workout(WorkoutGenerateRequest(duration_min=45))
+        res2 = generate_workout(WorkoutGenerateRequest(duration_min=60))
+        res3 = generate_workout(WorkoutGenerateRequest())
+        rat = res3["active_workout"]["ai_rationale"]
+
+        self.assertEqual(rat.count("Forecast Confirmed:"), 1, f"Unexpected duplicate prefix in: {rat}")
+        self.assertEqual(rat.count("Executing the planned session from your forward forecast:"), 1, f"Unexpected duplicate clause in: {rat}")
+        self.assertNotIn("Expected Recovery:", rat)
+
+        stored = get_forecast_for_date(today_iso, user_id=self.user_a)
+        self.assertNotIn("Forecast Confirmed:", stored["ai_rationale"])
+        self.assertNotIn("Expected Recovery:", stored["ai_rationale"])
+
+    def test_corrupted_scheduled_workout_briefing_is_sanitized(self):
+        """
+        If an active workout with a stale rest-day rationale was already saved to scheduled workouts,
+        generate_workout() and get_current_workout() sanitize and persist the clean rationale.
+        """
+        from app.database import get_athlete_date, save_scheduled_workout, get_scheduled_workout_for_date
+        from app.routers.workouts import generate_workout, WorkoutGenerateRequest
+
+        set_current_user_context(self.user_a)
+        today_iso = get_athlete_date().isoformat()
+        save_scheduled_workout({
+            "id": "workout_primary",
+            "title": "45-Min Sweet Spot Sustained Blocks",
+            "focus_area": "Rest & Recovery",
+            "duration_minutes": 45,
+            "estimated_tss": 35,
+            "ai_rationale": (
+                "Forecast Confirmed: Projected recovery was ~78%, and actual Whoop recovery is 84% (Both in GREEN zone). "
+                "Executing the planned session from your forward forecast: Expected Recovery: ~78% (Supercompensation). "
+                "Per your forward directive, Tuesday is recommended as a full rest day or gentle active recovery spin (<55% FTP)."
+            ),
+            "intervals": [
+                {"name": "Warmup", "duration_sec": 360, "power_low_pct": 45, "power_high_pct": 75, "type": "Warmup"},
+                {"name": "Sweet Spot 1", "duration_sec": 960, "power_pct": 89, "type": "SteadyState"},
+                {"name": "Valley", "duration_sec": 180, "power_pct": 55, "type": "SteadyState"},
+                {"name": "Sweet Spot 2", "duration_sec": 960, "power_pct": 91, "type": "SteadyState"},
+                {"name": "Cooldown", "duration_sec": 240, "power_low_pct": 65, "power_high_pct": 40, "type": "Cooldown"},
+            ],
+        }, today_iso, user_id=self.user_a)
+
+        res = generate_workout(WorkoutGenerateRequest())
+        active = res["active_workout"]
+        self.assertEqual(active["focus_area"], "Sweet Spot Aerobic Density")
+        self.assertNotIn("full rest day", active["ai_rationale"].lower())
+        self.assertNotIn("expected recovery:", active["ai_rationale"].lower())
+        self.assertIn("sustained aerobic density at 89–91% ftp", active["ai_rationale"].lower())
+
+        reloaded = get_scheduled_workout_for_date(today_iso, user_id=self.user_a)
+        self.assertNotIn("full rest day", reloaded["ai_rationale"].lower())
 
 if __name__ == "__main__":
     unittest.main()
+

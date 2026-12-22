@@ -2607,31 +2607,68 @@ function renderWorkout(w) {
   const briefingTargetPill = document.getElementById("briefingTargetPill");
   if (briefingTargetPill) {
     const isRestWorkout = (w.duration_minutes === 0 || w.option_type === "rest");
+    const labelCtx = `${w.title || ""} ${w.focus_area || ""}`.toLowerCase();
     if (isRestWorkout) {
       briefingTargetPill.textContent = "🛋️ Rest & Cellular Recovery";
     } else {
-      let maxPct = 0;
-      (w.intervals || []).forEach((iv) => {
-        ["power_pct", "on_power_pct", "power_high_pct", "power_low_pct"].forEach((k) => {
+      const ivs = Array.isArray(w.intervals) ? w.intervals : [];
+      let workMaxPct = 0;
+      let rampMaxPct = 0;
+      let steadyOrOffMaxPct = 0;
+      let hasShortSpinUps = false;
+      ivs.forEach((iv) => {
+        const ivType = String(iv.type || "").toLowerCase();
+        const isRamp = (ivType === "warmup" || ivType === "cooldown");
+        ["power_pct", "on_power_pct", "off_power_pct", "power_high_pct", "power_low_pct"].forEach((k) => {
           const v = Number(iv[k]);
-          if (Number.isFinite(v) && v > maxPct) maxPct = v;
+          if (!Number.isFinite(v) || v <= 0) return;
+          if (isRamp) {
+            if (v > rampMaxPct) rampMaxPct = v;
+          } else {
+            if (v > workMaxPct) workMaxPct = v;
+            if (k !== "on_power_pct" && v > steadyOrOffMaxPct) steadyOrOffMaxPct = v;
+          }
         });
+        if (!isRamp && Number(iv.on_duration_sec) > 0 && Number(iv.on_duration_sec) <= 20 && Number(iv.off_duration_sec) >= 90) {
+          hasShortSpinUps = true;
+        }
       });
-      const labelCtx = `${w.title || ""} ${w.focus_area || ""}`.toLowerCase();
-      if (maxPct <= 60 || labelCtx.includes("recovery") || labelCtx.includes("flush")) {
-        briefingTargetPill.textContent = "🌿 Zone 1 Active Recovery (<60% FTP)";
-      } else if (maxPct <= 76) {
-        briefingTargetPill.textContent = "🚴 Zone 2 Aerobic Base Active";
-      } else if (labelCtx.includes("sweet spot") || (maxPct >= 84 && maxPct <= 94)) {
-        briefingTargetPill.textContent = "⚡ Sweet Spot (84–94% FTP) Active";
-      } else if (maxPct <= 90) {
-        briefingTargetPill.textContent = "⚡ Zone 3 Tempo Intervals Active";
-      } else if (maxPct <= 105) {
+      const effectiveMaxPct = workMaxPct > 0 ? workMaxPct : rampMaxPct;
+
+      if (effectiveMaxPct === 0) {
+        if (labelCtx.includes("active recovery") || labelCtx.includes("easy spin")) {
+          briefingTargetPill.textContent = "🌿 Zone 1 Active Recovery (<55% FTP)";
+        } else if (labelCtx.includes("sweet spot")) {
+          briefingTargetPill.textContent = "⚡ Sweet Spot (88–94% FTP) Active";
+        } else if (labelCtx.includes("tempo")) {
+          briefingTargetPill.textContent = "⚡ Zone 3 Tempo (76–87% FTP) Active";
+        } else if (labelCtx.includes("vo2")) {
+          briefingTargetPill.textContent = "🔥 Zone 5 VO2 Max Intervals Active";
+        } else if (labelCtx.includes("threshold") || labelCtx.includes("ftp")) {
+          briefingTargetPill.textContent = "⚡ Target FTP & Zone 4 Intervals Active";
+        } else {
+          briefingTargetPill.textContent = "🚴 Zone 2 Aerobic Base (56–75% FTP) Active";
+        }
+      } else if (effectiveMaxPct <= 55) {
+        briefingTargetPill.textContent = "🌿 Zone 1 Active Recovery (<55% FTP)";
+      } else if (effectiveMaxPct <= 75) {
+        briefingTargetPill.textContent = "🚴 Zone 2 Aerobic Base (56–75% FTP) Active";
+      } else if (labelCtx.includes("tempo") && hasShortSpinUps && steadyOrOffMaxPct > 0 && steadyOrOffMaxPct <= 87) {
+        briefingTargetPill.textContent = "⚡ Zone 3 Tempo & Cadence Surges Active";
+      } else if (effectiveMaxPct <= 87 && !labelCtx.includes("sweet spot")) {
+        briefingTargetPill.textContent = "⚡ Zone 3 Tempo (76–87% FTP) Active";
+      } else if ((labelCtx.includes("sweet spot") && effectiveMaxPct <= 105) || (effectiveMaxPct >= 88 && effectiveMaxPct <= 94)) {
+        briefingTargetPill.textContent = effectiveMaxPct <= 94
+          ? "⚡ Sweet Spot (88–94% FTP) Active"
+          : "⚡ Sweet Spot & Threshold Surges Active";
+      } else if (effectiveMaxPct <= 105) {
         briefingTargetPill.textContent = "⚡ Target FTP & Zone 4 Intervals Active";
-      } else if (maxPct <= 125) {
+      } else if (effectiveMaxPct <= 120) {
         briefingTargetPill.textContent = "🔥 Zone 5 VO2 Max Intervals Active";
+      } else if (effectiveMaxPct <= 150) {
+        briefingTargetPill.textContent = "🔥 Zone 6 Anaerobic Intervals Active";
       } else {
-        briefingTargetPill.textContent = "💥 Anaerobic & Sprint Power Active";
+        briefingTargetPill.textContent = "💥 Zone 7 Neuromuscular Sprints Active";
       }
     }
   }

@@ -46,23 +46,99 @@ def enrich_workout_strain(workout: Dict[str, Any], ftp: int = 250) -> Dict[str, 
     return workout
 
 
-def _max_interval_power_pct(intervals: List[Dict[str, Any]]) -> float:
+def _clean_forecast_body_rationale(rationale: str) -> str:
+    """
+    Strips forecast wrapper prefixes ('Forecast Confirmed: ...', 'Original Forecasted Session ...')
+    and future-outlook prefixes ('Expected Recovery: ~78% (...).') so forecast body rationales
+    never repeat recovery projections or accumulate nested 'Forecast Confirmed:' wrappers.
+    """
+    import re
+    s = (rationale or "").strip()
+    if not s:
+        return ""
+    patterns = (
+        r"^Forecast\s+Confirmed:\s*Projected\s+recovery\s+was\s+.*?\)\.\s*(?:Executing\s+the\s+planned\s+session\s+from\s+your\s+forward\s+forecast:\s*|Per\s+your\s+confirmed\s+forecast:\s*)?",
+        r"^Original\s+Forecasted\s+Session\s*\(before\s+recovery\s+adaptation\):\s*Projected\s+recovery\s+was\s+.*?\)\.\s*",
+        r"^Expected\s+Recovery:\s*~?\d+(?:\.\d+)?%\s*(?:\([^)]*\))?\.?\s*",
+    )
+    changed = True
+    while changed and s:
+        changed = False
+        for pat in patterns:
+            new_s = re.sub(pat, "", s, flags=re.IGNORECASE).strip()
+            if new_s != s:
+                s = new_s
+                changed = True
+    return s
+
+
+def _max_interval_power_pct(intervals: List[Dict[str, Any]], exclude_ramps: bool = False) -> float:
     max_pct = 0.0
+    ramp_max = 0.0
     for iv in intervals or []:
-        for key in ("power_pct", "on_power_pct", "power_high_pct", "power_low_pct"):
+        iv_type = str(iv.get("type") or "").strip().lower()
+        is_ramp = iv_type in ("warmup", "cooldown")
+        for key in ("power_pct", "on_power_pct", "off_power_pct", "power_high_pct", "power_low_pct"):
             val = iv.get(key)
             if val is not None:
                 try:
-                    max_pct = max(max_pct, float(val))
+                    fv = float(val)
                 except (TypeError, ValueError):
-                    pass
-    return max_pct
+                    continue
+                if is_ramp:
+                    ramp_max = max(ramp_max, fv)
+                else:
+                    max_pct = max(max_pct, fv)
+    if exclude_ramps:
+        return max_pct if max_pct > 0 else ramp_max
+    return max(max_pct, ramp_max)
 
 
-def _infer_focus_from_workout(title: str, intervals: List[Dict[str, Any]], current_focus: str) -> str:
+def _lookup_catalog_rationale_and_focus(
+    title: str,
+    duration_min: int,
+    ftp: int = 250,
+    archetype_id: Optional[str] = None,
+) -> Optional[Dict[str, str]]:
+    """Looks up the canonical focus_area and sports-science ai_rationale from ZONE_ARCHETYPES when available."""
+    try:
+        from app.services.workout_catalog import ZONE_ARCHETYPES, _strip_duration_prefix
+        stripped_title = _strip_duration_prefix(title or "")
+        if not archetype_id and not stripped_title:
+            return None
+        dur = max(20, int(duration_min or 45))
+        for builders in ZONE_ARCHETYPES.values():
+            for b in builders:
+                cand = b(dur, ftp, None)
+                if archetype_id and cand.get("archetype_id") == archetype_id:
+                    return {
+                        "focus_area": str(cand.get("focus_area") or ""),
+                        "ai_rationale": str(cand.get("ai_rationale") or ""),
+                    }
+                if stripped_title and _strip_duration_prefix(cand.get("title", "")) == stripped_title:
+                    return {
+                        "focus_area": str(cand.get("focus_area") or ""),
+                        "ai_rationale": str(cand.get("ai_rationale") or ""),
+                    }
+    except Exception:
+        pass
+    return None
+
+
+def _infer_focus_from_workout(
+    title: str,
+    intervals: List[Dict[str, Any]],
+    current_focus: str,
+    duration_min: int = 45,
+    ftp: int = 250,
+    archetype_id: Optional[str] = None,
+) -> str:
     cf = (current_focus or "").strip()
-    if cf and cf.lower() not in ("rest & recovery", "rest", ""):
+    if cf and cf.lower() not in ("rest & recovery", "rest", "passive recovery", ""):
         return cf
+    cat = _lookup_catalog_rationale_and_focus(title, duration_min, ftp=ftp, archetype_id=archetype_id)
+    if cat and cat.get("focus_area"):
+        return cat["focus_area"]
     t_low = (title or "").lower()
     if "sweet spot" in t_low:
         return "Sweet Spot Aerobic Density"
@@ -74,11 +150,11 @@ def _infer_focus_from_workout(title: str, intervals: List[Dict[str, Any]], curre
         return "Anaerobic & Sprint Power"
     if "tempo" in t_low:
         return "Tempo Endurance"
-    if "endurance" in t_low or "base" in t_low or "z2" in t_low:
+    if "endurance" in t_low or "base" in t_low or "z2" in t_low or "zone 2" in t_low:
         return "Aerobic Base Endurance"
-    if "recovery" in t_low or "flush" in t_low or "easy spin" in t_low:
+    if "recovery" in t_low or "easy spin" in t_low:
         return "Active Recovery"
-    max_pct = _max_interval_power_pct(intervals)
+    max_pct = _max_interval_power_pct(intervals, exclude_ramps=True)
     if max_pct > 120:
         return "Anaerobic & Sprint Power"
     if max_pct > 105:
@@ -100,17 +176,22 @@ def _is_rationale_contradictory_to_active_workout(
     focus: str,
     intervals: List[Dict[str, Any]],
 ) -> bool:
-    r_low = (rationale or "").strip().lower()
+    r_low = _clean_forecast_body_rationale(rationale).lower()
     if not r_low:
         return True
     t_low = (title or "").lower()
     f_low = (focus or "").lower()
-    max_pct = _max_interval_power_pct(intervals)
-    is_easy_title = any(k in t_low for k in ("rest", "recovery", "flush", "easy spin"))
+    work_max_pct = _max_interval_power_pct(intervals, exclude_ramps=True)
+    is_easy_title = (
+        any(k in t_low for k in ("rest", "active recovery", "recovery flush", "recovery spin", "easy spin"))
+        or (work_max_pct <= 55 and "flush" in t_low)
+    )
 
-    rest_phrases = (
+    strict_rest_phrases = (
         "full rest day",
         "dedicated weekly rest day",
+        "dedicated rest day",
+        "scheduled rest day",
         "rest-day directive",
         "weekly rest-day",
         "rest day or gentle active recovery spin",
@@ -119,12 +200,22 @@ def _is_rationale_contradictory_to_active_workout(
         "passive rest day",
         "designated as your dedicated rest day",
     )
-    if any(p in r_low for p in rest_phrases):
+    if (not is_easy_title or work_max_pct > 55) and any(p in r_low for p in strict_rest_phrases):
         return True
-    if f_low in ("rest & recovery", "rest") and intervals and max_pct > 55:
+    if f_low in ("rest & recovery", "rest", "passive recovery") and intervals and work_max_pct > 55:
         return True
-    if max_pct > 65 and not is_easy_title and any(
-        p in r_low for p in ("gentle active recovery spin", "<55% ftp", "supercompensation before friday's ride")
+    if work_max_pct > 65 and not is_easy_title and any(
+        p in r_low for p in (
+            "gentle active recovery spin",
+            "easy active recovery spin",
+            "<55% ftp",
+            "<50% ftp",
+            "supercompensation before friday's ride",
+        )
+    ):
+        return True
+    if work_max_pct > 76 and not is_easy_title and any(
+        p in r_low for p in ("gentle zone 2 spin", "<65% ftp")
     ):
         return True
     return False
@@ -137,8 +228,13 @@ def _synthesize_active_forecast_rationale(
     estimated_tss: int,
     recovery_score: int,
     intervals: List[Dict[str, Any]],
+    ftp: int = 250,
+    archetype_id: Optional[str] = None,
 ) -> str:
-    max_pct = _max_interval_power_pct(intervals)
+    cat = _lookup_catalog_rationale_and_focus(title, duration_min, ftp=ftp, archetype_id=archetype_id)
+    if cat and cat.get("ai_rationale"):
+        return cat["ai_rationale"]
+    max_pct = _max_interval_power_pct(intervals, exclude_ramps=True)
     if max_pct > 120:
         zone_desc = "neuromuscular/anaerobic efforts above 120% FTP"
     elif max_pct > 105:
@@ -157,6 +253,70 @@ def _synthesize_active_forecast_rationale(
         f"Prescribed {title} ({duration_min} min, ~{estimated_tss} TSS, {focus}) "
         f"featuring {zone_desc} to align with your {recovery_score}% Whoop recovery."
     )
+
+
+def sanitize_workout_briefing_consistency(
+    workout: Dict[str, Any],
+    ftp: int = 250,
+    recovery_score: int = 75,
+) -> bool:
+    """
+    Ensures an active workout dictionary's focus_area and ai_rationale never retain
+    contradictory rest-day text or duplicated 'Forecast Confirmed' / 'Expected Recovery' prefixes.
+    Mutates `workout` in place and returns True if any field was repaired.
+    """
+    import re
+    if not isinstance(workout, dict):
+        return False
+    dur = int(workout.get("duration_minutes") or workout.get("duration_min") or 0)
+    intervals = workout.get("intervals") or []
+    if dur <= 0 or workout.get("option_type") == "rest" or not intervals:
+        return False
+
+    repaired = False
+    title = str(workout.get("title") or "")
+    cur_focus = str(workout.get("focus_area") or "")
+    new_focus = _infer_focus_from_workout(
+        title, intervals, cur_focus, duration_min=dur, ftp=ftp, archetype_id=workout.get("archetype_id")
+    )
+    if new_focus and new_focus != cur_focus:
+        workout["focus_area"] = new_focus
+        repaired = True
+
+    raw_rat = str(workout.get("ai_rationale") or "")
+    fc_prefix_match = re.match(
+        r"^(Forecast\s+Confirmed:\s*Projected\s+recovery\s+was\s+.*?\)\.\s*)",
+        raw_rat,
+        flags=re.IGNORECASE,
+    )
+    fc_header = fc_prefix_match.group(1) if fc_prefix_match else ""
+    body = _clean_forecast_body_rationale(raw_rat)
+
+    if _is_rationale_contradictory_to_active_workout(body, title, workout.get("focus_area") or new_focus, intervals):
+        clean_body = _synthesize_active_forecast_rationale(
+            title=title,
+            focus=workout.get("focus_area") or new_focus,
+            duration_min=dur,
+            estimated_tss=int(workout.get("estimated_tss") or round(dur * 0.75)),
+            recovery_score=recovery_score,
+            intervals=intervals,
+            ftp=ftp,
+            archetype_id=workout.get("archetype_id"),
+        )
+        workout["ai_rationale"] = (
+            f"{fc_header}Executing the planned session from your forward forecast: {clean_body}"
+            if fc_header
+            else clean_body
+        )
+        repaired = True
+    elif fc_header:
+        normalized = f"{fc_header}Executing the planned session from your forward forecast: {body}"
+        if normalized != raw_rat:
+            workout["ai_rationale"] = normalized
+            repaired = True
+
+    return repaired
+
 
 
 def _get_goal_aligned_training_focus(uid: Optional[str]) -> Optional[Dict[str, Any]]:
@@ -357,12 +517,17 @@ def build_adaptive_workout_local(
         title = "Rest Day or Easy Spin" if is_dir_rest and not (wants_rest_note or wants_rest_pill) else "Rest & Recovery"
         focus_area = "Rest & Recovery"
         badge_text = "✨ Adapted Rest Day" if (wants_rest_note or wants_rest_pill) else ("📋 Schedule Directive" if is_dir_rest else "🛋️ Scheduled Rest Day")
+        dir_supercomp_tail = (
+            "to allow cellular supercompensation before Friday's ride."
+            if day_cfg.get("weekday_key") == "thursday"
+            else "to satisfy your weekly rest-day directive and support cellular supercompensation for the rest of the week."
+        )
         ai_rationale = (
             f"Adapted to your instruction ('{user_note}'): Today is set as a full passive rest day to prioritize autonomic recovery ({recovery_score}% Whoop recovery) and glycogen restoration."
             if wants_rest_note else (
                 f"Rest Day Selected: Today is set as a full passive rest day to prioritize autonomic recovery ({recovery_score}% Whoop recovery) and glycogen restoration."
                 if wants_rest_pill else (
-                    f"Expected Recovery: ~{recovery_score}% (Supercompensation). Per your forward directive, {day_cfg.get('day_name', 'today')} is recommended as a full rest day or gentle active recovery spin (<55% FTP, <{int(ftp * 0.55)}W, ~15 Low XSS) to allow cellular supercompensation before Friday's ride."
+                    f"Whoop recovery is {recovery_score}%. Per your forward directive, {day_cfg.get('day_name', 'today')} is recommended as a full rest day or gentle active recovery spin (<55% FTP, <{int(ftp * 0.55)}W, ~15 Low XSS) {dir_supercomp_tail}"
                     if is_dir_rest else
                     (day_cfg.get("notes") or f"Per your coaching schedule preferences, {day_cfg.get('day_name', 'today')} is designated as your dedicated rest day. Your Whoop recovery is {recovery_score}%. Focus on hydration, mobility, and restorative sleep before your upcoming sessions.")
                 )
@@ -848,8 +1013,10 @@ def build_adaptive_workout_local(
 
         if is_valid:
             # The forecast assumptions hold true! Select the promised workout archetype and structure.
+            f_rationale_clean = _clean_forecast_body_rationale(f_rationale)
             # Check if forecast prescribed rest or active recovery
             if is_forecast_rest and not has_explicit_override:
+                rest_body = f_rationale_clean or f"Scheduled rest day ({f_title}) to prioritize cellular recovery."
                 workout_obj = {
                     "id": "workout_primary",
                     "option_type": "rest",
@@ -863,7 +1030,7 @@ def build_adaptive_workout_local(
                     "ai_rationale": (
                         f"Forecast Confirmed: Projected recovery was ~{forecast.get('projected_recovery', recovery_score)}%, "
                         f"and actual Whoop recovery is {recovery_score}% ({validation_msg}). "
-                        f"Per your confirmed forecast: {f_rationale}"
+                        f"Per your confirmed forecast: {rest_body}"
                     ),
                     "intervals": []
                 }
@@ -871,26 +1038,63 @@ def build_adaptive_workout_local(
                 workout_obj["intervals_icu_text"] = generate_intervals_icu_text(workout_obj)
                 return enrich_workout_strain(workout_obj, ftp)
 
+            if is_forecast_rest and has_explicit_override:
+                recovery_adapted_forecast = forecast
+                recovery_adapted_msg = f"Explicit {duration}-min ride override on forecasted rest day"
+                forecast_divergence_note = (
+                    f"⚡ Rest Forecast Overridden: Selected a {duration}-minute training session in place of forecasted '{f_title}'. "
+                )
+
             if not is_forecast_rest and f_intervals:
                 f_dur = int(duration) if (has_explicit_duration and duration and duration > 0) else orig_f_dur
                 proj_rec = forecast.get("projected_recovery", recovery_score)
                 p_zone = forecast.get("projected_zone", "green")
                 badge_color = "emerald" if p_zone == "green" else ("amber" if p_zone == "yellow" else "rose")
 
-                f_focus = _infer_focus_from_workout(f_title, f_intervals, f_focus)
-                if _is_rationale_contradictory_to_active_workout(f_rationale, f_title, f_focus, f_intervals):
+                repaired_focus = _infer_focus_from_workout(
+                    f_title,
+                    f_intervals,
+                    f_focus,
+                    duration_min=orig_f_dur,
+                    ftp=ftp,
+                    archetype_id=forecast.get("archetype_id"),
+                )
+                was_corrupted = (repaired_focus != f_focus) or _is_rationale_contradictory_to_active_workout(
+                    f_rationale_clean, f_title, repaired_focus, f_intervals
+                )
+                f_focus = repaired_focus
+                if was_corrupted:
                     effective_rationale = _synthesize_active_forecast_rationale(
-                        f_title, f_focus, orig_f_dur, f_tss, recovery_score, f_intervals
+                        f_title,
+                        f_focus,
+                        orig_f_dur,
+                        f_tss,
+                        recovery_score,
+                        f_intervals,
+                        ftp=ftp,
+                        archetype_id=forecast.get("archetype_id"),
                     )
-                    continuity_desc = (
-                        f"Forecast Confirmed: Projected recovery was ~{proj_rec}%, and actual Whoop recovery is {recovery_score}% ({validation_msg}). "
-                        f"{effective_rationale}"
-                    )
+                    # Self-heal corrupted forecast entry in storage so stale rest-day text never resurfaces
+                    try:
+                        from app.database import get_setting, set_setting
+                        plan_map = get_setting("coach_forecast_plan", {}, user_id=uid)
+                        if isinstance(plan_map, dict) and cur_date_iso in plan_map:
+                            healed = dict(plan_map[cur_date_iso])
+                            healed["focus_area"] = f_focus
+                            healed["focus"] = f_focus
+                            healed["ai_rationale"] = effective_rationale
+                            healed["description"] = effective_rationale
+                            plan_map[cur_date_iso] = healed
+                            set_setting("coach_forecast_plan", plan_map, user_id=uid)
+                    except Exception:
+                        pass
                 else:
-                    continuity_desc = (
-                        f"Forecast Confirmed: Projected recovery was ~{proj_rec}%, and actual Whoop recovery is {recovery_score}% ({validation_msg}). "
-                        f"Executing the planned session from your forward forecast: {f_rationale}"
-                    )
+                    effective_rationale = f_rationale_clean
+
+                continuity_desc = (
+                    f"Forecast Confirmed: Projected recovery was ~{proj_rec}%, and actual Whoop recovery is {recovery_score}% ({validation_msg}). "
+                    f"Executing the planned session from your forward forecast: {effective_rationale}"
+                )
 
                 workout_obj = {
                     "id": "workout_primary",
@@ -1224,7 +1428,7 @@ def _build_original_forecast_alternative(
     f_focus = forecast.get("focus_area") or forecast.get("focus") or "Structured Training"
     f_tss = int(forecast.get("estimated_tss") or (int(orig_f_dur * 0.75) if orig_f_dur > 0 else 0))
     f_intervals = [dict(iv) for iv in (forecast.get("intervals") or [])]
-    f_rationale = (forecast.get("ai_rationale") or forecast.get("description") or "").strip()
+    f_rationale = _clean_forecast_body_rationale(forecast.get("ai_rationale") or forecast.get("description") or "")
     proj_rec = forecast.get("projected_recovery", "--")
     is_forecast_rest = bool(
         orig_f_dur == 0

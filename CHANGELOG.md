@@ -3,6 +3,13 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.3.3] - 2026-12-22
+### Fixed
+- **Ride Briefing Prefix Deduplication, Rest-Override Isolation & Coggan Target Pill Precision**:
+  - Added [`_clean_forecast_body_rationale()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L49-L72), [`_lookup_catalog_rationale_and_focus()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L97-L125), and [`sanitize_workout_briefing_consistency()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L244-L303) in [`ai_coach.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py) so confirmed forecasts never repeat `"Expected Recovery: ~78%..."` or nest `"Forecast Confirmed: ..."` across reloads/duration adjustments, recover the exact catalog archetype sports-science rationale when sanitizing stale rest-day text, and self-heal both `coach_forecast_plan` and scheduled workouts (`workouts` table).
+  - Updated [`generate_workout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py#L510-L560) in [`workouts.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py) and [`build_adaptive_workout_local()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/ai_coach.py#L1037-L1043) so clicking a ride duration on a forecasted rest day preserves `"📅 Original Forecast (Rest)"` as an alternative option instead of overwriting `coach_forecast_plan` as `"Forecast Confirmed"`.
+  - Refined `#briefingTargetPill` in [`renderWorkout()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L2607-L2674) (`app.js?v=193`) to evaluate work intervals separately from warmup/cooldown ramps and avoid false-positive `"flush"`/`"recovery"` substring matches on `"Zone 2 Cadence Flushes"`, `"Microburst & Cadence Flush"`, and `"Zone 2 Steady Aerobic Maintenance"`.
+
 ## [3.3.2] - 2026-12-22
 ### Fixed
 - **Ride Briefing Text & Target Pill Consistency**:
