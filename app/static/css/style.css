@@ -8203,3 +8203,282 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   transition: opacity 0.22s ease;
 }
 
+/* ============================================================================
+   v3.3.7 UX Cohesiveness: Native Dialog Transitions, Typed Toasts,
+   Unified Sync Pill, Today at a Glance Strip & Contextual Coach Triggers
+   ============================================================================ */
+
+/* Accessible selected-tab underline indicator (shape + color, WCAG 1.4.1) */
+.main-view-tab-btn[role="tab"] {
+  position: relative;
+}
+.main-view-tab-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.65rem 0;
+  border-block-end: 2.5px solid var(--brand-orange, #FF6B00);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* Smooth progressive modal entry/exit animation honoring reduced motion */
+@media (prefers-reduced-motion: no-preference) {
+  dialog.modal-overlay {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), overlay 0.2s allow-discrete, display 0.2s allow-discrete;
+  }
+  dialog.modal-overlay[open] {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  @starting-style {
+    dialog.modal-overlay[open] {
+      opacity: 0;
+      transform: translateY(10px) scale(0.98);
+    }
+  }
+  dialog.modal-overlay::backdrop {
+    opacity: 0;
+    transition: opacity 0.2s ease, overlay 0.2s allow-discrete, display 0.2s allow-discrete;
+  }
+  dialog.modal-overlay[open]::backdrop {
+    opacity: 1;
+  }
+  @starting-style {
+    dialog.modal-overlay[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+
+/* Typed Toasts with calm fade/slide presence */
+.banner-toast {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  opacity: 0;
+  transform: translateY(6px);
+}
+.banner-toast.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+.banner-toast.toast-error {
+  border-color: #EF4444;
+  box-shadow: 0 10px 26px rgba(239, 68, 68, 0.22);
+}
+.banner-toast.toast-success {
+  border-color: #00C896;
+  box-shadow: 0 10px 26px rgba(0, 200, 150, 0.2);
+}
+.banner-toast.toast-info {
+  border-color: var(--brand-blue, #2563EB);
+}
+
+/* Primary Google Sign-In CTA when production hides email login */
+.btn-google-primary-cta {
+  padding: 0.85rem 1.25rem !important;
+  font-size: 0.96rem !important;
+  font-weight: 700 !important;
+  border-color: rgba(37, 99, 235, 0.4) !important;
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.14) !important;
+}
+.btn-google-primary-cta:hover {
+  border-color: #2563EB !important;
+  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.22) !important;
+  transform: translateY(-1px);
+}
+
+/* Unified Header Quick Sync Pill */
+.quick-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.72rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border-color: rgba(37, 99, 235, 0.28);
+  color: var(--brand-navy, #0F172A);
+}
+.quick-sync-pill:hover:not(:disabled) {
+  border-color: var(--brand-blue, #2563EB);
+  color: var(--brand-blue, #2563EB);
+}
+.quick-sync-pill.is-syncing {
+  opacity: 0.78;
+  cursor: wait;
+}
+.quick-sync-icon {
+  display: inline-block;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+.quick-sync-icon.is-syncing {
+  animation: quickSyncSpin 0.85s linear infinite;
+}
+@keyframes quickSyncSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.connections-footer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+/* Compact "Today at a Glance" Strip above Daily Training telemetry */
+.today-glance-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  min-height: 54px;
+  padding: 0.65rem 1rem;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.05), rgba(0, 200, 150, 0.04));
+  border: 1px solid rgba(37, 99, 235, 0.18);
+  border-radius: var(--radius-md);
+  margin-bottom: -0.75rem;
+}
+.glance-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+.glance-recovery-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  color: var(--brand-navy, #0F172A);
+  white-space: nowrap;
+}
+.glance-recovery-badge.is-green {
+  border-color: rgba(0, 200, 150, 0.45);
+  background: rgba(0, 200, 150, 0.1);
+  color: #047857;
+}
+.glance-recovery-badge.is-amber {
+  border-color: rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: #B45309;
+}
+.glance-recovery-badge.is-red {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.1);
+  color: #B91C1C;
+}
+.glance-workout-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.glance-workout-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--brand-navy, #0F172A);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 340px;
+}
+.glance-workout-meta {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.glance-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.glance-duration-select {
+  padding: 0.34rem 0.55rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  background: #FFFFFF;
+  color: var(--brand-navy, #0F172A);
+  cursor: pointer;
+}
+.btn-glance-action {
+  padding: 0.34rem 0.68rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.btn-glance-zwift {
+  background: var(--brand-orange, #FF6B00);
+  border: 1px solid var(--brand-orange, #FF6B00);
+  color: #FFFFFF;
+}
+.btn-glance-zwift:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+.btn-glance-zwift.is-sent {
+  background: rgba(0, 200, 150, 0.14);
+  border-color: rgba(0, 200, 150, 0.45);
+  color: #047857;
+}
+.btn-glance-zwift:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Contextual inline "Ask Coach" pill button */
+.btn-ask-coach-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.24rem 0.62rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-radius: 999px;
+  border: 1px solid rgba(37, 99, 235, 0.32);
+  background: rgba(37, 99, 235, 0.08);
+  color: var(--brand-blue, #2563EB);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+}
+.btn-ask-coach-inline:hover {
+  background: rgba(37, 99, 235, 0.15);
+  border-color: var(--brand-blue, #2563EB);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 768px) {
+  .quick-sync-label {
+    display: none;
+  }
+  .quick-sync-pill {
+    padding: 0.42rem 0.55rem;
+  }
+  .today-glance-strip {
+    padding: 0.6rem 0.8rem;
+    margin-bottom: -0.5rem;
+  }
+  .glance-workout-title {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+

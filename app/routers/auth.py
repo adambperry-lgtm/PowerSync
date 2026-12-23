@@ -98,9 +98,12 @@ def get_current_user_profile(request: Request):
         "is_guest": is_guest
     }
 
+    in_prod = is_production_req(request)
     return {
         "authenticated": not is_guest,
         "is_guest": is_guest,
+        "is_production": in_prod,
+        "email_login_enabled": not in_prod,
         "id": uid,
         "email": user.get("email", ""),
         "name": user.get("name", "Guest" if is_guest else "Athlete"),
@@ -256,9 +259,12 @@ def get_owner_status(request: Request):
     uid = get_current_user_id()
     user = getattr(request.state, "user", None)
     is_authenticated = bool(user and not user.get("is_guest", False) and uid != GUEST_USER_ID)
+    in_prod = is_production_req(request)
     return {
         "is_locked": bool(locked_owner),
-        "owner_email": locked_owner if (is_authenticated and uid == DEFAULT_USER_ID) else None
+        "owner_email": locked_owner if (is_authenticated and uid == DEFAULT_USER_ID) else None,
+        "is_production": in_prod,
+        "email_login_enabled": not in_prod
     }
 
 class LockOwnerPayload(BaseModel):

@@ -18,7 +18,7 @@
     document.documentElement.setAttribute("data-theme", "light");
     document.documentElement.setAttribute("data-theme-mode", "light");
   </script>
-  <link rel="stylesheet" href="/static/css/style.css?v=85">
+  <link rel="stylesheet" href="/static/css/style.css?v=86">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
   <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=32">
@@ -106,6 +106,12 @@
     </nav>
     
     <div class="nav-actions">
+      <!-- Unified 1-Click Sync Pill -->
+      <button class="btn btn-secondary quick-sync-pill" id="btnQuickSyncAll" type="button" title="Sync Whoop, Strava &amp; refresh today's training">
+        <span class="quick-sync-icon" id="quickSyncIcon" aria-hidden="true">↻</span>
+        <span class="quick-sync-label" id="quickSyncLabel">Sync</span>
+      </button>
+
       <!-- Connected Services Dropdown -->
       <div class="connections-dropdown-wrapper" id="connectionsDropdownWrapper">
         <button class="btn btn-secondary connections-dropdown-btn" id="btnConnectionsDropdown" type="button" aria-haspopup="true" aria-expanded="false" title="View connected services status">
@@ -166,7 +172,10 @@
             </div>
           </div>
           <div class="connections-dropdown-footer">
-            <span class="connections-dropdown-hint">Tap any service to manage in Settings</span>
+            <div class="connections-footer-row">
+              <span class="connections-dropdown-hint" id="connectionsSyncFreshnessHint">Tap any service to manage in Settings</span>
+              <button type="button" class="connections-header-settings-btn" id="btnDropdownSyncAll" title="Refresh all connected services">↻ Sync All</button>
+            </div>
           </div>
         </div>
       </div>
@@ -233,7 +242,7 @@
       </div>
 
       <!-- Demo Athletes Preview / Sandbox Switcher -->
-      <div style="border-top:1px solid var(--border-color);padding-top:1.25rem;">
+      <div id="gateSandboxSection" style="border-top:1px solid var(--border-color);padding-top:1.25rem;">
         <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.6rem;">Or try sample athletes in sandbox mode:</div>
         <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
           <button type="button" class="btn btn-secondary btn-dev-switch" data-email="coach.alex@powersync.app" data-name="Coach Alex" style="font-size:0.75rem;padding:0.4rem 0.7rem;">
@@ -275,6 +284,39 @@
 
     <!-- VIEW 1: DAILY TRAINING & EXECUTION -->
     <div id="viewDailyContainer" class="main-view-pane" role="tabpanel" aria-labelledby="tabMainViewDaily">
+
+      <!-- Compact Today at a Glance Quick-Action Strip -->
+      <section class="today-glance-strip" id="todayGlanceStrip" aria-label="Today at a Glance">
+        <div class="glance-left">
+          <span class="glance-recovery-badge" id="glanceRecoveryBadge">
+            <span class="dot gray" id="glanceRecoveryDot"></span>
+            <span id="glanceRecoveryText">Recovery --</span>
+          </span>
+          <div class="glance-workout-summary">
+            <span class="glance-workout-title" id="glanceWorkoutTitle">Preparing today's workout...</span>
+            <span class="glance-workout-meta" id="glanceWorkoutMeta">Syncing readiness &amp; load</span>
+          </div>
+        </div>
+        <div class="glance-actions">
+          <select class="glance-duration-select" id="glanceDurationSelect" aria-label="Session duration">
+            <option value="30">30m</option>
+            <option value="45">45m</option>
+            <option value="60" selected>60m</option>
+            <option value="75">75m</option>
+            <option value="90">90m</option>
+            <option value="120">120m</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-glance-action" id="btnGlanceModeToggle" title="Switch between Indoor and Outdoor training mode">
+            🌲 Outdoor
+          </button>
+          <button type="button" class="btn btn-glance-action btn-glance-zwift" id="btnGlancePushZwift" title="Push today's workout to Zwift via Intervals.icu">
+            🚀 Push to Zwift
+          </button>
+          <button type="button" class="btn-ask-coach-inline" id="btnGlanceAskCoach" title="Ask Directeur Sportive about today's plan">
+            💬 Ask Coach
+          </button>
+        </div>
+      </section>
 
       <!-- Top Telemetry Row: The Anti-Xert High-Signal Cards -->
       <section class="telemetry-grid">
@@ -514,6 +556,9 @@
 
           <div class="coach-card-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:auto;font-size:0.75rem;padding-top:0.35rem;border-top:1px solid var(--border-color);gap:0.4rem;min-width:0;">
             <span id="coachCardFooterSubtext" style="color:var(--text-muted);font-weight:700;font-size:0.76rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto;">Calibrating...</span>
+            <button type="button" class="btn-ask-coach-inline" id="btnBriefingAskCoach" title="Discuss today's session with Directeur Sportive">
+              💬 Ask Coach
+            </button>
             <a href="#workoutStageSection" id="coachCardJumpLink" style="color:#2563EB;text-decoration:none;font-weight:700;display:inline-flex;align-items:center;gap:0.25rem;flex-shrink:0;">
               Jump to Plan ↓
             </a>
@@ -1458,6 +1503,9 @@
           </div>
 
           <div class="collapsible-header-actions">
+            <button class="btn btn-secondary btn-ask-coach-inline" id="btnSpiderwebAskCoach" type="button" title="Ask Coach how to address your Power Spiderweb growth focus">
+              💬 Ask Coach
+            </button>
             <button class="btn btn-secondary" id="btnSyncStravaFull" type="button" title="Backfill all-time Strava cycling history for accurate All-Time PRs" style="font-size:0.78rem;padding:0.35rem 0.65rem;">
               🔄 Sync All-Time
             </button>
@@ -3261,7 +3309,7 @@
         </div>
 
         <!-- Quick 1-Click Athletes -->
-        <div style="display:flex;flex-direction:column;gap:0.6rem;">
+        <div id="authQuickAthletesCard" style="display:flex;flex-direction:column;gap:0.6rem;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span style="font-size:0.78rem;font-weight:700;color:var(--text-muted);">⭐ Quick 1-Click Athletes</span>
             <span style="font-size:0.7rem;color:#00C896;font-weight:600;">Data Isolated</span>
@@ -3281,7 +3329,7 @@
 
         <!-- Optional Google Sign-In (Unobtrusive) -->
         <div id="authGoogleCard" style="border-top:1px solid var(--border-color);padding-top:0.85rem;display:flex;flex-direction:column;gap:0.5rem;">
-          <div style="font-size:0.75rem;color:#64748b;text-align:center;">Optional: Sign in with Google Account</div>
+          <div id="authGoogleOptionalLabel" style="font-size:0.75rem;color:#64748b;text-align:center;">Optional: Sign in with Google Account</div>
           <a href="/api/auth/google/login" id="btnGoogleSignIn" style="display:flex;align-items:center;justify-content:center;gap:0.75rem;background:#ffffff;color:#0F172A;font-weight:600;font-size:0.85rem;padding:0.55rem 1rem;border-radius:8px;border:1px solid var(--border-color);text-decoration:none;box-shadow:0 2px 6px rgba(15,23,42,0.06);transition:all 0.2s ease;">
             <svg width="16" height="16" viewBox="0 0 48 48">
               <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -3720,7 +3768,7 @@
       <button class="quick-prompt-pill" data-prompt="🚴 Can you design a 45-minute Sweet Spot session with 3x8m intervals?">🚴 Propose 45m Sweet Spot</button>
       <button class="quick-prompt-pill" data-prompt="🥪 What is my optimal fueling strategy for today?">🥪 Review Fueling Plan</button>
       <button class="quick-prompt-pill" data-prompt="🧬 How is my Whoop recovery and HRV trending?">🧬 Recovery &amp; HRV</button>
-      <button class="quick-prompt-pill" data-prompt="🔮 How is my weekly TSS pacing toward my 360 goal?">🔮 Weekly TSS Check</button>
+      <button class="quick-prompt-pill" data-prompt="🔮 How is my weekly TSS pacing toward my weekly goal?">🔮 Weekly TSS Check</button>
     </div>
 
     <!-- Input Bar -->
@@ -3739,6 +3787,7 @@
 
   <!-- Leaflet Interactive Map (deferred for non-blocking initial paint) -->
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script defer src="/static/js/app.js?v=195"></script>
+  <script type="module" src="/static/js/modules/bootstrap.js?v=196"></script>
+  <script defer src="/static/js/app.js?v=196"></script>
 </body>
 </html>

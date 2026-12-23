@@ -3,6 +3,24 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.3.7] - 2026-12-23
+### Added
+- **Unified Sync Pill & Today at a Glance Quick-Action Strip**:
+  - Added header `#btnQuickSyncAll` pill and Connections dropdown `#btnDropdownSyncAll` with live relative freshness tracking (`Synced now`, `Whoop 4m ago`) wired to [`runUnifiedSyncAll()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) in [`index.html`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html) and [`ui-cohesion.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/modules/ui-cohesion.js).
+  - Added compact [`#todayGlanceStrip`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/index.html) above Daily Training telemetry displaying Whoop recovery status, active prescribed session, duration selector, indoor/outdoor toggle, 1-click Zwift push, and quick Coach trigger.
+  - Added contextual **Ask Coach** triggers on the Ride Briefing card (`#btnBriefingAskCoach`), Power Spiderweb header (`#btnSpiderwebAskCoach`), Spiderweb Axis modal (`#btnSpiderwebAxisAskCoach`), and Ride Inspector modal (`#btnRideInspectorAskCoach`).
+- **Zero-Build Native ES Modules**:
+  - Extracted shared frontend utilities into 5 native ES modules under `app/static/js/modules/`: [`core.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/modules/core.js), [`modal-toast.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/modules/modal-toast.js), [`tab-state.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/modules/tab-state.js), [`ui-cohesion.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/modules/ui-cohesion.js), and [`bootstrap.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/modules/bootstrap.js), loaded ahead of `app.js?v=196` and `style.css?v=86`.
+
+### Changed
+- **Production Auth UI, Dynamic Coach Prompts & URL Hash Persistence**:
+  - Exposed `is_production` and `email_login_enabled` on `GET /api/auth/me` and `GET /api/auth/owner-status` in [`auth.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/auth.py) and hid disabled email/sandbox login forms on production hosts via [`applyProductionAuthSurface()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/modules/ui-cohesion.js), elevating Google Sign-In as the primary CTA.
+  - Replaced hardcoded Directeur Sportive quick prompts (including `"toward my 360 goal"`) with live telemetry-aware pills via [`renderDynamicCoachQuickPrompts()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/modules/ui-cohesion.js).
+  - Updated [`switchMainDashboardView()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) and [`initMainViewSwitcher()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) to preserve active tabs across reloads via URL hash / `localStorage`, support browser Back/Forward (`pushState`/`popstate`) and arrow-key tab navigation with a WCAG shape underline indicator, and hydrate non-daily tabs immediately on boot.
+- **Cross-Tab Cache Invalidation & Unified Dialog/Toast Controller**:
+  - Added [`createTabStateManager()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/modules/tab-state.js) and `invalidateCrossTabCaches()` across Settings save, FTP test recording, Coach Chat actions/tools, Spiderweb goal changes, block resets, and Unified Sync (clearing Ride History IndexedDB cache when invalidated).
+  - Consolidated all 10 native `<dialog>` modals onto `openModalDialog()` / `closeModalDialog()` with smooth progressive `@starting-style` transitions, removed duplicate manual `Escape` listeners, and fixed timer/type handling in `showToast()` (`"error"` / `"success"` / `"info"`).
+
 ## [3.3.6] - 2026-12-22
 ### Changed
 - **Production Single-Owner Auth Lockdown**:

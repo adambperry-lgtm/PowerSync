@@ -174,9 +174,9 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.3.6",
-        "release_name": "Solo-Owner Production Lockdown & Full Guest Write Guards",
-        "build_date": "2026-12-22",
+        "version": "3.3.7",
+        "release_name": "UX Cohesiveness, Unified Sync, Today at a Glance & Modular Frontend",
+        "build_date": "2026-12-23",
         "services": {
             "whoop": "v2 REST API",
             "strava": "v3 REST API",
@@ -187,6 +187,16 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.3.7",
+                "date": "2026-12-23",
+                "title": "UX Cohesiveness, Unified Sync, Today at a Glance & Modular Frontend",
+                "items": [
+                    "Production Auth Surface, Dynamic Prompts & Tab Persistence: Exposed is_production/email_login_enabled auth metadata to hide disabled email/sandbox forms in production, generated live telemetry-aware Coach Chat quick prompts (removing hardcoded 360 goal), and persisted active tabs via URL hash with Back/Forward and arrow-key navigation.",
+                    "Unified Sync, Today at a Glance & Contextual Coach: Added header Sync pill and Connections Sync All with freshness tracking, a compact Today at a Glance strip above Daily Training, and contextual Ask Coach triggers inside Ride Briefing, Power Spiderweb, Axis details, and Ride Inspector.",
+                    "Cross-Tab Invalidation, Unified Modals & ES Modules: Extracted 5 zero-build ES modules under app/static/js/modules/ (core, modal-toast, tab-state, ui-cohesion, bootstrap), added cross-tab dirty cache invalidation (including Ride History IndexedDB), standardized all 10 native <dialog> modals with typed timer-safe toasts (app.js?v=196, style.css?v=86)."
+                ]
+            },
             {
                 "version": "v3.3.6",
                 "date": "2026-12-22",

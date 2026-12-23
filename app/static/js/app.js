@@ -1,12 +1,16 @@
-// Standalone web app detection (PWA on iOS / Android)
-const clientTz = (typeof Intl !== "undefined" && Intl.DateTimeFormat) ? Intl.DateTimeFormat().resolvedOptions().timeZone : "America/New_York";
+// Core utilities delegated to modules/core.js (loaded via modules/bootstrap.js)
+const _psCore = (typeof window !== "undefined" && window.PowerSyncModules) ? window.PowerSyncModules : null;
+const clientTz = (_psCore && _psCore.clientTz)
+  || ((typeof Intl !== "undefined" && Intl.DateTimeFormat) ? Intl.DateTimeFormat().resolvedOptions().timeZone : "America/New_York");
 
 function getLocalDateIso(d = new Date()) {
+  if (_psCore && typeof _psCore.getLocalDateIso === "function") return _psCore.getLocalDateIso(d);
   const dt = d instanceof Date ? d : new Date(d);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
 }
 
 function escapeHtml(value) {
+  if (_psCore && typeof _psCore.escapeHtml === "function") return _psCore.escapeHtml(value);
   return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
     "&": "&amp;",
     "<": "&lt;",
@@ -16,13 +20,12 @@ function escapeHtml(value) {
   }[ch]));
 }
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && !window.__powersyncFetchInstalled) {
   if ((window.navigator && window.navigator.standalone) || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)) {
     document.documentElement.classList.add("is-standalone-app");
   }
-
-  // Intercept fetch to automatically attach Authorization header and athlete X-Timezone
-  const originalFetch = window.fetch;
+  window.__powersyncFetchInstalled = true;
+  const originalFetch = window.fetch.bind(window);
   window.fetch = async function(...args) {
     let [resource, config] = args;
     const token = localStorage.getItem("powersync_token");
@@ -30,26 +33,14 @@ if (typeof window !== "undefined") {
       config = config || {};
       config.headers = config.headers || {};
       if (config.headers instanceof Headers) {
-        if (token && !config.headers.has("Authorization")) {
-          config.headers.set("Authorization", `Bearer ${token}`);
-        }
-        if (clientTz && !config.headers.has("X-Timezone")) {
-          config.headers.set("X-Timezone", clientTz);
-        }
+        if (token && !config.headers.has("Authorization")) config.headers.set("Authorization", `Bearer ${token}`);
+        if (clientTz && !config.headers.has("X-Timezone")) config.headers.set("X-Timezone", clientTz);
       } else if (Array.isArray(config.headers)) {
-        if (token && !config.headers.some(([k]) => k.toLowerCase() === "authorization")) {
-          config.headers.push(["Authorization", `Bearer ${token}`]);
-        }
-        if (clientTz && !config.headers.some(([k]) => k.toLowerCase() === "x-timezone")) {
-          config.headers.push(["X-Timezone", clientTz]);
-        }
+        if (token && !config.headers.some(([k]) => k.toLowerCase() === "authorization")) config.headers.push(["Authorization", `Bearer ${token}`]);
+        if (clientTz && !config.headers.some(([k]) => k.toLowerCase() === "x-timezone")) config.headers.push(["X-Timezone", clientTz]);
       } else {
-        if (token && !config.headers["Authorization"] && !config.headers["authorization"]) {
-          config.headers["Authorization"] = `Bearer ${token}`;
-        }
-        if (clientTz && !config.headers["X-Timezone"] && !config.headers["x-timezone"]) {
-          config.headers["X-Timezone"] = clientTz;
-        }
+        if (token && !config.headers["Authorization"] && !config.headers["authorization"]) config.headers["Authorization"] = `Bearer ${token}`;
+        if (clientTz && !config.headers["X-Timezone"] && !config.headers["x-timezone"]) config.headers["X-Timezone"] = clientTz;
       }
     }
     return originalFetch(resource, config);
@@ -182,110 +173,65 @@ const btnCancelSettings = document.getElementById("btnCancelSettings");
 const btnSaveSettings = document.getElementById("btnSaveSettings");
 const bannerToast = document.getElementById("bannerToast");
 
-// Helper: Show Toast
-function showToast(message, duration = 4000) {
-  bannerToast.textContent = message;
+// Shared Modular Helpers (delegated to ES modules loaded by modules/bootstrap.js)
+const _PS = (typeof window !== "undefined" && window.PowerSyncModules) ? window.PowerSyncModules : null;
+const tabStateManager = (_PS && typeof _PS.createTabStateManager === "function") ? _PS.createTabStateManager() : null;
+
+// Helper: Show Toast (timer-safe, typed error/success/info)
+function showToast(message, durationOrType = 4000, maybeDuration) {
+  if (_PS && typeof _PS.showToast === "function") {
+    _PS.showToast(message, durationOrType, maybeDuration);
+    return;
+  }
+  if (!bannerToast) return;
+  const dur = typeof durationOrType === "number" ? durationOrType : (maybeDuration || 4000);
+  bannerToast.textContent = String(message ?? "");
   bannerToast.style.display = "block";
-  setTimeout(() => {
-    bannerToast.style.display = "none";
-  }, duration);
+  setTimeout(() => { bannerToast.style.display = "none"; }, dur);
 }
 
 // ============================================================================
 // Native <dialog> Modal Architecture (Modern Web Guidance)
 // ============================================================================
 function openModalDialog(el) {
-  if (!el) return;
-  if (el instanceof HTMLDialogElement) {
-    el.style.display = "";
-    el.classList.add("open", "active");
-    if (!el.open) {
-      try {
-        el.showModal();
-      } catch (err) {
-        console.warn("showModal fallback:", err);
-      }
-    }
-  } else {
-    el.classList.add("open", "active");
+  if (_PS && typeof _PS.openModalDialog === "function") {
+    _PS.openModalDialog(el);
+    return;
+  }
+  const node = typeof el === "string" ? document.getElementById(el) : el;
+  if (!node) return;
+  node.classList.add("open", "active");
+  if (node instanceof HTMLDialogElement && !node.open) {
+    try { node.showModal(); } catch (_) {}
   }
 }
 
 function closeModalDialog(el) {
-  if (!el) return;
-  if (el instanceof HTMLDialogElement) {
-    el.classList.remove("open", "active");
-    el.style.display = "";
-    if (el.open) {
-      try {
-        el.close();
-      } catch (_) {}
-    }
-  } else {
-    el.classList.remove("open", "active");
+  if (_PS && typeof _PS.closeModalDialog === "function") {
+    _PS.closeModalDialog(el);
+    return;
+  }
+  const node = typeof el === "string" ? document.getElementById(el) : el;
+  if (!node) return;
+  node.classList.remove("open", "active");
+  if (node instanceof HTMLDialogElement && node.open) {
+    try { node.close(); } catch (_) {}
   }
 }
 
 window.openModalDialog = openModalDialog;
 window.closeModalDialog = closeModalDialog;
 
-(function initNativeModalDialogs() {
-  const dialogs = document.querySelectorAll("dialog.modal-overlay");
-  const supportsClosedBy = typeof HTMLDialogElement !== "undefined" && ("closedBy" in HTMLDialogElement.prototype);
-  const isOutsideDialog = (e, dialog) => {
-    const r = dialog.getBoundingClientRect();
-    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-  };
-
-  dialogs.forEach((dialog) => {
-    // Sync classes & reset returnValue whenever browser closes dialog (Esc, closedby="any", or close())
-    dialog.addEventListener("close", () => {
-      dialog.classList.remove("open", "active");
-      dialog.style.display = "";
-      dialog.returnValue = "";
-      if (dialog.id === "modalRideInspector" && typeof historyState !== "undefined" && historyState && historyState.inspectorMap) {
+if (_PS && typeof _PS.initNativeModalDialogs === "function") {
+  _PS.initNativeModalDialogs({
+    onRideInspectorClose: () => {
+      if (typeof historyState !== "undefined" && historyState && historyState.inspectorMap) {
         try { historyState.inspectorMap.remove(); } catch (_) {}
         historyState.inspectorMap = null;
       }
-    });
-
-    // Safari / legacy fallback for light-dismiss when closedby="any" is unsupported
-    if (!supportsClosedBy && dialog.getAttribute("closedby") === "any") {
-      let pressedOutside = false;
-      dialog.addEventListener("pointerdown", (e) => {
-        pressedOutside = dialog.open && isOutsideDialog(e, dialog);
-      });
-      dialog.addEventListener("pointerup", (e) => {
-        if (pressedOutside && dialog.open && isOutsideDialog(e, dialog)) {
-          dialog.close();
-        }
-        pressedOutside = false;
-      });
     }
-
-    // Bridge any legacy classList.add("open") / style.display toggles into native showModal()/close()
-    let syncing = false;
-    const observer = new MutationObserver(() => {
-      if (syncing) return;
-      syncing = true;
-      try {
-        const wantsOpen = dialog.classList.contains("open") || dialog.classList.contains("active");
-        if (dialog.style.display) {
-          dialog.style.display = "";
-        }
-        if (wantsOpen && !dialog.open) {
-          dialog.showModal();
-        } else if (!wantsOpen && dialog.open) {
-          dialog.close();
-        }
-      } catch (_) {
-      } finally {
-        syncing = false;
-      }
-    });
-    observer.observe(dialog, { attributes: true, attributeFilter: ["class", "style"] });
   });
-})();
+}
 
 let latestWorkoutRequestSeq = 0;
 
@@ -445,6 +391,17 @@ async function loadDashboard(options = {}) {
     }
     if (data.integrations?.strava?.connected) {
       state.lastStravaAutoSyncTime = nowTs;
+    }
+    if (!state.lastUnifiedSyncTime && (state.lastWhoopAutoSyncTime || state.lastStravaAutoSyncTime)) {
+      state.lastUnifiedSyncTime = Math.max(state.lastWhoopAutoSyncTime || 0, state.lastStravaAutoSyncTime || 0);
+    }
+    if (typeof PowerSyncModules !== "undefined" && typeof PowerSyncModules.updateSyncFreshnessDisplay === "function") {
+      PowerSyncModules.updateSyncFreshnessDisplay({
+        lastSyncTs: state.lastUnifiedSyncTime || nowTs,
+        whoopTs: state.lastWhoopAutoSyncTime || 0,
+        stravaTs: state.lastStravaAutoSyncTime || 0,
+        isSyncing: Boolean(state.isUnifiedSyncing)
+      });
     }
 
     if (data.program) {
@@ -628,6 +585,10 @@ function renderWhoop(whoop) {
       whoopDateBadge.title = "Displaying latest synced Whoop biometrics.";
       whoopDateBadge.onclick = null;
     }
+  }
+  if (typeof PowerSyncModules !== "undefined") {
+    PowerSyncModules.updateTodayGlanceStrip?.({ state });
+    PowerSyncModules.renderDynamicCoachQuickPrompts?.({ state, escapeHtml });
   }
 }
 
@@ -884,7 +845,7 @@ async function recordFtpTestResultFlow() {
   if (raw === null) return;
   const parsed = parseInt(raw.trim(), 10);
   if (isNaN(parsed) || parsed < 80 || parsed > 600) {
-    alert("Please enter a valid FTP between 80 and 600 Watts.");
+    showToast("Please enter a valid FTP between 80 and 600 Watts.", "error");
     return;
   }
   try {
@@ -900,16 +861,19 @@ async function recordFtpTestResultFlow() {
     if (data.success) {
       state.ftp = parsed;
       state.ftpTestReadiness = data.readiness || null;
+      invalidateCrossTabCaches({ daily: true, archive: true, history: true });
+      showToast(`✅ FTP updated to ${parsed}W across zones & workouts!`, "success");
       renderAthleteProfile();
       renderFtpTestReadiness(state.ftpTestReadiness);
       if (data.program) renderProgram(data.program);
       if (typeof loadPowerSpiderweb === "function") loadPowerSpiderweb("30d");
+      if (typeof loadWorkout === "function") loadWorkout(state.currentDuration, state.currentIntensity);
     } else {
-      alert(data.detail || "Failed to record FTP test result.");
+      showToast(data.detail || "Failed to record FTP test result.", "error");
     }
   } catch (err) {
     console.error("Failed to record FTP test:", err);
-    alert("Error saving FTP test result.");
+    showToast("Error saving FTP test result.", "error");
   }
 }
 
@@ -1582,6 +1546,9 @@ function renderProgram(p) {
     const delta = p.ftp_delta || 0;
     collapsedFtpDelta.textContent = `${delta >= 0 ? '+' : ''}${delta}W FTP Target`;
   }
+  if (typeof PowerSyncModules !== "undefined") {
+    PowerSyncModules.renderDynamicCoachQuickPrompts?.({ state, escapeHtml });
+  }
 }
 
 function formatCarbPreview(opt) {
@@ -1787,6 +1754,10 @@ function setTrainingMode(mode) {
         loadFuelingPlanForRide(state.currentWorkout, false);
       }
     }
+  }
+  if (typeof PowerSyncModules !== "undefined") {
+    PowerSyncModules.updateTodayGlanceStrip?.({ state });
+    PowerSyncModules.renderDynamicCoachQuickPrompts?.({ state, escapeHtml });
   }
   if (typeof updateFuelingButtonStates === "function") {
     updateFuelingButtonStates();
@@ -2702,6 +2673,10 @@ function renderWorkout(w) {
 
   syncDurationPills(w.duration_minutes);
   drawWorkoutGraph(w);
+  if (typeof PowerSyncModules !== "undefined") {
+    PowerSyncModules.updateTodayGlanceStrip?.({ state });
+    PowerSyncModules.renderDynamicCoachQuickPrompts?.({ state, escapeHtml });
+  }
 }
 
 // Draw Interactive Interval Profile to Canvas
@@ -3685,7 +3660,7 @@ function openSettingsModal() {
       // Per-Connection Enable/Disable Toggles
       applyConnectionTogglesUI(s.enabled_connections || {});
 
-      settingsModal.classList.add("open");
+      openModalDialog(settingsModal);
     });
 }
 
@@ -3814,7 +3789,7 @@ function renderWyzeSettingsSummary(s) {
 }
 
 function closeSettingsModal() {
-  settingsModal.classList.remove("open");
+  closeModalDialog(settingsModal);
 }
 
 btnOpenSettings.addEventListener("click", openSettingsModal);
@@ -4438,7 +4413,8 @@ btnSaveSettings.addEventListener("click", async () => {
     if (payload.preferred_map_layer) {
       applyBaseTileLayer(payload.preferred_map_layer);
     }
-    showToast("✅ Settings saved!");
+    invalidateCrossTabCaches({ analysis: true, archive: true, history: true });
+    showToast("✅ Settings saved!", "success");
     hasSyncedInitialPlannerMode = false;
     await checkCoachGeminiStatus();
     await loadDashboard();
@@ -4446,7 +4422,7 @@ btnSaveSettings.addEventListener("click", async () => {
     await loadDebrief();
     await loadPowerSpiderweb(currentSpiderwebTimeframe);
   } catch (err) {
-    showToast("⚠️ Failed to save settings.");
+    showToast("⚠️ Failed to save settings.", "error");
   }
 });
 
@@ -5433,20 +5409,14 @@ const btnCloseForecastModal = document.getElementById("btnCloseForecastModal");
 const btnCancelForecastModal = document.getElementById("btnCancelForecastModal");
 
 if (btnCloseForecastModal) {
-  btnCloseForecastModal.addEventListener("click", () => {
-    if (modalForecastPreview) modalForecastPreview.classList.remove("open", "active");
-  });
+  btnCloseForecastModal.addEventListener("click", () => closeModalDialog(modalForecastPreview));
 }
 if (btnCancelForecastModal) {
-  btnCancelForecastModal.addEventListener("click", () => {
-    if (modalForecastPreview) modalForecastPreview.classList.remove("open", "active");
-  });
+  btnCancelForecastModal.addEventListener("click", () => closeModalDialog(modalForecastPreview));
 }
 if (modalForecastPreview) {
   modalForecastPreview.addEventListener("click", (e) => {
-    if (e.target === modalForecastPreview) {
-      modalForecastPreview.classList.remove("open", "active");
-    }
+    if (e.target === modalForecastPreview) closeModalDialog(modalForecastPreview);
   });
 }
 
@@ -5539,7 +5509,7 @@ function openForecastModal(item) {
   }
 
   // Open the Modal first so canvas has dimensions in DOM
-  modal.classList.add("open", "active");
+  openModalDialog(modal);
 
   // Render Canvas with requestAnimationFrame to ensure accurate canvas width
   requestAnimationFrame(() => {
@@ -5603,7 +5573,7 @@ function openForecastModal(item) {
   const btnDiscuss = document.getElementById("btnForecastDiscussCoach");
   if (btnDiscuss) {
     btnDiscuss.onclick = () => {
-      modal.classList.remove("open", "active");
+      closeModalDialog(modal);
       const coachDrawer = document.getElementById("coachChatDrawer");
       const backdrop = document.getElementById("coachChatBackdrop");
       if (coachDrawer) coachDrawer.classList.add("open");
@@ -6055,19 +6025,13 @@ const btnSubmitUpcomingPlan = document.getElementById("btnSubmitUpcomingPlan");
 if (btnOpenPlanBuilder) {
   btnOpenPlanBuilder.addEventListener("click", (e) => {
     e.stopPropagation();
-    if (modalUpcomingPlan) {
-      modalUpcomingPlan.classList.add("open");
-      modalUpcomingPlan.classList.add("active");
-    }
+    openModalDialog(modalUpcomingPlan);
     loadStravaCandidatesIntoSelect();
   });
 }
 if (btnEditUpcomingPlan) {
   btnEditUpcomingPlan.addEventListener("click", () => {
-    if (modalUpcomingPlan) {
-      modalUpcomingPlan.classList.add("open");
-      modalUpcomingPlan.classList.add("active");
-    }
+    openModalDialog(modalUpcomingPlan);
     if (activeTargetPlan) {
       if (inputPlanDescribe) inputPlanDescribe.value = activeTargetPlan.description || "";
       const distInp = document.getElementById("inputPlanDistance");
@@ -6082,24 +6046,11 @@ if (btnEditUpcomingPlan) {
     loadStravaCandidatesIntoSelect();
   });
 }
-if (btnClosePlanModal) btnClosePlanModal.addEventListener("click", () => {
-  if (modalUpcomingPlan) {
-    modalUpcomingPlan.classList.remove("open");
-    modalUpcomingPlan.classList.remove("active");
-  }
-});
-if (btnCancelPlanModal) btnCancelPlanModal.addEventListener("click", () => {
-  if (modalUpcomingPlan) {
-    modalUpcomingPlan.classList.remove("open");
-    modalUpcomingPlan.classList.remove("active");
-  }
-});
+if (btnClosePlanModal) btnClosePlanModal.addEventListener("click", () => closeModalDialog(modalUpcomingPlan));
+if (btnCancelPlanModal) btnCancelPlanModal.addEventListener("click", () => closeModalDialog(modalUpcomingPlan));
 if (modalUpcomingPlan) {
   modalUpcomingPlan.addEventListener("click", (e) => {
-    if (e.target === modalUpcomingPlan) {
-      modalUpcomingPlan.classList.remove("open");
-      modalUpcomingPlan.classList.remove("active");
-    }
+    if (e.target === modalUpcomingPlan) closeModalDialog(modalUpcomingPlan);
   });
 }
 
@@ -6272,11 +6223,8 @@ if (btnSubmitUpcomingPlan) {
         return;
       }
       if (data.success) {
-        if (modalUpcomingPlan) {
-          modalUpcomingPlan.classList.remove("open");
-          modalUpcomingPlan.classList.remove("active");
-        }
-        showToast(`🎯 Plan saved: ${data.plan.title}`);
+        closeModalDialog(modalUpcomingPlan);
+        showToast(`🎯 Plan saved: ${data.plan.title}`, "success");
         renderUpcomingPlan(data);
         await loadWorkout(60, 0, "");
         await loadDebrief();
@@ -6863,8 +6811,7 @@ const lblCustomHumidity = document.getElementById("lblCustomHumidity");
 if (btnOpenReplaceRideModal) {
   btnOpenReplaceRideModal.addEventListener("click", () => {
     if (modalReplaceRide) {
-      modalReplaceRide.classList.add("open");
-      modalReplaceRide.classList.add("active");
+      openModalDialog(modalReplaceRide);
       const whoopPill = document.getElementById("modalReplaceBadgeWhoop");
       const strainPill = document.getElementById("modalReplaceBadgeStrain");
       const tssPill = document.getElementById("modalReplaceBadgeTss");
@@ -6878,24 +6825,11 @@ if (btnOpenReplaceRideModal) {
     }
   });
 }
-if (btnCloseReplaceRide) btnCloseReplaceRide.addEventListener("click", () => {
-  if (modalReplaceRide) {
-    modalReplaceRide.classList.remove("open");
-    modalReplaceRide.classList.remove("active");
-  }
-});
-if (btnCancelReplaceRide) btnCancelReplaceRide.addEventListener("click", () => {
-  if (modalReplaceRide) {
-    modalReplaceRide.classList.remove("open");
-    modalReplaceRide.classList.remove("active");
-  }
-});
+if (btnCloseReplaceRide) btnCloseReplaceRide.addEventListener("click", () => closeModalDialog(modalReplaceRide));
+if (btnCancelReplaceRide) btnCancelReplaceRide.addEventListener("click", () => closeModalDialog(modalReplaceRide));
 if (modalReplaceRide) {
   modalReplaceRide.addEventListener("click", (e) => {
-    if (e.target === modalReplaceRide) {
-      modalReplaceRide.classList.remove("open");
-      modalReplaceRide.classList.remove("active");
-    }
+    if (e.target === modalReplaceRide) closeModalDialog(modalReplaceRide);
   });
 }
 
@@ -6999,10 +6933,7 @@ async function executeReplaceRide(payload) {
     btnSubmitReplaceRide.textContent = "🥪 Replace Ride & Generate Fueling Plan";
 
     if (data.success && data.active_workout) {
-      if (modalReplaceRide) {
-        modalReplaceRide.classList.remove("open");
-        modalReplaceRide.classList.remove("active");
-      }
+      closeModalDialog(modalReplaceRide);
       state.currentWorkout = data.active_workout;
       state.activeOptionId = data.active_workout.id;
       state.currentDuration = data.active_workout.duration_minutes;
@@ -7270,6 +7201,9 @@ function openCoachChat() {
   if (backdrop) backdrop.classList.add("open");
 
   updateCoachChatTelemetryChips();
+  if (typeof PowerSyncModules !== "undefined" && typeof PowerSyncModules.renderDynamicCoachQuickPrompts === "function") {
+    PowerSyncModules.renderDynamicCoachQuickPrompts({ state, escapeHtml });
+  }
   checkCoachGeminiStatus();
   loadCoachChatHistory();
 
@@ -7349,6 +7283,10 @@ function updateCoachChatTelemetryChips() {
     if (chipWPrime) chipWPrime.textContent = `🔋 W': ${wPrime}kJ`;
     if (chipStrain) chipStrain.textContent = `🔥 7D Strain: ${strain}`;
     if (chipWorkout) chipWorkout.textContent = `🎯 Today: ${workoutTitle}`;
+    if (typeof PowerSyncModules !== "undefined") {
+      PowerSyncModules.renderDynamicCoachQuickPrompts?.({ state, escapeHtml });
+      PowerSyncModules.updateTodayGlanceStrip?.({ state });
+    }
   } catch (err) {
     console.warn("Could not update coach telemetry chips:", err);
   }
@@ -7518,7 +7456,8 @@ function appendCoachChatMessage(role, text, actionData = null, executedTools = n
           }
           applyBtn.classList.remove("btn-primary");
           applyBtn.classList.add("btn-applied");
-          showToast(resData.message || `Activated ${actionData.title || 'Plan'}`);
+          invalidateCrossTabCaches({ analysis: true, archive: true });
+          showToast(resData.message || `Activated ${actionData.title || 'Plan'}`, "success");
 
           state.activeCoachView = "prescribed";
           const todayIso = getLocalDateIso();
@@ -7943,6 +7882,7 @@ async function sendCoachMessage(text) {
       }
 
       if (Array.isArray(data.executed_tools) && data.executed_tools.some(t => t.name === "customize_and_save_workout" || t.name === "send_workout_to_zwift")) {
+        invalidateCrossTabCaches({ analysis: true, archive: true });
         if (typeof loadWorkoutArchive === "function") loadWorkoutArchive();
         if (typeof loadWorkout === "function") loadWorkout();
         if (typeof loadDebrief === "function") loadDebrief();
@@ -8119,14 +8059,12 @@ if (inputCoachMessage) {
   });
 }
 
-if (coachQuickPrompts) {
-  coachQuickPrompts.querySelectorAll(".quick-prompt-pill").forEach(pill => {
-    pill.addEventListener("click", () => {
-      const prompt = pill.dataset.prompt;
-      if (prompt) {
-        sendCoachMessage(prompt);
-      }
-    });
+if (typeof PowerSyncModules !== "undefined" && typeof PowerSyncModules.initCoachQuickPromptsDelegation === "function") {
+  PowerSyncModules.initCoachQuickPromptsDelegation((prompt) => sendCoachMessage(prompt));
+} else if (coachQuickPrompts) {
+  coachQuickPrompts.addEventListener("click", (e) => {
+    const pill = e.target.closest(".quick-prompt-pill");
+    if (pill && pill.dataset.prompt) sendCoachMessage(pill.dataset.prompt);
   });
 }
 
@@ -9252,21 +9190,37 @@ function openSpiderwebAxisModal(axisKey) {
           <div>${escapeSpiderwebHtml(pheno.description || '')}</div>
         </div>
       ` : ''}
+      <div style="display:flex;justify-content:flex-end;margin-top:0.5rem;">
+        <button type="button" class="btn-ask-coach-inline" id="btnSpiderwebAxisAskCoach">
+          💬 Ask Coach how to raise ${escapeSpiderwebHtml(ax.name || axisKey)}
+        </button>
+      </div>
     `;
+    const axisAskBtn = document.getElementById("btnSpiderwebAxisAskCoach");
+    if (axisAskBtn) {
+      axisAskBtn.addEventListener("click", () => {
+        const targetPart = ax.target_watts ? ` toward my ${ax.target_watts}W goal` : "";
+        const prompt = `My current ${ax.name || axisKey} power is ${ax.current_watts}W${ax.all_time_pr_watts ? ` (all-time PR ${ax.all_time_pr_watts}W)` : ""}. What structured sessions should I prioritize to raise it${targetPart}?`;
+        closeModalDialog(modal);
+        if (typeof openCoachChatWithPrompt === "function") {
+          openCoachChatWithPrompt(prompt);
+        }
+      });
+    }
   }
 
-  modal.classList.add("open");
+  openModalDialog(modal);
 }
 
 (function initSpiderwebAxisModal() {
   const modal = document.getElementById("spiderwebAxisModal");
   const closeBtn = document.getElementById("btnCloseSpiderwebAxisModal");
   if (closeBtn && modal) {
-    closeBtn.addEventListener("click", () => modal.classList.remove("open"));
+    closeBtn.addEventListener("click", () => closeModalDialog(modal));
   }
   if (modal) {
     modal.addEventListener("click", (e) => {
-      if (e.target === modal) modal.classList.remove("open");
+      if (e.target === modal) closeModalDialog(modal);
     });
   }
 })();
@@ -9709,6 +9663,7 @@ function setupSpiderwebPlannerNav() {
         const res = await fetch("/api/power/spiderweb/goal", { method: "DELETE" });
         if (res.ok) {
           const resp = await res.json();
+          invalidateCrossTabCaches({ daily: true, archive: true });
           showToast("Active spiderweb goal cleared");
           if (resp.profile) {
             renderPowerSpiderweb(resp.profile);
@@ -9785,7 +9740,8 @@ function setupSpiderwebPlannerNav() {
         });
         if (res.ok) {
           const data = await res.json();
-          showToast("🚀 Macrocycle block reset to Week 1 (Base Phase)");
+          invalidateCrossTabCaches({ daily: true, archive: true });
+          showToast("🚀 Macrocycle block reset to Week 1 (Base Phase)", "success");
           if (data.program) renderProgram(data.program);
           if (data.profile) renderPowerSpiderweb(data.profile);
         } else {
@@ -10084,7 +10040,8 @@ async function submitSpiderwebGoal(payload) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     hasSyncedInitialPlannerMode = false;
-    showToast(`🎉 Active Goal & Macrocycle Synced: ${data.goal.target_title}!`);
+    invalidateCrossTabCaches({ daily: true, archive: true });
+    showToast(`🎉 Active Goal & Macrocycle Synced: ${data.goal.target_title}!`, "success");
     if (data.profile) {
       renderPowerSpiderweb(data.profile);
     } else {
@@ -10117,6 +10074,167 @@ let archiveEditorCollapsible = null;
 // --- Main Dashboard View Switcher (Daily Training vs Long-Term Analysis vs Workout Archive) ---
 let currentActiveMainView = "daily";
 
+function invalidateCrossTabCaches(targets = {}) {
+  if (tabStateManager && typeof tabStateManager.invalidate === "function") {
+    tabStateManager.invalidate(targets, {
+      onInvalidateAnalysis: () => {
+        state.analysisHydrated = false;
+      },
+      onInvalidateArchive: () => {
+        if (typeof archiveState !== "undefined" && archiveState) {
+          archiveState.loaded = false;
+        }
+      },
+      onInvalidateHistory: () => {
+        if (typeof historyState !== "undefined" && historyState) {
+          historyState.data = null;
+        }
+      }
+    });
+    return;
+  }
+  if (targets.analysis) state.analysisHydrated = false;
+  if (targets.archive && typeof archiveState !== "undefined" && archiveState) archiveState.loaded = false;
+  if (targets.history && typeof historyState !== "undefined" && historyState) historyState.data = null;
+}
+
+window.invalidateCrossTabCaches = invalidateCrossTabCaches;
+
+function openCoachChatWithPrompt(promptText, { autoSend = false } = {}) {
+  openCoachChat();
+  const inp = document.getElementById("inputCoachMessage");
+  if (inp && promptText) {
+    inp.value = String(promptText);
+    if (typeof adjustCoachInputHeight === "function") adjustCoachInputHeight();
+    setTimeout(() => {
+      try { inp.focus(); } catch (_) {}
+    }, 120);
+  }
+  if (autoSend && promptText && typeof sendCoachMessage === "function") {
+    sendCoachMessage(String(promptText));
+  } else if (promptText) {
+    showToast("💬 Prompt ready — edit or press Enter to ask Coach", "info", 3000);
+  }
+}
+
+window.openCoachChatWithPrompt = openCoachChatWithPrompt;
+
+async function runUnifiedSyncAll() {
+  if (state.isUnifiedSyncing) return;
+  const isAuthUser = Boolean(currentAthleteUser && !currentAthleteUser.is_guest);
+  if (!isAuthUser) {
+    openAuthModal();
+    return;
+  }
+
+  state.isUnifiedSyncing = true;
+  if (typeof PowerSyncModules !== "undefined" && typeof PowerSyncModules.updateSyncFreshnessDisplay === "function") {
+    PowerSyncModules.updateSyncFreshnessDisplay({ isSyncing: true });
+  }
+
+  const integrations = (state.dashboard && state.dashboard.integrations) || {};
+  const jobs = [];
+  const labels = [];
+
+  if (!integrations.whoop || integrations.whoop.connected !== false) {
+    labels.push("Whoop");
+    jobs.push(fetch("/api/auth/sync/whoop", { method: "POST" }).catch(() => null));
+  }
+  if (!integrations.strava || integrations.strava.connected !== false) {
+    labels.push("Strava");
+    jobs.push(fetch("/api/auth/sync/strava", { method: "POST" }).catch(() => null));
+  }
+  if (integrations.wyze && integrations.wyze.connected) {
+    labels.push("Wyze");
+    jobs.push(fetch("/api/auth/sync/wyze", { method: "POST" }).catch(() => null));
+  }
+
+  try {
+    const results = await Promise.allSettled(jobs);
+    const nowTs = Date.now();
+    state.lastUnifiedSyncTime = nowTs;
+    state.lastWhoopAutoSyncTime = nowTs;
+    state.lastStravaAutoSyncTime = nowTs;
+
+    invalidateCrossTabCaches({
+      daily: currentActiveMainView !== "daily",
+      analysis: currentActiveMainView !== "analysis",
+      archive: currentActiveMainView !== "archive",
+      history: currentActiveMainView !== "history"
+    });
+
+    await loadDashboard({
+      fast: currentActiveMainView === "daily",
+      skipDebrief: true,
+      deferBackgroundSync: true,
+      skipSpiderweb: currentActiveMainView !== "analysis"
+    });
+    await loadWorkout(state.currentDuration, state.currentIntensity, "", { deferRender: false });
+    if (typeof loadDebrief === "function") await loadDebrief();
+
+    if (currentActiveMainView === "analysis" && typeof loadPowerSpiderweb === "function") {
+      await loadPowerSpiderweb(currentSpiderwebTimeframe);
+    } else if (currentActiveMainView === "archive" && typeof loadWorkoutArchive === "function") {
+      await loadWorkoutArchive({ sync: true });
+    } else if (currentActiveMainView === "history" && typeof loadRideHistoryAnalytics === "function") {
+      await loadRideHistoryAnalytics({ forceSync: true });
+    }
+
+    const okCount = results.filter(r => r.status === "fulfilled" && r.value && r.value.ok).length;
+    const svcSummary = labels.length ? labels.join(", ") : "dashboard";
+    if (okCount > 0 || labels.length === 0) {
+      showToast(`✅ Synced ${svcSummary} — all metrics refreshed`, "success");
+    } else {
+      showToast("⚠️ Sync completed with warnings — check Connections", "error");
+    }
+  } catch (err) {
+    console.warn("Unified sync error:", err);
+    showToast("⚠️ Could not complete full sync. Please try again.", "error");
+  } finally {
+    state.isUnifiedSyncing = false;
+    if (typeof PowerSyncModules !== "undefined" && typeof PowerSyncModules.updateSyncFreshnessDisplay === "function") {
+      PowerSyncModules.updateSyncFreshnessDisplay({
+        lastSyncTs: state.lastUnifiedSyncTime || Date.now(),
+        whoopTs: state.lastWhoopAutoSyncTime || 0,
+        stravaTs: state.lastStravaAutoSyncTime || 0,
+        isSyncing: false
+      });
+    }
+  }
+}
+
+window.runUnifiedSyncAll = runUnifiedSyncAll;
+
+function initUxCohesionWidgets() {
+  if (typeof PowerSyncModules === "undefined") return;
+  PowerSyncModules.initUnifiedSyncControl?.({
+    onRunSyncAll: runUnifiedSyncAll
+  });
+  PowerSyncModules.initTodayGlanceStrip?.({
+    getState: () => state,
+    onDurationChange: (minutes) => {
+      state.currentDuration = minutes;
+      if (typeof syncDurationPills === "function") syncDurationPills(minutes);
+      if (typeof loadWorkout === "function") loadWorkout(minutes, state.currentIntensity);
+    },
+    onToggleMode: () => {
+      if (typeof setTrainingMode === "function") {
+        setTrainingMode(state.trainingMode === "outdoor" ? "indoor" : "outdoor");
+      }
+    },
+    onPushZwift: () => {
+      const btn = document.getElementById("btnPushZwift");
+      if (btn && !btn.disabled) btn.click();
+    },
+    onAskCoach: (prompt) => openCoachChatWithPrompt(prompt)
+  });
+  PowerSyncModules.initContextualCoachTriggers?.({
+    getState: () => state,
+    getSpiderwebData: () => (typeof currentSpiderwebData !== "undefined" ? currentSpiderwebData : null),
+    onAskCoach: (prompt) => openCoachChatWithPrompt(prompt)
+  });
+}
+
 function switchMainDashboardView(targetView, updateHistory = true) {
   currentActiveMainView = (targetView === "analysis" || targetView === "archive" || targetView === "history") ? targetView : "daily";
   const tabDaily = document.getElementById("tabMainViewDaily");
@@ -10145,6 +10263,12 @@ function switchMainDashboardView(targetView, updateHistory = true) {
     if (tab) {
       tab.classList.toggle("active", isActive);
       tab.setAttribute("aria-selected", isActive ? "true" : "false");
+      tab.setAttribute("tabindex", isActive ? "0" : "-1");
+      if (isActive && typeof tab.scrollIntoView === "function") {
+        try {
+          tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+        } catch (_) {}
+      }
     }
     if (pane) {
       pane.classList.toggle("hidden-pane", !isActive);
@@ -10152,10 +10276,17 @@ function switchMainDashboardView(targetView, updateHistory = true) {
     }
   });
 
+  const wasDirty = Boolean(tabStateManager && tabStateManager.consume(currentActiveMainView));
+
   if (currentActiveMainView === "analysis") {
     if (toolbarTitle) toolbarTitle.textContent = "📈 Long-Term Performance & Strategy";
-    if (!state.analysisHydrated && typeof hydrateLongTermAnalysis === "function") {
-      hydrateLongTermAnalysis();
+    if (!state.analysisHydrated || wasDirty) {
+      if (typeof hydrateLongTermAnalysis === "function") {
+        hydrateLongTermAnalysis();
+      }
+      if (wasDirty && typeof loadPowerSpiderweb === "function") {
+        loadPowerSpiderweb(currentSpiderwebTimeframe);
+      }
     }
     requestAnimationFrame(() => {
       if (typeof renderSpiderwebSvg === "function" && typeof currentSpiderwebData !== "undefined" && currentSpiderwebData && currentSpiderwebData.axes) {
@@ -10164,8 +10295,8 @@ function switchMainDashboardView(targetView, updateHistory = true) {
     });
   } else if (currentActiveMainView === "archive") {
     if (toolbarTitle) toolbarTitle.textContent = "📚 Workout Archive & Customizer";
-    if (typeof loadWorkoutArchive === "function" && !archiveState.loaded) {
-      loadWorkoutArchive({ sync: true });
+    if (typeof loadWorkoutArchive === "function" && (!archiveState.loaded || wasDirty)) {
+      loadWorkoutArchive({ sync: false });
     }
     requestAnimationFrame(() => {
       if (typeof drawArchiveEditorCanvas === "function") {
@@ -10177,8 +10308,22 @@ function switchMainDashboardView(targetView, updateHistory = true) {
     if (typeof initRideHistoryTab === "function") {
       initRideHistoryTab();
     }
+    if (wasDirty && typeof loadRideHistoryAnalytics === "function") {
+      loadRideHistoryAnalytics({ forceSync: false });
+    }
   } else {
     if (toolbarTitle) toolbarTitle.textContent = "⚡ Daily Training & Recovery";
+    if (wasDirty && currentAthleteUser && !currentAthleteUser.is_guest) {
+      if (typeof loadDashboard === "function") {
+        loadDashboard({ fast: true, skipDebrief: true, deferBackgroundSync: true, skipSpiderweb: true });
+      }
+      if (typeof loadWorkout === "function") {
+        loadWorkout(state.currentDuration, state.currentIntensity);
+      }
+      if (typeof loadDebrief === "function") {
+        loadDebrief();
+      }
+    }
     requestAnimationFrame(() => {
       if (state.currentWorkout && typeof drawWorkoutGraph === "function") {
         drawWorkoutGraph(state.currentWorkout);
@@ -10194,9 +10339,12 @@ function switchMainDashboardView(targetView, updateHistory = true) {
   } catch (_) {}
 
   if (updateHistory) {
-    try {
-      history.replaceState(null, "", `#${currentActiveMainView}`);
-    } catch (_) {}
+    const desiredHash = `#${currentActiveMainView}`;
+    if (window.location.hash.toLowerCase() !== desiredHash) {
+      try {
+        history.pushState({ view: currentActiveMainView }, "", desiredHash);
+      } catch (_) {}
+    }
   }
 
   syncMasterToggleState();
@@ -10213,14 +10361,30 @@ function initMainViewSwitcher() {
   tabArchive?.addEventListener("click", () => switchMainDashboardView("archive"));
   tabHistory?.addEventListener("click", () => switchMainDashboardView("history"));
 
-  // Always default to opening on the Daily Training view ("daily") on startup
-  const initialView = "daily";
-  try {
-    localStorage.setItem("powersync_main_view", "daily");
-    if (window.location.hash && ["#analysis", "#archive", "#history"].includes(window.location.hash.toLowerCase())) {
-      history.replaceState(null, "", "#daily");
-    }
-  } catch (_) {}
+  // Arrow-key & Home/End keyboard navigation (selection by activation since tabs fetch/change URL)
+  const tabListContainer = document.querySelector(".main-view-tabs-container");
+  if (tabListContainer && tabListContainer.dataset.kbdInit !== "1") {
+    tabListContainer.dataset.kbdInit = "1";
+    const tabButtons = [tabDaily, tabAnalysis, tabArchive, tabHistory].filter(Boolean);
+    tabListContainer.addEventListener("keydown", (e) => {
+      const idx = tabButtons.indexOf(document.activeElement);
+      if (idx === -1) return;
+      let nextIdx = -1;
+      if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabButtons.length;
+      else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabButtons.length) % tabButtons.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = tabButtons.length - 1;
+      if (nextIdx !== -1) {
+        e.preventDefault();
+        tabButtons[nextIdx].focus();
+      }
+    });
+  }
+
+  // Restore active tab from URL hash first, then localStorage, defaulting to Daily Training
+  const initialView = (typeof PowerSyncModules !== "undefined" && typeof PowerSyncModules.resolveInitialMainView === "function")
+    ? PowerSyncModules.resolveInitialMainView("powersync_main_view")
+    : "daily";
 
   switchMainDashboardView(initialView, false);
 
@@ -10244,16 +10408,17 @@ function initMainViewSwitcher() {
     }
   });
 
-  window.addEventListener("hashchange", () => {
-    const newHash = window.location.hash.toLowerCase();
-    if (newHash.includes("analysis") || newHash.includes("spiderweb") || newHash.includes("program") || newHash.includes("athlete")) {
-      if (currentActiveMainView !== "analysis") switchMainDashboardView("analysis", false);
-    } else if (newHash.includes("archive")) {
-      if (currentActiveMainView !== "archive") switchMainDashboardView("archive", false);
-    } else if (newHash.includes("daily") || newHash.includes("today")) {
-      if (currentActiveMainView !== "daily") switchMainDashboardView("daily", false);
+  const syncFromLocation = () => {
+    const parsed = (typeof PowerSyncModules !== "undefined" && typeof PowerSyncModules.parseHashToMainView === "function")
+      ? PowerSyncModules.parseHashToMainView(window.location.hash)
+      : null;
+    if (parsed && parsed !== currentActiveMainView) {
+      switchMainDashboardView(parsed, false);
     }
-  });
+  };
+
+  window.addEventListener("hashchange", syncFromLocation);
+  window.addEventListener("popstate", syncFromLocation);
 }
 
 function getAllCollapsiblesList() {
@@ -10456,13 +10621,19 @@ function applyAuthVisibility(isAuthUser) {
   const gateEl = document.getElementById("unauthenticatedGate");
   const dailyViewEl = document.getElementById("viewDailyContainer");
   const analysisViewEl = document.getElementById("viewAnalysisContainer");
+  const archiveViewEl = document.getElementById("viewArchiveContainer");
+  const historyViewEl = document.getElementById("viewHistoryContainer");
   const toolbarEl = document.querySelector(".dashboard-toolbar");
   const demoBannerEl = document.getElementById("demoModeBanner");
   const switcherEl = document.querySelector(".main-view-switcher");
-  const gateGoogleSec = document.getElementById("gateGoogleSection");
 
-  if (gateGoogleSec) {
-    gateGoogleSec.style.display = isGoogleOauthConfigured ? "block" : "none";
+  if (typeof PowerSyncModules !== "undefined" && typeof PowerSyncModules.applyProductionAuthSurface === "function") {
+    PowerSyncModules.applyProductionAuthSurface(primaryOwnerInfo, currentAthleteUser, isGoogleOauthConfigured);
+  } else {
+    const gateGoogleSec = document.getElementById("gateGoogleSection");
+    if (gateGoogleSec) {
+      gateGoogleSec.style.display = isGoogleOauthConfigured ? "block" : "none";
+    }
   }
 
   const gateClaimLabel = document.getElementById("gateClaimLabel");
@@ -10479,22 +10650,19 @@ function applyAuthVisibility(isAuthUser) {
   if (isAuthUser) {
     if (gateEl) gateEl.style.display = "none";
     if (switcherEl) switcherEl.style.display = "flex";
-    if (toolbarEl) toolbarEl.style.display = "flex";
-    const activeTab = document.querySelector(".main-view-tab-btn.active");
-    const activeView = activeTab ? activeTab.getAttribute("data-view") : "daily";
-    if (activeView === "analysis") {
-      if (dailyViewEl) dailyViewEl.style.display = "none";
-      if (analysisViewEl) analysisViewEl.style.display = "block";
-    } else {
-      if (dailyViewEl) dailyViewEl.style.display = "block";
-      if (analysisViewEl) analysisViewEl.style.display = "none";
-    }
+    if (toolbarEl) toolbarEl.style.display = (currentActiveMainView === "archive" || currentActiveMainView === "history") ? "none" : "flex";
+    if (dailyViewEl) dailyViewEl.style.display = currentActiveMainView === "daily" ? "block" : "none";
+    if (analysisViewEl) analysisViewEl.style.display = currentActiveMainView === "analysis" ? "block" : "none";
+    if (archiveViewEl) archiveViewEl.style.display = currentActiveMainView === "archive" ? "block" : "none";
+    if (historyViewEl) historyViewEl.style.display = currentActiveMainView === "history" ? "block" : "none";
   } else {
     if (gateEl) gateEl.style.display = "block";
     if (switcherEl) switcherEl.style.display = "none";
     if (toolbarEl) toolbarEl.style.display = "none";
     if (dailyViewEl) dailyViewEl.style.display = "none";
     if (analysisViewEl) analysisViewEl.style.display = "none";
+    if (archiveViewEl) archiveViewEl.style.display = "none";
+    if (historyViewEl) historyViewEl.style.display = "none";
     if (demoBannerEl) demoBannerEl.style.display = "none";
   }
 }
@@ -10535,6 +10703,10 @@ function renderAuthModalContent(user) {
   const googleNotice = document.getElementById("googleConfigNotice");
   const chkClaimPrimary = document.getElementById("chkClaimPrimary");
   const chkClaimLabel = chkClaimPrimary ? chkClaimPrimary.closest("label") : null;
+
+  if (typeof PowerSyncModules !== "undefined" && typeof PowerSyncModules.applyProductionAuthSurface === "function") {
+    PowerSyncModules.applyProductionAuthSurface(primaryOwnerInfo, user || currentAthleteUser, isGoogleOauthConfigured);
+  }
 
   // Google config alert
   if (googleNotice) {
@@ -10593,12 +10765,12 @@ const btnUserAccount = document.getElementById("btnUserAccount");
 const btnCloseAuthModal = document.getElementById("btnCloseAuthModal");
 
 function openAuthModal() {
-  if (authModal) authModal.classList.add("open");
+  openModalDialog(authModal);
   checkAuthStatus();
 }
 
 function closeAuthModal() {
-  if (authModal) authModal.classList.remove("open");
+  closeModalDialog(authModal);
 }
 
 if (btnUserAccount) btnUserAccount.addEventListener("click", openAuthModal);
@@ -10902,6 +11074,20 @@ async function bootApp() {
     // Unauthenticated visitor: load version badge in background, skip private resources
     loadVersionInfo().catch(() => {});
     return;
+  }
+
+  // Initialize unified sync pill, Today at a Glance quick-action strip, and contextual Ask Coach triggers
+  if (typeof initUxCohesionWidgets === "function") {
+    initUxCohesionWidgets();
+  }
+
+  // Hydrate persisted non-daily tab immediately when user reloads directly on #analysis, #archive, or #history
+  if (currentActiveMainView === "analysis") {
+    hydrateLongTermAnalysis().catch(e => console.warn("Initial analysis hydration error:", e));
+  } else if (currentActiveMainView === "archive" && typeof loadWorkoutArchive === "function" && !archiveState.loaded) {
+    loadWorkoutArchive({ sync: true }).catch(e => console.warn("Initial archive load error:", e));
+  } else if (currentActiveMainView === "history" && typeof initRideHistoryTab === "function") {
+    initRideHistoryTab();
   }
 
   // =========================================================================
@@ -11540,11 +11726,7 @@ let archiveOutdoorLeafletMap = null;
 let archiveOutdoorRouteLayer = null;
 
 function closeOutdoorRouteModal() {
-  const modal = document.getElementById("modalOutdoorRouteInspector");
-  if (modal) {
-    modal.classList.remove("open");
-    modal.style.display = "none";
-  }
+  closeModalDialog("modalOutdoorRouteInspector");
 }
 
 function openOutdoorRouteInspector(route) {
@@ -11587,9 +11769,7 @@ function openOutdoorRouteInspector(route) {
   }
 
   if (modal) {
-    modal.style.zIndex = "9999";
-    modal.classList.add("open");
-    modal.style.display = "flex";
+    openModalDialog(modal);
   }
 
   if (!Array.isArray(route.map_points) && route.has_gps !== false) {
@@ -12295,12 +12475,6 @@ function initWorkoutArchive() {
   document.getElementById("btnCloseOutdoorRouteModal")?.addEventListener("click", closeOutdoorRouteModal);
   document.getElementById("modalOutdoorRouteInspector")?.addEventListener("click", (e) => {
     if (e.target && e.target.id === "modalOutdoorRouteInspector") closeOutdoorRouteModal();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      const m = document.getElementById("modalOutdoorRouteInspector");
-      if (m && m.classList.contains("open")) closeOutdoorRouteModal();
-    }
   });
 }
 
@@ -13151,8 +13325,7 @@ async function openRideInspectorModal(rideId) {
   const bodyEl = document.getElementById("rideInspectorBody");
   if (!modal || !bodyEl) return;
 
-  modal.classList.add("open");
-  modal.style.display = "flex";
+  openModalDialog(modal);
   if (titleEl) titleEl.textContent = "Loading ride data...";
   if (subEl) subEl.textContent = "";
   bodyEl.innerHTML = `<div style="padding:1.5rem;text-align:center;color:var(--text-muted);">Loading...</div>`;
@@ -13177,10 +13350,12 @@ async function openRideInspectorModal(rideId) {
         ? `<div class="history-inspector-stat"><div class="history-kpi-label">Morning Whoop</div><div style="font-weight:800;">${r.whoop_recovery}% Recovery</div><div style="font-size:0.72rem;color:var(--text-muted);">HRV ${r.whoop_hrv ?? "--"} ms · RHR ${r.whoop_rhr ?? "--"}</div></div>`
         : `<div class="history-inspector-stat"><div class="history-kpi-label">Morning Whoop</div><div style="font-weight:700;color:var(--text-muted);">Not synced</div></div>`;
 
+    const distMiStr = (r.distance_mi != null ? Number(r.distance_mi) : (Number(r.distance_km) || 0) * 0.621371).toFixed(1);
+
     bodyEl.innerHTML = `
       ${r.has_polyline ? `<div id="rideInspectorMiniMap" class="history-inspector-minimap"></div>` : ""}
       <div class="history-inspector-stats">
-        <div class="history-inspector-stat"><div class="history-kpi-label">Distance / Time</div><div style="font-weight:800;">${(r.distance_mi != null ? Number(r.distance_mi) : (Number(r.distance_km) || 0) * 0.621371).toFixed(1)} mi</div><div style="font-size:0.72rem;color:var(--text-muted);">${formatHistoryDuration(r.moving_time_sec)} · ${Math.round(r.elevation_m)}m elev</div></div>
+        <div class="history-inspector-stat"><div class="history-kpi-label">Distance / Time</div><div style="font-weight:800;">${distMiStr} mi</div><div style="font-size:0.72rem;color:var(--text-muted);">${formatHistoryDuration(r.moving_time_sec)} · ${Math.round(r.elevation_m)}m elev</div></div>
         <div class="history-inspector-stat"><div class="history-kpi-label">Power</div><div style="font-weight:800;">${r.np_watts ? Math.round(r.np_watts) + " W NP" : "--"}</div><div style="font-size:0.72rem;color:var(--text-muted);">Avg ${r.avg_watts ? Math.round(r.avg_watts) + "W" : "--"} · IF ${r.intensity_factor ?? "--"}</div></div>
         <div class="history-inspector-stat"><div class="history-kpi-label">Load &amp; Efficiency</div><div style="font-weight:800;">${Math.round(r.tss)} TSS</div><div style="font-size:0.72rem;color:var(--text-muted);">EF ${r.ef ?? "--"} · ${r.avg_hr ? Math.round(r.avg_hr) + " bpm" : "--"}</div></div>
         ${whoopHtml}
@@ -13192,6 +13367,11 @@ async function openRideInspectorModal(rideId) {
           <div style="width:${pHigh}%;background:#F59E0B;"></div>
           <div style="width:${pPeak}%;background:#EF4444;"></div>
         </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;">
+        <button type="button" class="btn-ask-coach-inline" id="btnRideInspectorAskCoach">
+          💬 Ask Coach About This Ride
+        </button>
       </div>
       ${
         similar.length
@@ -13211,6 +13391,21 @@ async function openRideInspectorModal(rideId) {
           : ""
       }
     `;
+
+    const askRideBtn = document.getElementById("btnRideInspectorAskCoach");
+    if (askRideBtn) {
+      askRideBtn.addEventListener("click", () => {
+        const whoopPart =
+          r.whoop_recovery !== null && r.whoop_recovery !== undefined
+            ? `, morning Whoop recovery ${r.whoop_recovery}%`
+            : "";
+        const prompt = `Analyze my ${r.date} ride "${r.name}" (${distMiStr} mi, ${formatHistoryDuration(r.moving_time_sec)}, ${r.np_watts ? Math.round(r.np_watts) + "W NP" : "no NP"}, IF ${r.intensity_factor ?? "--"}, ${Math.round(r.tss)} TSS, EF ${r.ef ?? "--"}${whoopPart}). What went well and what should I adjust next time?`;
+        closeRideInspectorModal();
+        if (typeof openCoachChatWithPrompt === "function") {
+          openCoachChatWithPrompt(prompt);
+        }
+      });
+    }
 
     if (r.has_polyline && window.L) {
       requestAnimationFrame(() => {
@@ -13240,11 +13435,7 @@ async function openRideInspectorModal(rideId) {
 }
 
 function closeRideInspectorModal() {
-  const modal = document.getElementById("modalRideInspector");
-  if (modal) {
-    modal.classList.remove("open");
-    modal.style.display = "none";
-  }
+  closeModalDialog("modalRideInspector");
   if (historyState.inspectorMap) {
     historyState.inspectorMap.remove();
     historyState.inspectorMap = null;
@@ -13260,18 +13451,12 @@ function openForecastAccuracyModal() {
   if (typeof closeSettingsModal === "function") {
     closeSettingsModal();
   }
-  const modal = document.getElementById("modalForecastAccuracy");
-  if (!modal) return;
-  modal.classList.add("open", "active");
-  modal.style.display = "flex";
+  openModalDialog("modalForecastAccuracy");
   loadForecastAccuracyBacktest(false);
 }
 
 function closeForecastAccuracyModal() {
-  const modal = document.getElementById("modalForecastAccuracy");
-  if (!modal) return;
-  modal.classList.remove("open", "active");
-  modal.style.display = "none";
+  closeModalDialog("modalForecastAccuracy");
 }
 
 (function initForecastAccuracyModalListeners() {
@@ -13281,14 +13466,6 @@ function closeForecastAccuracyModal() {
       if (e.target === modal) closeForecastAccuracyModal();
     });
   }
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      const m = document.getElementById("modalForecastAccuracy");
-      if (m && (m.classList.contains("open") || m.style.display === "flex")) {
-        closeForecastAccuracyModal();
-      }
-    }
-  });
 })();
 
 function _btEsc(str) {
