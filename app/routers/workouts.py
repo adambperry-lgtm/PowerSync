@@ -630,6 +630,8 @@ def generate_workout(req: WorkoutGenerateRequest):
 
 @router.post("/select")
 def select_workout_option(req: WorkoutSelectRequest):
+    if get_current_user_id() == "usr_guest":
+        raise HTTPException(status_code=401, detail="Please sign in to select a workout.")
     options_cache = get_current_options_cache()
     workout_cache = get_current_workout_cache()
     if req.option_id in options_cache:
@@ -746,6 +748,8 @@ def replace_with_custom_ride(req: ReplaceCustomRideRequest):
     Replaces the daily prescribed ride/workout with a custom ride,
     either from natural description or uploaded route, and generates its fueling plan.
     """
+    if get_current_user_id() == "usr_guest":
+        raise HTTPException(status_code=401, detail="Please sign in to replace your workout.")
     ftp = int(get_setting("athlete_ftp", 250))
     
     conn = get_db_connection()
@@ -979,6 +983,8 @@ def get_active_fueling_plan(temp_f: int = 74, humidity_pct: int = 50, is_outdoor
 @router.post("/push-intervals-icu")
 def push_to_zwift_via_intervals(req: IntervalsPushRequest):
     uid = get_current_user_id()
+    if uid == "usr_guest":
+        raise HTTPException(status_code=401, detail="Please sign in to push workouts to Zwift.")
     athlete_id = get_setting("intervals_athlete_id", "", user_id=uid)
     api_key = get_setting("intervals_icu_api_key", "", user_id=uid)
     
@@ -1213,6 +1219,8 @@ def get_outdoor_recommendation(duration_min: int = 60, user_note: str = ""):
 
 @router.post("/select-outdoor")
 def select_outdoor_option(req: OutdoorSelectRequest):
+    if get_current_user_id() == "usr_guest":
+        raise HTTPException(status_code=401, detail="Please sign in to select an outdoor ride.")
     target_id = str(req.ride_id).strip("'\"")
     
     ftp = int(get_setting("athlete_ftp", 250))

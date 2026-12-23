@@ -90,6 +90,8 @@ def set_spiderweb_goal_endpoint(payload: Dict[str, Any] = Body(...)):
     and synchronizes the Long-Term Fitness Goal & Program (Xert Alternative).
     """
     uid = get_current_user_id()
+    if uid == "usr_guest":
+        raise HTTPException(status_code=401, detail="Please sign in to set a training goal.")
     if not payload:
         raise HTTPException(status_code=400, detail="Missing goal payload")
     goal = set_active_spiderweb_goal(payload=payload, user_id=uid)
@@ -108,6 +110,8 @@ def set_spiderweb_goal_endpoint(payload: Dict[str, Any] = Body(...)):
 def delete_spiderweb_goal_endpoint():
     """Clears the athlete's active spiderweb training goal."""
     uid = get_current_user_id()
+    if uid == "usr_guest":
+        raise HTTPException(status_code=401, detail="Please sign in to clear a training goal.")
     clear_active_spiderweb_goal(user_id=uid)
     profile = get_power_spiderweb_profile(user_id=uid, timeframe="30d")
     from app.services.program_service import get_current_program
@@ -125,6 +129,8 @@ def reset_program_block_endpoint(payload: Optional[Dict[str, Any]] = None):
     Resets the athlete's periodization macrocycle block to Week 1 starting today.
     """
     uid = get_current_user_id()
+    if uid == "usr_guest":
+        raise HTTPException(status_code=401, detail="Please sign in to reset your training block.")
     block_weeks = int((payload or {}).get("block_weeks", 8))
     from app.services.program_service import reset_program_block
     program = reset_program_block(user_id=uid, block_weeks=block_weeks)

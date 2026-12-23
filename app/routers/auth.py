@@ -202,9 +202,27 @@ def google_callback(
 
         profile = userinfo_res.json()
         google_id = profile.get("sub")
-        email = profile.get("email")
-        name = profile.get("name") or email.split("@")[0]
+        email = (profile.get("email") or "").strip().lower()
+        name = profile.get("name") or (email.split("@")[0] if email else "Athlete")
         picture = profile.get("picture", "")
+
+        if not email:
+            return RedirectResponse("/?auth_error=Google%20account%20did%20not%20provide%20an%20email%20address", status_code=302)
+
+        if is_production_req(request):
+            locked_owner = get_primary_owner_email()
+            default_user = get_user_by_id(DEFAULT_USER_ID)
+            default_google_email = (
+                str(default_user.get("email") or "").strip().lower()
+                if (default_user and default_user.get("google_id"))
+                else ""
+            )
+            allowed_owner = (locked_owner or default_google_email or "").strip().lower()
+            if allowed_owner and email != allowed_owner:
+                return RedirectResponse(
+                    "/?auth_error=Access%20is%20restricted%20to%20the%20primary%20account%20owner.",
+                    status_code=302,
+                )
 
         user = create_or_get_google_user(email=email, name=name, picture=picture, google_id=google_id)
         session_token = create_session(user["id"], days_valid=30)
@@ -308,38 +326,22 @@ def primary_login(request: Request):
 @router.post("/dev-login")
 def email_login(request: Request, payload: EmailLoginPayload):
     """
-    Direct Email Login: allows isolated athlete sign-in in non-protected profiles.
-    In production, Google-linked accounts and the locked primary owner account strictly
-    require Google OAuth Sign-In, and unauthenticated primary-account claims are blocked.
+    Direct Email Login (local development only).
+    Disabled in production so only the primary owner's Google OAuth account can sign in.
     """
+    in_prod = is_production_req(request)
+    if in_prod:
+        raise HTTPException(
+            status_code=403,
+            detail="Direct email login is disabled in production. Please sign in with Google."
+        )
+
     clean_email = payload.email.strip().lower()
     if not clean_email or "@" not in clean_email or "." not in clean_email:
         raise HTTPException(status_code=400, detail="Please enter a valid email address.")
 
     safe_picture = payload.picture.strip() if (payload.picture and payload.picture.strip().startswith(("https://", "http://"))) else None
-    in_prod = is_production_req(request)
-    current_uid = get_current_user_id()
     effective_claim_primary = bool(payload.claim_primary)
-
-    if in_prod:
-        if effective_claim_primary and current_uid != DEFAULT_USER_ID:
-            raise HTTPException(
-                status_code=403,
-                detail="Claiming the primary owner profile in production requires Google Sign-In."
-            )
-        locked_owner = get_primary_owner_email()
-        existing_user = get_user_by_email(clean_email)
-        default_user = get_user_by_id(DEFAULT_USER_ID)
-        is_protected_owner = bool(
-            (locked_owner and clean_email == locked_owner)
-            or (default_user and str(default_user.get("email") or "").strip().lower() == clean_email)
-        )
-        is_google_linked = bool(existing_user and existing_user.get("google_id"))
-        if (is_protected_owner or is_google_linked) and current_uid != (existing_user or {}).get("id"):
-            raise HTTPException(
-                status_code=403,
-                detail="This account is protected by Google Sign-In. Please continue with Google."
-            )
 
     name = payload.name or clean_email.split("@")[0].replace(".", " ").title()
     user = create_or_get_email_user(

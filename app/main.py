@@ -174,8 +174,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.3.5",
-        "release_name": "Full Audit Hardening: CORS, Guest Guards, Input Bounds & Resilient Sync",
+        "version": "3.3.6",
+        "release_name": "Solo-Owner Production Lockdown & Full Guest Write Guards",
         "build_date": "2026-12-22",
         "services": {
             "whoop": "v2 REST API",
@@ -187,6 +187,15 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.3.6",
+                "date": "2026-12-22",
+                "title": "Solo-Owner Production Lockdown & Full Guest Write Guards",
+                "items": [
+                    "Single-Owner Production Auth: Disabled passwordless email-login/dev-login in production (HTTP 403) while preserving localhost dev login, and restricted production Google OAuth sign-in to the primary owner email once claimed.",
+                    "Complete Guest Write Guards: Added HTTP 401 usr_guest guards on spiderweb goal mutations, macrocycle block reset, workout selection, custom ride replacement, Intervals.icu Zwift push, and outdoor ride selection."
+                ]
+            },
             {
                 "version": "v3.3.5",
                 "date": "2026-12-22",

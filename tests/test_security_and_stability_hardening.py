@@ -302,6 +302,75 @@ class TestSecurityAndStabilityHardening(unittest.TestCase):
         self.assertNotIn("evil.com", url)
         self.assertTrue(url.endswith("://localhost:8000"))
 
+    def test_14_production_single_owner_lockdown(self):
+        """In production, email-login/dev-login are disabled and Google OAuth rejects non-owner emails."""
+        from fastapi.testclient import TestClient
+
+        prod_headers = {"Host": "powersync.up.railway.app", "X-Forwarded-Proto": "https"}
+        set_setting("primary_owner_email", "protected.owner@example.com", user_id=DEFAULT_USER_ID)
+        set_setting("google_client_id", "gid_client", user_id=DEFAULT_USER_ID)
+        set_setting("google_client_secret", "gsec_client", user_id=DEFAULT_USER_ID)
+
+        client = TestClient(app)
+
+        # Even a random non-owner email is blocked in production
+        r_email = client.post(
+            "/api/auth/email-login",
+            json={"email": "random.stranger@example.com"},
+            headers=prod_headers,
+        )
+        self.assertEqual(r_email.status_code, 403)
+
+        r_dev = client.post(
+            "/api/auth/dev-login",
+            json={"email": "random.stranger@example.com"},
+            headers=prod_headers,
+        )
+        self.assertEqual(r_dev.status_code, 403)
+
+        # Google OAuth callback in production rejects a non-owner Google account
+        state = "test_prod_google_state_stranger"
+        save_oauth_state(state, GUEST_USER_ID, "google")
+
+        mock_tok = MagicMock(status_code=200)
+        mock_tok.json.return_value = {"access_token": "tok_stranger"}
+        mock_info = MagicMock(status_code=200)
+        mock_info.json.return_value = {
+            "sub": "google_stranger_999",
+            "email": "stranger@gmail.com",
+            "name": "Stranger",
+            "picture": "",
+        }
+
+        with patch("app.routers.auth.requests.post", return_value=mock_tok), \
+             patch("app.routers.auth.requests.get", return_value=mock_info):
+            r_cb = client.get(
+                f"/api/auth/google/callback?code=xyz&state={state}",
+                headers=prod_headers,
+                follow_redirects=False,
+            )
+        self.assertEqual(r_cb.status_code, 302)
+        self.assertIn("auth_error=", r_cb.headers.get("location", ""))
+        self.assertNotIn("powersync_session", r_cb.headers.get("set-cookie", ""))
+
+    def test_15_guest_blocked_from_power_and_workout_mutations(self):
+        """Unauthenticated usr_guest must receive 401 on power goal/block resets and workout write routes."""
+        from fastapi.testclient import TestClient
+
+        client = TestClient(app)
+
+        self.assertEqual(client.post("/api/power/spiderweb/goal", json={"target_title": "Test"}).status_code, 401)
+        self.assertEqual(client.delete("/api/power/spiderweb/goal").status_code, 401)
+        self.assertEqual(client.post("/api/power/program/reset-block", json={"block_weeks": 8}).status_code, 401)
+        self.assertEqual(client.post("/api/program/reset-block", json={"block_weeks": 8}).status_code, 401)
+        self.assertEqual(client.post("/api/workouts/select", json={"option_id": "workout_primary"}).status_code, 401)
+        self.assertEqual(
+            client.post("/api/workouts/replace-custom", json={"title": "Test", "duration_min": 60}).status_code,
+            401,
+        )
+        self.assertEqual(client.post("/api/workouts/push-intervals-icu", json={}).status_code, 401)
+        self.assertEqual(client.post("/api/workouts/select-outdoor", json={"ride_id": "123"}).status_code, 401)
+
 
 if __name__ == "__main__":
     unittest.main()

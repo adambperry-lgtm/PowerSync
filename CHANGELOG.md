@@ -3,6 +3,16 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.3.6] - 2026-12-22
+### Changed
+- **Production Single-Owner Auth Lockdown**:
+  - Disabled `POST /api/auth/email-login` and `POST /api/auth/dev-login` completely in production (`HTTP 403`) in [`auth.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/auth.py#L325-L337) while keeping local dev login available on `localhost`.
+  - Restricted production Google OAuth sign-in in [`google_callback()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/auth.py#L203-L226) to the claimed/configured primary owner email so external Google accounts cannot create profiles or consume Gemini API quota.
+
+### Fixed
+- **Complete Guest Write Protection**:
+  - Added `HTTP 401` `usr_guest` guards on `POST /api/power/spiderweb/goal`, `DELETE /api/power/spiderweb/goal`, and `POST /api/power/program/reset-block` in [`power.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/power.py#L85-L135), as well as `POST /api/workouts/select`, `POST /api/workouts/replace-custom`, `POST /api/workouts/push-intervals-icu`, and `POST /api/workouts/select-outdoor` in [`workouts.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py).
+
 ## [3.3.5] - 2026-12-22
 ### Changed
 - **CORS, Middleware Threadpool & Host Validation Hardening**:
