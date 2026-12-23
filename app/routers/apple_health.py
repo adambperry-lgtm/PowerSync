@@ -78,6 +78,14 @@ def apple_health_ingest(request: Request, payload: Any = Body(...)):
     Authenticates via personal Apple Health token (Authorization: Bearer <token>,
     X-Apple-Health-Token: <token>, or ?token=<token>) or an active session.
     """
+    raw_len = request.headers.get("content-length")
+    if raw_len:
+        try:
+            if int(raw_len) > 10_000_000:
+                raise HTTPException(status_code=413, detail="Apple Health payload exceeds 10 MB limit.")
+        except ValueError:
+            pass
+
     uid: Optional[str] = None
     tok = _extract_webhook_token(request)
     if tok:

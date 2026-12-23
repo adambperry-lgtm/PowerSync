@@ -6266,7 +6266,11 @@ if (btnSubmitUpcomingPlan) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(`⚠️ ${data.detail || data.error || "Could not save plan."}`);
+        return;
+      }
       if (data.success) {
         if (modalUpcomingPlan) {
           modalUpcomingPlan.classList.remove("open");
@@ -6276,9 +6280,12 @@ if (btnSubmitUpcomingPlan) {
         renderUpcomingPlan(data);
         await loadWorkout(60, 0, "");
         await loadDebrief();
+      } else {
+        showToast(`⚠️ ${data.detail || data.error || "Could not save plan."}`);
       }
     } catch (e) {
       console.error(e);
+      showToast("⚠️ Network error saving plan.");
     }
   });
 }
@@ -8634,16 +8641,22 @@ function renderSpiderwebStreamProgress(sp) {
     btn.dataset.wired = "1";
     btn.addEventListener("click", async (e) => {
       e.stopPropagation();
+      const prevLabel = btn.textContent;
       btn.disabled = true;
       btn.textContent = "⏳ Starting...";
       try {
         const res = await fetch("/api/power/spiderweb/streams/sync", { method: "POST" });
-        const nextSp = await res.json();
+        const nextSp = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(nextSp.detail || nextSp.error || `HTTP ${res.status}`);
+        }
         renderSpiderwebStreamProgress(nextSp);
         scheduleSpiderwebStreamPoll(nextSp);
       } catch (err) {
         console.warn("Failed to start stream sync:", err);
         btn.disabled = false;
+        btn.textContent = prevLabel || "⚡ Sync Streams";
+        showToast(`⚠️ ${err.message || "Could not start stream sync."}`);
       }
     });
   }
@@ -11722,10 +11735,14 @@ function renderArchiveGrid() {
           btn.disabled = true;
           btn.textContent = "⏳ Syncing Strava...";
           try {
-            await fetch("/api/auth/sync/strava?full=true", { method: "POST" });
+            const res = await fetch("/api/auth/sync/strava?full=true", { method: "POST" });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.error) {
+              throw new Error(data.detail || data.error || `HTTP ${res.status}`);
+            }
             await loadWorkoutArchive();
           } catch (err) {
-            showToast("⚠️ Could not sync Strava routes.");
+            showToast(`⚠️ ${err.message || "Could not sync Strava routes."}`);
           } finally {
             btn.disabled = false;
             btn.textContent = "🔄 Sync Strava Routes";
@@ -11937,8 +11954,8 @@ async function saveArchiveEditorWorkout() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
     });
-    const data = await res.json();
-    if (data.success && data.workout) {
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success && data.workout) {
       showToast(`💾 Saved '${data.workout.title}' to Workout Library!`);
       archiveState.editingWorkout = data.workout;
       await loadWorkoutArchive();
@@ -11968,8 +11985,8 @@ async function pushArchiveWorkoutToZwift(payload) {
         save_to_archive: true
       })
     });
-    const data = await res.json();
-    if (data.success) {
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
       showToast(`🚀 Sent '${data.workout?.title || "Workout"}' to Zwift for ${targetDate}!`);
       await loadWorkoutArchive();
       if (typeof loadWorkout === "function") loadWorkout();

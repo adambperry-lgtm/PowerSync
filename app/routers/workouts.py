@@ -6,7 +6,7 @@ import uuid
 import datetime
 import re
 
-from app.database import get_setting, get_db_connection, set_setting, get_current_user_id, get_athlete_date
+from app.database import get_setting, get_db_connection, set_setting, get_current_user_id, get_athlete_date, get_athlete_weight_kg
 from app.services.ai_coach import build_workout_bundle
 from app.services.program_service import get_current_program
 from app.services.zwift_service import generate_zwo_xml, generate_intervals_icu_text, push_to_intervals_icu
@@ -83,7 +83,7 @@ def _attach_fueling_preview(
         ftp=ftp,
         intensity_type=intensity,
         ride_title=title,
-        athlete_weight_kg=70.0,
+        athlete_weight_kg=get_athlete_weight_kg(),
         temp_f=78 if is_outdoor else 74,
         humidity_pct=60 if is_outdoor else 50,
         is_outdoor=is_outdoor,
@@ -617,7 +617,7 @@ def generate_workout(req: WorkoutGenerateRequest):
             ftp=ftp,
             intensity_type=active_workout.get("focus_area", "Endurance"),
             ride_title=active_workout.get("title", "Adapted Workout"),
-            athlete_weight_kg=70.0,
+            athlete_weight_kg=get_athlete_weight_kg(),
             temp_f=int(req.temp_f or 74),
             humidity_pct=int(req.humidity_pct or 50),
             is_outdoor=False,
@@ -657,7 +657,7 @@ def select_workout_option(req: WorkoutSelectRequest):
             ftp=ftp,
             intensity_type=selected.get("focus_area", "Endurance"),
             ride_title=selected.get("title", "Selected Workout"),
-            athlete_weight_kg=70.0,
+            athlete_weight_kg=get_athlete_weight_kg(),
             temp_f=74,
             humidity_pct=50,
             is_outdoor=False,
@@ -832,7 +832,7 @@ def replace_with_custom_ride(req: ReplaceCustomRideRequest):
         ftp=ftp,
         intensity_type=intensity,
         ride_title=title,
-        athlete_weight_kg=70.0,
+        athlete_weight_kg=get_athlete_weight_kg(),
         temp_f=int(req.temp_f or 74),
         humidity_pct=int(req.humidity_pct or 50),
         is_outdoor=req.is_outdoor,
@@ -938,7 +938,7 @@ def get_custom_fueling_plan(req: FuelingPlanRequest):
         ftp=ftp,
         intensity_type=req.intensity_type or "Endurance",
         ride_title=req.ride_title or "Selected Ride",
-        athlete_weight_kg=70.0,
+        athlete_weight_kg=get_athlete_weight_kg(),
         temp_f=int(req.temp_f or 74),
         humidity_pct=int(req.humidity_pct or 50),
         is_outdoor=req.is_outdoor if req.is_outdoor is not None else True,
@@ -1189,7 +1189,7 @@ def generate_outdoor_recommendation(req: OutdoorRecommendRequest):
         ftp=ftp,
         intensity_type=primary_ride.get("target_zone") or primary_ride.get("zone") or "Zone 2 Aerobic Base",
         ride_title=primary_ride.get("name", "Recommended Outdoor Route"),
-        athlete_weight_kg=70.0,
+        athlete_weight_kg=get_athlete_weight_kg(),
         temp_f=78,
         humidity_pct=60,
         is_outdoor=True,
@@ -1239,7 +1239,7 @@ def select_outdoor_option(req: OutdoorSelectRequest):
             ftp=ftp,
             intensity_type=ride_dict.get("target_zone") or ride_dict.get("zone") or "Zone 2 Aerobic Base",
             ride_title=ride_dict.get("name", "Selected Outdoor Route"),
-            athlete_weight_kg=70.0,
+            athlete_weight_kg=get_athlete_weight_kg(),
             temp_f=78,
             humidity_pct=60,
             is_outdoor=True,
@@ -1624,6 +1624,8 @@ def _normalize_ai_intervals(raw_intervals: Any) -> List[Dict[str, Any]]:
 def generate_ai_library_workout(req: ArchiveGenerateAiRequest):
     """Generates a structured cycling workout from a natural-language prompt for the Workout Customizer."""
     uid = get_current_user_id()
+    if uid == "usr_guest":
+        raise HTTPException(status_code=401, detail="Sign in required to generate AI workouts.")
     prompt_text = (req.prompt or "").strip()
     if not prompt_text:
         raise HTTPException(status_code=400, detail="Please enter a workout prompt.")
@@ -1753,6 +1755,8 @@ def generate_ai_library_workout(req: ArchiveGenerateAiRequest):
 def generate_ai_workout_notes(req: ArchiveGenerateNotesRequest):
     """Generates fresh, accurate coaching notes & description based on the current modified intervals."""
     uid = get_current_user_id()
+    if uid == "usr_guest":
+        raise HTTPException(status_code=401, detail="Sign in required to generate workout notes.")
     ftp = int(get_setting("athlete_ftp", 250, user_id=uid))
     from app.services.workout_archive_service import adjust_workout_structure
     from app.services.coach_chat_service import get_gemini_api_key

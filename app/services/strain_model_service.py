@@ -146,9 +146,9 @@ def calculate_intervals_strain(
     into Low (Aerobic), High (Glycolytic / W' depletion), and Peak (Neuromuscular) Strain.
     """
     sig = get_athlete_fitness_signature(ftp)
-    cp = float(ftp or sig["tp"])
-    w_prime = float((w_prime_kj or sig["w_prime_kj"]) * 1000.0)
-    p_max = float(peak_power_watts or sig["peak_power_watts"])
+    cp = max(50.0, float(ftp or sig["tp"] or 250.0))
+    w_prime = max(1000.0, float((w_prime_kj or sig["w_prime_kj"] or 20.0) * 1000.0))
+    p_max = max(cp * 1.5, float(peak_power_watts or sig["peak_power_watts"] or 1050.0))
 
     w_bal = w_prime
     min_w_bal = w_prime

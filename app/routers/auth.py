@@ -26,9 +26,8 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 def get_app_base_url(request: Request) -> str:
     """
     Returns the public base URL of the application.
-    Prioritizes explicit APP_BASE_URL, otherwise derives the exact hostname
-    from incoming request headers (Host or X-Forwarded-Host) so it always matches
-    the domain currently visited in the athlete's browser.
+    Prioritizes explicit APP_BASE_URL or platform public domain env vars,
+    otherwise validates Host / X-Forwarded-Host headers against a strict hostname pattern.
     """
     if os.environ.get("APP_BASE_URL"):
         override = os.environ["APP_BASE_URL"].rstrip("/")
@@ -36,17 +35,28 @@ def get_app_base_url(request: Request) -> str:
             override = f"https://{override}"
         return override
 
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
-    if not host:
-        host = str(request.base_url.netloc)
+    import re
+    raw_host = request.headers.get("x-forwarded-host") or request.headers.get("host") or ""
+    host = raw_host.split(",")[0].strip() if raw_host else ""
+    if not host or not re.fullmatch(r"[A-Za-z0-9.-]+(?::\d{1,5})?", host):
+        host = str(request.base_url.netloc or "localhost:8000")
 
     # In production/cloud environments (non-localhost), enforce https and strip internal container ports
     if "localhost" not in host and "127.0.0.1" not in host and "testserver" not in host:
+        platform_host = (
+            os.environ.get("RAILWAY_PUBLIC_DOMAIN")
+            or os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+            or ""
+        ).strip().rstrip("/")
+        if platform_host and re.fullmatch(r"[A-Za-z0-9.-]+(?::\d{1,5})?", platform_host):
+            return f"https://{platform_host.split(':')[0]}"
         if ":" in host:
             host = host.split(":")[0]
         return f"https://{host}"
 
-    proto = request.headers.get("x-forwarded-proto") or request.url.scheme or "http"
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    if proto not in ("http", "https"):
+        proto = "http"
     return f"{proto}://{host}"
 
 def is_production_req(request: Request) -> bool:
@@ -533,13 +543,17 @@ def whoop_callback(
     return {"error": res.get("error", "Failed to authenticate with Whoop")}
 
 @router.post("/sync/strava")
-def sync_strava():
+def sync_strava(full: bool = False):
     uid = get_current_user_id()
     if uid == GUEST_USER_ID:
         return {"success": False, "error": "Authentication required. Please sign in to sync Strava.", "count": 0}
     tokens = get_setting("strava_tokens", {}, user_id=uid)
     if not tokens or not tokens.get("access_token"):
         return {"success": False, "error": "Strava is not connected for this account. Please connect in Settings.", "count": 0}
+
+    if full:
+        res = trigger_strava_full_backfill_async(user_id=uid, force_full=True)
+        return {"success": True, **res}
         
     try:
         acts = fetch_recent_strava_activities(20, user_id=uid)

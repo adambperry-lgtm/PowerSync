@@ -9,7 +9,9 @@ from app.database import (
     get_all_target_plans as db_get_all_target_plans,
     delete_target_plan as db_delete_target_plan,
     clear_active_target_plans as db_clear_active_target_plans,
-    get_setting
+    get_setting,
+    get_current_user_id,
+    GUEST_USER_ID,
 )
 from app.services.plan_service import (
     parse_plan_description,
@@ -66,6 +68,8 @@ def get_active_plan():
 @router.post("")
 def save_plan(req: TargetPlanRequest):
     """Saves or updates an upcoming target plan and activates schedule adaptation."""
+    if get_current_user_id() == GUEST_USER_ID:
+        raise HTTPException(status_code=401, detail="Sign in required to save target plans.")
     plan_dict = req.dict()
     # Calculate estimated duration and TSS if missing
     dist = float(plan_dict.get("distance_miles") or 0.0)
@@ -110,6 +114,8 @@ def get_strava_candidates():
 @router.post("/upload-gpx")
 def upload_gpx(payload: UploadGpxPayload):
     """Parses an uploaded .gpx route file and extracts distance, elevation, and SVG path."""
+    if get_current_user_id() == GUEST_USER_ID:
+        raise HTTPException(status_code=401, detail="Sign in required to upload GPX routes.")
     parsed = parse_gpx_content(payload.gpx_content, filename=payload.filename or "Uploaded Route")
     if not parsed.get("success"):
         raise HTTPException(status_code=400, detail=parsed.get("error", "Failed to parse GPX"))
@@ -118,6 +124,8 @@ def upload_gpx(payload: UploadGpxPayload):
 @router.post("/clear")
 def clear_active_plan(req: Optional[ClearPlanRequest] = None):
     """Deactivates active target plans and resets dashboard to restorative recovery progression."""
+    if get_current_user_id() == GUEST_USER_ID:
+        raise HTTPException(status_code=401, detail="Sign in required to modify target plans.")
     from app.services.plan_service import execute_clear_plan
     res = execute_clear_plan()
     return res
@@ -125,6 +133,8 @@ def clear_active_plan(req: Optional[ClearPlanRequest] = None):
 @router.delete("/{plan_id}")
 def delete_plan(plan_id: str):
     """Deletes a target plan by ID."""
+    if get_current_user_id() == GUEST_USER_ID:
+        raise HTTPException(status_code=401, detail="Sign in required to delete target plans.")
     deleted = db_delete_target_plan(plan_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Target plan not found.")

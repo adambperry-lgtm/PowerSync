@@ -6,7 +6,9 @@ from typing import Optional, List, Dict, Any
 
 from app.database import (
     get_setting, set_setting, get_current_user_id, get_athlete_date, GUEST_USER_ID,
+    get_athlete_timezone_name, get_athlete_weight_kg,
     set_current_user_context, reset_current_user_context,
+    set_current_timezone_context, reset_current_timezone_context,
     get_coach_chat_messages, clear_coach_chat_messages,
     get_coach_conversation_memory, clear_coach_conversation_memory,
     mark_coach_chat_action_applied, get_upcoming_scheduled_workouts
@@ -33,6 +35,8 @@ def chat_with_coach_endpoint(payload: ChatMessagePayload):
     Interactive chat with PowerSync AI Coach:
     Injects full athlete telemetry into Google Gemini Interactions API or the sports-science engine.
     """
+    if get_current_user_id() == GUEST_USER_ID:
+        raise HTTPException(status_code=401, detail="Sign in required to chat with AI Coach.")
     if not payload.message or not payload.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
         
@@ -51,10 +55,13 @@ def stream_chat_with_coach_endpoint(payload: ChatMessagePayload):
     Streams ``status``, ``tool``, ``delta``, and ``done`` events using the
     official ``google-genai`` Interactions API with per-user context isolation.
     """
+    uid = get_current_user_id()
+    if uid == GUEST_USER_ID:
+        raise HTTPException(status_code=401, detail="Sign in required to chat with AI Coach.")
     if not payload.message or not payload.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
 
-    uid = get_current_user_id()
+    tz_name = get_athlete_timezone_name(uid)
     msg_clean = payload.message.strip()
     history = payload.history or []
 
@@ -62,6 +69,7 @@ def stream_chat_with_coach_endpoint(payload: ChatMessagePayload):
         gen = stream_coach_chat(msg_clean, history)
         while True:
             token = set_current_user_context(uid)
+            tz_token = set_current_timezone_context(tz_name)
             try:
                 event_name, data = next(gen)
             except StopIteration:
@@ -71,6 +79,7 @@ def stream_chat_with_coach_endpoint(payload: ChatMessagePayload):
                 yield f"event: error\ndata: {json.dumps({'detail': str(e)})}\n\n"
                 break
             finally:
+                reset_current_timezone_context(tz_token)
                 reset_current_user_context(token)
             yield f"event: {event_name}\ndata: {json.dumps(data, default=str)}\n\n"
 
@@ -133,6 +142,8 @@ def clear_chat_history_endpoint(clear_memory: bool = False):
     unless clear_memory=true is passed.
     """
     uid = get_current_user_id()
+    if uid == GUEST_USER_ID:
+        raise HTTPException(status_code=401, detail="Sign in required.")
     if clear_memory:
         deleted = clear_coach_chat_messages(user_id=uid)
         clear_coach_conversation_memory(user_id=uid)
@@ -159,6 +170,8 @@ def clear_chat_history_endpoint(clear_memory: bool = False):
 def clear_chat_memory_endpoint():
     """Clears distilled long-term conversation memory for the current user."""
     uid = get_current_user_id()
+    if uid == GUEST_USER_ID:
+        raise HTTPException(status_code=401, detail="Sign in required.")
     clear_coach_conversation_memory(user_id=uid)
     return {"success": True, "message": "Long-term coach memory cleared."}
 
@@ -268,6 +281,8 @@ def apply_chat_action_endpoint(payload: ApplyChatActionPayload):
     """
     Applies a workout or target plan proposed in coach chat directly to the dashboard.
     """
+    if get_current_user_id() == GUEST_USER_ID:
+        raise HTTPException(status_code=401, detail="Sign in required to apply coach actions.")
     try:
         action_type = payload.action_type
         data = payload.action_data or {}
@@ -360,7 +375,7 @@ def apply_chat_action_endpoint(payload: ApplyChatActionPayload):
                 ftp=ftp,
                 intensity_type=focus,
                 ride_title=title,
-                athlete_weight_kg=70.0,
+                athlete_weight_kg=get_athlete_weight_kg(user_id=uid),
                 temp_f=74,
                 humidity_pct=50,
                 is_outdoor=bool(data.get("distance_miles")),

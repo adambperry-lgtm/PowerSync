@@ -188,9 +188,15 @@ class TestGeminiInteractionsStack(unittest.TestCase):
             yield ("delta", {"text": "Steady Zone 2 spin."})
             yield ("done", {"success": True, "reply": "Steady Zone 2 spin.", "provider": "gemini", "model": "gemini-4-hydrogen"})
 
+        from app.database import create_session, DEFAULT_USER_ID
+        token = create_session(DEFAULT_USER_ID)
         client = TestClient(app)
         with patch("app.routers.chat.stream_coach_chat", side_effect=fake_stream_events):
-            resp = client.post("/api/chat/stream", json={"message": "What today?"})
+            resp = client.post(
+                "/api/chat/stream",
+                json={"message": "What today?"},
+                headers={"Authorization": f"Bearer {token}"},
+            )
 
         self.assertEqual(resp.status_code, 200)
         self.assertIn("text/event-stream", resp.headers.get("content-type", ""))

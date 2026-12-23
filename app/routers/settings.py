@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional, Dict, Any
 from app.database import (
     get_setting, set_setting, get_all_settings,
@@ -30,10 +30,10 @@ router = APIRouter(
 
 class SettingsUpdate(BaseModel):
     athlete_timezone: Optional[str] = None
-    athlete_ftp: Optional[int] = None
-    athlete_max_hr: Optional[int] = None
-    athlete_w_prime_kj: Optional[float] = None
-    athlete_peak_power_watts: Optional[int] = None
+    athlete_ftp: Optional[int] = Field(default=None, ge=50, le=700)
+    athlete_max_hr: Optional[int] = Field(default=None, ge=100, le=240)
+    athlete_w_prime_kj: Optional[float] = Field(default=None, ge=5.0, le=60.0)
+    athlete_peak_power_watts: Optional[int] = Field(default=None, ge=150, le=3000)
     athlete_weight_lbs: Optional[float] = None
     athlete_weight_kg: Optional[float] = None
     demo_mode: Optional[bool] = None

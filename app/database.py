@@ -712,7 +712,13 @@ def migrate_strava_activities_to_local_time():
     conn = get_db_connection()
     c = conn.cursor()
     try:
-        c.execute("SELECT user_id, id, name, sport_type, start_date, raw_json FROM strava_activities")
+        c.execute(
+            """
+            SELECT user_id, id, name, sport_type, start_date, raw_json
+            FROM strava_activities
+            WHERE start_date LIKE '%Z' OR start_date LIKE '%+%'
+            """
+        )
         rows = c.fetchall()
         for r in rows:
             uid = r["user_id"]

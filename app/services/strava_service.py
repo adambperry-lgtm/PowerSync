@@ -4,7 +4,17 @@ import threading
 import requests
 import datetime
 from typing import Dict, Any, List, Optional
-from app.database import get_setting, set_setting, get_db_connection, get_current_user_id, get_athlete_date, resolve_strava_local_start
+from app.database import (
+    get_setting, set_setting, get_db_connection, get_current_user_id,
+    get_athlete_date, get_athlete_timezone_name,
+    set_current_user_context, reset_current_user_context,
+    set_current_timezone_context, reset_current_timezone_context,
+    resolve_strava_local_start,
+)
+
+_STRAVA_BACKFILL_LOCK = threading.Lock()
+_ACTIVE_ACTIVITY_BACKFILL_USERS = set()
+_ACTIVE_STREAM_BACKFILL_USERS = set()
 
 STRAVA_AUTH_URL = "https://www.strava.com/oauth/authorize"
 STRAVA_TOKEN_URL = "https://www.strava.com/oauth/token"
@@ -351,15 +361,25 @@ def sync_all_strava_activities(
 def trigger_strava_full_backfill_async(user_id: Optional[str] = None, force_full: bool = False) -> Dict[str, Any]:
     """Starts paginated all-time Strava backfill in a background daemon thread if not already running."""
     uid = user_id or get_current_user_id()
-    cur_status = get_strava_sync_status(user_id=uid)
-    if cur_status.get("in_progress"):
-        return {"started": False, "already_running": True, **cur_status}
+    tz_name = get_athlete_timezone_name(uid)
+    with _STRAVA_BACKFILL_LOCK:
+        cur_status = get_strava_sync_status(user_id=uid)
+        if cur_status.get("in_progress") or uid in _ACTIVE_ACTIVITY_BACKFILL_USERS:
+            return {"started": False, "already_running": True, **cur_status}
+        _ACTIVE_ACTIVITY_BACKFILL_USERS.add(uid)
 
-    t = threading.Thread(
-        target=sync_all_strava_activities,
-        kwargs={"user_id": uid, "force_full": force_full},
-        daemon=True
-    )
+    def _worker():
+        u_tok = set_current_user_context(uid)
+        t_tok = set_current_timezone_context(tz_name)
+        try:
+            sync_all_strava_activities(user_id=uid, force_full=force_full)
+        finally:
+            reset_current_timezone_context(t_tok)
+            reset_current_user_context(u_tok)
+            with _STRAVA_BACKFILL_LOCK:
+                _ACTIVE_ACTIVITY_BACKFILL_USERS.discard(uid)
+
+    t = threading.Thread(target=_worker, daemon=True)
     t.start()
     return {"started": True, "already_running": False, **cur_status}
 
@@ -1238,21 +1258,31 @@ def sync_missing_power_streams(user_id: Optional[str] = None, max_per_run: int =
 def trigger_power_stream_backfill_async(user_id: Optional[str] = None, max_per_run: int = 40) -> Dict[str, Any]:
     """Starts rate-limit-safe background 1-Hz power stream backfill if eligible rides remain."""
     uid = user_id or get_current_user_id()
-    cur = get_strava_stream_backfill_status(uid)
-    if cur.get("in_progress"):
-        return {"started": False, "already_running": True, **cur}
-    if cur.get("remaining_count", 0) <= 0:
-        return {"started": False, "already_complete": True, **cur}
-    if not cur.get("strava_connected"):
-        return {"started": False, "reason": "Strava not connected", **cur}
-    if cur.get("cooldown_remaining_sec", 0) > 0:
-        return {"started": False, "reason": "Rate-limit cooldown active", **cur}
+    tz_name = get_athlete_timezone_name(uid)
+    with _STRAVA_BACKFILL_LOCK:
+        cur = get_strava_stream_backfill_status(uid)
+        if cur.get("in_progress") or uid in _ACTIVE_STREAM_BACKFILL_USERS:
+            return {"started": False, "already_running": True, **cur}
+        if cur.get("remaining_count", 0) <= 0:
+            return {"started": False, "already_complete": True, **cur}
+        if not cur.get("strava_connected"):
+            return {"started": False, "reason": "Strava not connected", **cur}
+        if cur.get("cooldown_remaining_sec", 0) > 0:
+            return {"started": False, "reason": "Rate-limit cooldown active", **cur}
+        _ACTIVE_STREAM_BACKFILL_USERS.add(uid)
 
-    t = threading.Thread(
-        target=sync_missing_power_streams,
-        kwargs={"user_id": uid, "max_per_run": max_per_run},
-        daemon=True,
-    )
+    def _worker():
+        u_tok = set_current_user_context(uid)
+        t_tok = set_current_timezone_context(tz_name)
+        try:
+            sync_missing_power_streams(user_id=uid, max_per_run=max_per_run)
+        finally:
+            reset_current_timezone_context(t_tok)
+            reset_current_user_context(u_tok)
+            with _STRAVA_BACKFILL_LOCK:
+                _ACTIVE_STREAM_BACKFILL_USERS.discard(uid)
+
+    t = threading.Thread(target=_worker, daemon=True)
     t.start()
     return {"started": True, "already_running": False, **cur, "in_progress": True}
 

@@ -38,6 +38,12 @@ def parse_gpx_content(gpx_str: str, filename: str = "Uploaded Route") -> Dict[st
     """
     if not gpx_str:
         return {"success": False, "error": "Empty GPX content."}
+    if isinstance(gpx_str, (bytes, bytearray)):
+        gpx_str = gpx_str.decode("utf-8", errors="replace")
+    if len(gpx_str) > 5_000_000:
+        return {"success": False, "error": "GPX file exceeds the 5 MB limit."}
+    if re.search(r"<!(?:DOCTYPE|ENTITY)\b", gpx_str, re.IGNORECASE):
+        return {"success": False, "error": "Unsupported XML declaration in GPX file."}
     
     try:
         # Strip XML namespaces for easier traversal

@@ -225,6 +225,83 @@ class TestSecurityAndStabilityHardening(unittest.TestCase):
         self.assertIn("idx_workouts_user_date_status", indexes)
         self.assertIn("idx_target_plans_user_active_date", indexes)
 
+    def test_10_guest_blocked_from_chat_plans_and_ai_generation(self):
+        """Unauthenticated usr_guest must receive 401 on AI chat, plan mutations, and archive AI generation."""
+        from fastapi.testclient import TestClient
+
+        client = TestClient(app)
+
+        self.assertEqual(client.post("/api/chat", json={"message": "Hi"}).status_code, 401)
+        self.assertEqual(client.post("/api/chat/stream", json={"message": "Hi"}).status_code, 401)
+        self.assertEqual(client.delete("/api/chat/history").status_code, 401)
+        self.assertEqual(
+            client.post("/api/plans", json={"title": "Test Ride", "target_date": "2026-12-25"}).status_code,
+            401,
+        )
+        self.assertEqual(client.post("/api/plans/clear").status_code, 401)
+        self.assertEqual(
+            client.post("/api/workouts/archive/generate-ai", json={"prompt": "45m sweet spot"}).status_code,
+            401,
+        )
+
+    def test_11_settings_bounds_and_zero_ftp_protection(self):
+        """POST /api/settings must reject zero/invalid physiological values, and services must clamp FTP/CP."""
+        from app.services.fueling_service import generate_fueling_plan
+        from app.services.strain_model_service import calculate_intervals_strain
+
+        token = create_session(DEFAULT_USER_ID)
+        client = ASGIClient(app)
+        headers = {"Authorization": f"Bearer {token}"}
+
+        self.assertEqual(client.post("/api/settings", json={"athlete_ftp": 0}, headers=headers).status_code, 422)
+        self.assertEqual(client.post("/api/settings", json={"athlete_w_prime_kj": 0}, headers=headers).status_code, 422)
+        self.assertEqual(client.post("/api/settings", json={"athlete_max_hr": 50}, headers=headers).status_code, 422)
+
+        # Direct service calls with invalid 0 inputs must not ZeroDivisionError
+        fuel = generate_fueling_plan(duration_min=60, avg_power_watts=180, ftp=0)
+        self.assertIn("target_rates", fuel)
+        strain = calculate_intervals_strain(
+            [{"type": "SteadyState", "duration_sec": 600, "power_pct": 85}],
+            ftp=0,
+            w_prime_kj=0,
+            peak_power_watts=0,
+        )
+        self.assertGreaterEqual(strain["total_xss"], 0)
+
+    def test_12_gpx_xxe_and_size_cap_and_apple_health_limit(self):
+        """GPX parser must reject DOCTYPE/ENTITY declarations and >5MB files; Apple Health must reject >10MB."""
+        from app.services.plan_service import parse_gpx_content
+
+        xxe_res = parse_gpx_content('<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe "bad">]><gpx></gpx>')
+        self.assertFalse(xxe_res["success"])
+        self.assertIn("XML declaration", xxe_res["error"])
+
+        big_res = parse_gpx_content("<gpx>" + "a" * (5 * 1024 * 1024 + 10) + "</gpx>")
+        self.assertFalse(big_res["success"])
+        self.assertIn("5 MB", big_res["error"])
+
+        client = ASGIClient(app)
+        r_big = client.post(
+            "/api/apple-health/ingest",
+            json={"data": {}},
+            headers={"Content-Length": str(11 * 1024 * 1024)},
+        )
+        self.assertEqual(r_big.status_code, 413)
+
+    def test_13_get_app_base_url_rejects_malformed_host(self):
+        """get_app_base_url must sanitize/reject injected Host headers."""
+        from types import SimpleNamespace
+        from app.routers.auth import get_app_base_url
+
+        req = SimpleNamespace(
+            headers={"host": "evil.com/path?x=1, another.com", "x-forwarded-proto": "https"},
+            base_url=SimpleNamespace(netloc="localhost:8000"),
+        )
+        with patch.dict(os.environ, {"APP_BASE_URL": "", "RAILWAY_PUBLIC_DOMAIN": "", "RENDER_EXTERNAL_HOSTNAME": ""}, clear=False):
+            url = get_app_base_url(req)
+        self.assertNotIn("evil.com", url)
+        self.assertTrue(url.endswith("://localhost:8000"))
+
 
 if __name__ == "__main__":
     unittest.main()

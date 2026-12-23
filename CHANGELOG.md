@@ -3,6 +3,24 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.3.5] - 2026-12-22
+### Changed
+- **CORS, Middleware Threadpool & Host Validation Hardening**:
+  - Replaced wildcard `allow_origins=["*"]` with an explicit `_build_cors_origins()` allowlist in [`app/main.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/main.py) (supporting `CORS_ORIGINS`, `APP_BASE_URL`, `RAILWAY_PUBLIC_DOMAIN`, `RENDER_EXTERNAL_HOSTNAME`, and localhost dev origins).
+  - Offloaded synchronous SQLite session lookups (`get_user_by_session`, `get_guest_user`) in [`user_session_middleware()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/main.py) via `run_in_threadpool` and removed the redundant module-level `init_db()` call.
+  - Hardened [`get_app_base_url()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/auth.py) to validate `Host` / `X-Forwarded-Host` headers against a strict hostname regex and prefer configured canonical origins in production.
+  - Optimized [`migrate_strava_activities_to_local_time()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/database.py) to scan only unmigrated UTC-offset rows (`WHERE start_date LIKE '%Z' OR start_date LIKE '%+%'`).
+
+### Fixed
+- **Guest Auth Guards, Input Bounds, Payload Limits & XXE Protection**:
+  - Blocked unauthenticated `usr_guest` access (`HTTP 401`) on AI chat (`/api/chat`, `/api/chat/stream`, `/api/chat/history`, `/api/chat/memory`, `/api/chat/apply-action`), target plan mutations (`/api/plans*`), and archive AI generation (`/api/workouts/archive/generate-ai`, `/api/workouts/archive/generate-notes`).
+  - Added Pydantic physiological bounds on [`SettingsUpdate`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/settings.py) (`athlete_ftp` 50–700, `athlete_max_hr` 100–240, `athlete_w_prime_kj` 5–60, `athlete_peak_power_watts` 150–3000) and defensive `ZeroDivisionError` clamping in [`fueling_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/fueling_service.py) and [`strain_model_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/strain_model_service.py).
+  - Added a 5 MB file limit and `<!DOCTYPE`/`<!ENTITY` XML declaration rejection in [`parse_gpx_content()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/plan_service.py), and a 10 MB `Content-Length` cap (`HTTP 413`) on [`POST /api/apple-health/ingest`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/apple_health.py).
+- **Personalization, Background Context & Frontend Error Recovery**:
+  - Replaced hardcoded `athlete_weight_kg=70.0` with [`get_athlete_weight_kg()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/database.py) across [`workouts.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py) and [`chat.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/chat.py).
+  - Bound athlete timezone context (`set_current_timezone_context`) inside SSE chat streaming ([`chat.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/chat.py)) and Strava background backfill threads, added per-user concurrency locks to prevent duplicate Strava activity/stream backfills in [`strava_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/strava_service.py), and wired `POST /api/auth/sync/strava?full=true` in [`auth.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/auth.py).
+  - Hardened `res.ok` checks, safe JSON parsing, and button-state recovery on Spiderweb stream sync, Archive Strava sync, Target Plan submit, Archive Save, and Zwift push in [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) (`?v=195`).
+
 ## [3.3.4] - 2026-12-22
 ### Fixed
 - **Authentication, OAuth CSRF & Multi-User Isolation Hardening**:

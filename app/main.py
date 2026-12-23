@@ -8,10 +8,11 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.gzip import GZipMiddleware
 
 from app.database import (
-    init_db, get_user_by_session, get_guest_user, get_default_athlete_user, get_user_by_id,
+    get_user_by_session, get_guest_user, get_default_athlete_user, get_user_by_id,
     set_current_user_context, reset_current_user_context,
     set_current_timezone_context, reset_current_timezone_context
 )
@@ -34,9 +35,31 @@ class _SSESafeGZipMiddleware(GZipMiddleware):
 
 app.add_middleware(_SSESafeGZipMiddleware, minimum_size=500)
 
+
+def _build_cors_origins():
+    origins = {
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "http://localhost:3000",
+    }
+    raw_cors = os.environ.get("CORS_ORIGINS", "")
+    for item in raw_cors.split(","):
+        cleaned = item.strip().rstrip("/")
+        if cleaned and cleaned != "*":
+            origins.add(cleaned)
+    app_base = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+    if app_base:
+        origins.add(app_base if app_base.startswith(("http://", "https://")) else f"https://{app_base}")
+    for env_host in (os.environ.get("RAILWAY_PUBLIC_DOMAIN", ""), os.environ.get("RENDER_EXTERNAL_HOSTNAME", "")):
+        host = env_host.strip().rstrip("/")
+        if host:
+            origins.add(host if host.startswith(("http://", "https://")) else f"https://{host}")
+    return sorted(origins)
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_build_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -87,12 +110,12 @@ async def user_session_middleware(request, call_next):
 
     user = None
     for tok in candidate_tokens:
-        user = get_user_by_session(tok)
+        user = await run_in_threadpool(get_user_by_session, tok)
         if user:
             break
 
     if not user:
-        user = get_guest_user()
+        user = await run_in_threadpool(get_guest_user)
 
     request.state.user = user
     ctx_token = set_current_user_context(user["id"])
@@ -108,9 +131,6 @@ async def user_session_middleware(request, call_next):
         reset_current_user_context(ctx_token)
 
     return response
-
-# Initialize DB tables
-init_db()
 
 @app.on_event("startup")
 def startup_gemini_status():
@@ -154,8 +174,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.3.4",
-        "release_name": "Pre-Production Security, Crash & Concurrency Hardening",
+        "version": "3.3.5",
+        "release_name": "Full Audit Hardening: CORS, Guest Guards, Input Bounds & Resilient Sync",
         "build_date": "2026-12-22",
         "services": {
             "whoop": "v2 REST API",
@@ -167,6 +187,16 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.3.5",
+                "date": "2026-12-22",
+                "title": "Full Audit Hardening: CORS, Guest Guards, Input Bounds & Resilient Sync",
+                "items": [
+                    "CORS, Middleware & Host Security: Replaced wildcard CORS with an explicit origin allowlist, offloaded SQLite session lookups in user_session_middleware via run_in_threadpool, hardened Host/X-Forwarded-Host validation in get_app_base_url(), and optimized Strava local-time migration to scan only unmigrated rows.",
+                    "Guest Guards, Bounds & Payload Protection: Blocked unauthenticated usr_guest (HTTP 401) on AI chat, target plan mutations, and archive AI generation; enforced Pydantic physiological bounds on FTP/HR/W'/Peak Power with zero-division clamping; added 5 MB & XXE DOCTYPE/ENTITY rejection for GPX uploads and a 10 MB cap (HTTP 413) on Apple Health ingest.",
+                    "Personalization, Backfill Locks & UI Error Handling: Replaced hardcoded 70 kg athlete weights with stored athlete weight in fueling plans, bound timezone context inside SSE chat streams and Strava backfill threads with per-user concurrency locks, wired ?full=true Strava route backfill, and hardened res.ok error recovery across app.js (?v=195)."
+                ]
+            },
             {
                 "version": "v3.3.4",
                 "date": "2026-12-22",

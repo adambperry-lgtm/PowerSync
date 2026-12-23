@@ -24,6 +24,7 @@ def generate_fueling_plan(
     - Outdoor ambient weather (temperature, humidity, heat index)
     - Whoop physiological recovery score & acute/chronic trailing training stress
     """
+    ftp = max(50, int(ftp or 250))
     if athlete_weight_kg is None or athlete_weight_kg <= 0:
         athlete_weight_kg = get_athlete_weight_kg()
     dur_min = max(20, int(duration_min))
