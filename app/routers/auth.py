@@ -13,9 +13,9 @@ from app.services.strava_service import (
 from app.services.whoop_service import get_whoop_auth_url, exchange_whoop_code, fetch_latest_whoop_metrics
 from app.database import (
     set_setting, get_setting, get_db_connection, get_current_user_id,
-    create_or_get_google_user, create_or_get_email_user, create_or_get_dev_user, get_user_by_id,
+    create_or_get_google_user, create_or_get_email_user, create_or_get_dev_user, get_user_by_id, get_user_by_email,
     create_session, get_user_by_session, delete_session,
-    save_oauth_state, verify_and_consume_oauth_state, get_default_or_guest_user,
+    save_oauth_state, verify_and_consume_oauth_state, consume_oauth_state_record, get_default_or_guest_user,
     get_guest_user, get_default_athlete_user,
     get_primary_owner_email, set_primary_owner_email,
     DEFAULT_USER_ID, GUEST_USER_ID
@@ -126,7 +126,7 @@ def google_login(request: Request):
     
     # Save state with current user context if logged in, or None if starting fresh
     current_uid = get_current_user_id()
-    save_oauth_state(state, current_uid if current_uid != DEFAULT_USER_ID else None, "google")
+    save_oauth_state(state, current_uid if current_uid not in (DEFAULT_USER_ID, GUEST_USER_ID) else None, "google")
 
     google_auth_url = (
         f"https://accounts.google.com/o/oauth2/v2/auth?"
@@ -158,8 +158,10 @@ def google_callback(
     if not client_id or not client_secret:
         return RedirectResponse("/?auth_error=Google%20OAuth%20client%20credentials%20are%20missing%20on%20the%20server.", status_code=302)
 
-    # Verify and consume state
-    verify_and_consume_oauth_state(state, "google")
+    # Strictly verify and consume CSRF OAuth state
+    state_valid, _ = consume_oauth_state_record(state or "", "google")
+    if not state_valid:
+        return RedirectResponse("/?auth_error=Invalid%20or%20expired%20OAuth%20state.%20Please%20try%20signing%20in%20again.", status_code=302)
 
     base_url = get_app_base_url(request)
     redirect_uri = f"{base_url}/api/auth/google/callback"
@@ -197,7 +199,7 @@ def google_callback(
         user = create_or_get_google_user(email=email, name=name, picture=picture, google_id=google_id)
         session_token = create_session(user["id"], days_valid=30)
 
-        response = RedirectResponse(f"/?login_success=1&session_token={session_token}", status_code=302)
+        response = RedirectResponse(f"/?login_success=1#session_token={session_token}", status_code=302)
         response.set_cookie(
             key="powersync_session",
             value=session_token,
@@ -264,12 +266,12 @@ def primary_login(request: Request):
     if locked_owner and current_uid != DEFAULT_USER_ID:
         raise HTTPException(
             status_code=403,
-            detail="Primary athlete account is locked to the owner email. Please enter your email to sign in."
+            detail="Primary athlete account is locked to the owner email. Please sign in with Google."
         )
     if is_production_req(request) and current_uid == GUEST_USER_ID:
         raise HTTPException(
             status_code=403,
-            detail="Please sign in with your email or Google account to access your athlete profile."
+            detail="Please sign in with your Google account to access your athlete profile."
         )
 
     user = get_default_athlete_user()
@@ -296,20 +298,45 @@ def primary_login(request: Request):
 @router.post("/dev-login")
 def email_login(request: Request, payload: EmailLoginPayload):
     """
-    Direct Email Login: allows any athlete to sign in with their email address.
-    Completely isolated data without requiring Google Cloud Console or third-party OAuth setup.
-    If claim_primary is True, links the email to the primary owner profile (preserving intervals.icu credentials).
+    Direct Email Login: allows isolated athlete sign-in in non-protected profiles.
+    In production, Google-linked accounts and the locked primary owner account strictly
+    require Google OAuth Sign-In, and unauthenticated primary-account claims are blocked.
     """
     clean_email = payload.email.strip().lower()
     if not clean_email or "@" not in clean_email or "." not in clean_email:
         raise HTTPException(status_code=400, detail="Please enter a valid email address.")
-        
+
+    safe_picture = payload.picture.strip() if (payload.picture and payload.picture.strip().startswith(("https://", "http://"))) else None
+    in_prod = is_production_req(request)
+    current_uid = get_current_user_id()
+    effective_claim_primary = bool(payload.claim_primary)
+
+    if in_prod:
+        if effective_claim_primary and current_uid != DEFAULT_USER_ID:
+            raise HTTPException(
+                status_code=403,
+                detail="Claiming the primary owner profile in production requires Google Sign-In."
+            )
+        locked_owner = get_primary_owner_email()
+        existing_user = get_user_by_email(clean_email)
+        default_user = get_user_by_id(DEFAULT_USER_ID)
+        is_protected_owner = bool(
+            (locked_owner and clean_email == locked_owner)
+            or (default_user and str(default_user.get("email") or "").strip().lower() == clean_email)
+        )
+        is_google_linked = bool(existing_user and existing_user.get("google_id"))
+        if (is_protected_owner or is_google_linked) and current_uid != (existing_user or {}).get("id"):
+            raise HTTPException(
+                status_code=403,
+                detail="This account is protected by Google Sign-In. Please continue with Google."
+            )
+
     name = payload.name or clean_email.split("@")[0].replace(".", " ").title()
     user = create_or_get_email_user(
         email=clean_email,
         name=name,
-        picture=payload.picture,
-        claim_primary=bool(payload.claim_primary)
+        picture=safe_picture,
+        claim_primary=effective_claim_primary
     )
     session_token = create_session(user["id"], days_valid=30)
 
@@ -325,7 +352,7 @@ def email_login(request: Request, payload: EmailLoginPayload):
         max_age=30 * 86400,
         httponly=True,
         samesite="lax",
-        secure=is_production_req(request),
+        secure=in_prod,
         path="/"
     )
     return res
@@ -395,6 +422,9 @@ def debug_headers(request: Request):
 @router.get("/strava/login")
 def strava_login(request: Request, client_id: Optional[str] = None, client_secret: Optional[str] = None):
     uid = get_current_user_id()
+    user = getattr(request.state, "user", None)
+    if not user or user.get("is_guest", False) or uid == GUEST_USER_ID:
+        return RedirectResponse("/?auth_error=Please%20sign%20in%20before%20connecting%20Strava.", status_code=302)
     if client_id:
         set_setting("strava_client_id", str(client_id).strip(), user_id=uid)
     if client_secret:
@@ -417,8 +447,9 @@ def strava_callback(request: Request, background_tasks: BackgroundTasks, code: O
     if not code:
         return {"error": "No authorization code received from Strava"}
 
-    uid = verify_and_consume_oauth_state(state, "strava") if state else None
-    uid = uid or get_current_user_id()
+    state_valid, uid = consume_oauth_state_record(state or "", "strava")
+    if not state_valid or not uid or uid == GUEST_USER_ID:
+        return RedirectResponse("/?auth_error=Invalid%20or%20expired%20Strava%20OAuth%20state.%20Please%20reconnect%20from%20Settings.", status_code=302)
 
     res = exchange_strava_code(code, user_id=uid)
     if res.get("success"):
@@ -428,7 +459,7 @@ def strava_callback(request: Request, background_tasks: BackgroundTasks, code: O
         except Exception as e:
             print(f"[PowerSync] Note: Background Strava pre-fetch error: {e}")
         session_token = create_session(uid, days_valid=30)
-        response = RedirectResponse(f"/?strava_connected=1&session_token={session_token}", status_code=302)
+        response = RedirectResponse(f"/?strava_connected=1#session_token={session_token}", status_code=302)
         response.set_cookie(
             key="powersync_session",
             value=session_token,
@@ -444,6 +475,9 @@ def strava_callback(request: Request, background_tasks: BackgroundTasks, code: O
 @router.get("/whoop/login")
 def whoop_login(request: Request, client_id: Optional[str] = None, client_secret: Optional[str] = None):
     uid = get_current_user_id()
+    user = getattr(request.state, "user", None)
+    if not user or user.get("is_guest", False) or uid == GUEST_USER_ID:
+        return RedirectResponse("/?auth_error=Please%20sign%20in%20before%20connecting%20Whoop.", status_code=302)
     if client_id:
         set_setting("whoop_client_id", str(client_id).strip(), user_id=uid)
     if client_secret:
@@ -472,8 +506,9 @@ def whoop_callback(
     if not code:
         return {"error": "No authorization code received from Whoop"}
 
-    uid = verify_and_consume_oauth_state(state, "whoop") if state else None
-    uid = uid or get_current_user_id()
+    state_valid, uid = consume_oauth_state_record(state or "", "whoop")
+    if not state_valid or not uid or uid == GUEST_USER_ID:
+        return RedirectResponse("/?auth_error=Invalid%20or%20expired%20Whoop%20OAuth%20state.%20Please%20reconnect%20from%20Settings.", status_code=302)
 
     base_url = get_app_base_url(request)
     redirect_uri = f"{base_url}/api/auth/whoop/callback"
@@ -484,7 +519,7 @@ def whoop_callback(
         except Exception as e:
             print(f"[PowerSync] Note: Background Whoop pre-fetch error: {e}")
         session_token = create_session(uid, days_valid=30)
-        response = RedirectResponse(f"/?whoop_connected=1&session_token={session_token}", status_code=302)
+        response = RedirectResponse(f"/?whoop_connected=1#session_token={session_token}", status_code=302)
         response.set_cookie(
             key="powersync_session",
             value=session_token,

@@ -155,8 +155,7 @@ class TestWhoopAutoSyncAndPersistence(unittest.TestCase):
 
         c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND date = ?", (GUEST_USER_ID, today_iso))
         row_guest = c.fetchone()
-        self.assertIsNotNone(row_guest)
-        self.assertEqual(int(row_guest["recovery_score"]), 82)
+        self.assertIsNone(row_guest, "Whoop metrics for usr_default must never mirror into usr_guest")
         conn.close()
 
     def test_02_dashboard_returns_persisted_data_on_page_exit_and_reload(self):
@@ -197,18 +196,21 @@ class TestWhoopAutoSyncAndPersistence(unittest.TestCase):
         self.assertTrue(dash_auth["integrations"]["whoop"]["connected"])
 
     def test_03_oauth_callback_sets_persistent_session_cookie(self):
-        """Verify Whoop OAuth callback issues powersync_session cookie and session_token query param."""
+        """Verify Whoop OAuth callback verifies state, issues powersync_session cookie, and uses fragment session_token."""
+        from app.database import save_oauth_state
+        save_oauth_state("valid_whoop_state_123", DEFAULT_USER_ID, "whoop")
+
         with patch("app.routers.auth.exchange_whoop_code") as mock_ex, \
              patch("app.routers.auth.fetch_latest_whoop_metrics") as mock_fetch:
             mock_ex.return_value = {"success": True, "token_info": {"access_token": "tok_xyz"}}
             mock_fetch.return_value = {"success": True}
 
             client = ASGIClient(app)
-            resp = client.get("/api/auth/whoop/callback?code=mock_code_123")
+            resp = client.get("/api/auth/whoop/callback?code=mock_code_123&state=valid_whoop_state_123")
             self.assertEqual(resp.status_code, 302)
             loc = resp.headers.get("location", "")
             self.assertIn("whoop_connected=1", loc)
-            self.assertIn("session_token=", loc)
+            self.assertIn("#session_token=", loc)
             self.assertIn("powersync_session", client.cookies)
 
     def test_04_pending_score_and_no_yesterday_leak_onto_today(self):

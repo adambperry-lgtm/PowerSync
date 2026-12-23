@@ -12,9 +12,13 @@ ENV/
 
 # Databases and Local Data
 data/*.db
+data/*.db-*
 data/*.sqlite*
 data/*.sqlite3
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
 fitness.db
 aerosync.db
 

@@ -640,10 +640,10 @@ def select_workout_option(req: WorkoutSelectRequest):
         ftp = int(get_setting("athlete_ftp", 250))
         conn = get_db_connection()
         c = conn.cursor()
-        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (get_current_user_id(),))
+        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (get_current_user_id(),))
         whoop_row = c.fetchone()
         conn.close()
-        rec_score = int(whoop_row["recovery_score"]) if whoop_row else 50
+        rec_score = int(whoop_row["recovery_score"]) if (whoop_row and whoop_row["recovery_score"] is not None) else 50
         from app.services.whoop_service import get_trailing_whoop_stats
         whoop_trailing = get_trailing_whoop_stats(days=7)
         strava_trailing = get_strava_trailing_stats(days=7)
@@ -750,11 +750,11 @@ def replace_with_custom_ride(req: ReplaceCustomRideRequest):
     
     conn = get_db_connection()
     c = conn.cursor()
-    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (get_current_user_id(),))
+    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (get_current_user_id(),))
     whoop_row = c.fetchone()
     conn.close()
     
-    if whoop_row:
+    if whoop_row and whoop_row["recovery_score"] is not None:
         rec_score = int(whoop_row["recovery_score"])
     else:
         whoop = get_mock_whoop_data()
@@ -920,11 +920,11 @@ def get_custom_fueling_plan(req: FuelingPlanRequest):
     
     conn = get_db_connection()
     c = conn.cursor()
-    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (get_current_user_id(),))
+    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (get_current_user_id(),))
     whoop_row = c.fetchone()
     conn.close()
     
-    rec_score = int(whoop_row["recovery_score"]) if whoop_row else 50
+    rec_score = int(whoop_row["recovery_score"]) if (whoop_row and whoop_row["recovery_score"] is not None) else 50
     from app.services.whoop_service import get_trailing_whoop_stats
     whoop_trailing = get_trailing_whoop_stats(days=7)
     strava_trailing = get_strava_trailing_stats(days=7)
@@ -1033,16 +1033,26 @@ def generate_outdoor_recommendation(req: OutdoorRecommendRequest):
     if whoop_tokens:
         conn = get_db_connection()
         c = conn.cursor()
-        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (uid,))
         row = c.fetchone()
+        if not row:
+            c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+            row = c.fetchone()
+        ts_row = None
+        if row and str(row["date"] or "")[:10] != today_iso:
+            c.execute("SELECT day_strain FROM whoop_metrics WHERE user_id = ? AND date = ?", (uid, today_iso))
+            ts_row = c.fetchone()
         conn.close()
         if row:
             row_date = str(row["date"] or "")[:10]
-            today_strain = float(row["day_strain"] or 0.0) if (row_date == today_iso) else 0.0
+            if row_date == today_iso:
+                today_strain = float(row["day_strain"] or 0.0)
+            elif ts_row and ts_row["day_strain"] is not None:
+                today_strain = float(ts_row["day_strain"])
             whoop = {
-                "recovery_score": int(row["recovery_score"]),
-                "hrv_rmssd": float(row["hrv_rmssd"]),
-                "sleep_performance": int(row["sleep_performance"] or 85),
+                "recovery_score": int(row["recovery_score"]) if row["recovery_score"] is not None else 50,
+                "hrv_rmssd": float(row["hrv_rmssd"]) if row["hrv_rmssd"] is not None else 35.0,
+                "sleep_performance": int(row["sleep_performance"]) if row["sleep_performance"] is not None else 85,
                 "day_strain": today_strain
             }
         else:
@@ -1208,10 +1218,10 @@ def select_outdoor_option(req: OutdoorSelectRequest):
     ftp = int(get_setting("athlete_ftp", 250))
     conn = get_db_connection()
     c = conn.cursor()
-    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (get_current_user_id(),))
+    c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (get_current_user_id(),))
     whoop_row = c.fetchone()
     conn.close()
-    rec_score = int(whoop_row["recovery_score"]) if whoop_row else 50
+    rec_score = int(whoop_row["recovery_score"]) if (whoop_row and whoop_row["recovery_score"] is not None) else 50
     from app.services.whoop_service import get_trailing_whoop_stats
     whoop_trailing = get_trailing_whoop_stats(days=7)
     strava_trailing = get_strava_trailing_stats(days=7)

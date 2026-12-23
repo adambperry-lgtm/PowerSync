@@ -240,10 +240,20 @@ class TestRideHistoryTab(unittest.TestCase):
         self.assertEqual(resp_guest.status_code, 200)
         self.assertTrue(resp_guest.json()["is_guest"])
 
-        # Authenticated via x-user-id header
+        # Authenticated via real session Bearer token
+        from app.database import create_session, get_db_connection
+        conn = get_db_connection()
+        conn.execute(
+            "INSERT OR IGNORE INTO users (id, email, name, picture) VALUES (?, ?, ?, '')",
+            (self.test_uid, f"{self.test_uid}@powersync.test", "History Test Rider"),
+        )
+        conn.commit()
+        conn.close()
+        auth_headers = {"Authorization": f"Bearer {create_session(self.test_uid)}"}
+
         resp_auth = self.client.get(
             "/api/history/analytics?range=30d&env=all",
-            headers={"x-user-id": self.test_uid},
+            headers=auth_headers,
         )
         self.assertEqual(resp_auth.status_code, 200)
         data = resp_auth.json()
@@ -251,14 +261,14 @@ class TestRideHistoryTab(unittest.TestCase):
 
         resp_detail = self.client.get(
             "/api/history/ride/ride_out_1",
-            headers={"x-user-id": self.test_uid},
+            headers=auth_headers,
         )
         self.assertEqual(resp_detail.status_code, 200)
         self.assertEqual(resp_detail.json()["ride"]["name"], "Morning Marin Loop")
 
         resp_sync = self.client.get(
             "/api/history/analytics?range=30d&env=all&sync=true",
-            headers={"x-user-id": self.test_uid},
+            headers=auth_headers,
         )
         self.assertEqual(resp_sync.status_code, 200)
         self.assertIn("synced_incremental", resp_sync.json())
@@ -393,7 +403,16 @@ class TestRideHistoryTab(unittest.TestCase):
     def test_history_analytics_auto_sync_and_cooldown(self):
         """Ride History endpoint auto-syncs Strava & Whoop with cooldown and honors sync=true."""
         from unittest.mock import patch
-        from app.database import set_setting
+        from app.database import set_setting, create_session, get_db_connection
+
+        conn = get_db_connection()
+        conn.execute(
+            "INSERT OR IGNORE INTO users (id, email, name, picture) VALUES (?, ?, ?, '')",
+            (self.test_uid, f"{self.test_uid}@powersync.test", "History Test Rider"),
+        )
+        conn.commit()
+        conn.close()
+        auth_headers = {"Authorization": f"Bearer {create_session(self.test_uid)}"}
 
         set_setting("strava_tokens", {"access_token": "tok_strava_123"}, user_id=self.test_uid)
         set_setting("whoop_tokens", {"access_token": "tok_whoop_123"}, user_id=self.test_uid)
@@ -408,7 +427,7 @@ class TestRideHistoryTab(unittest.TestCase):
             # 1. First load without sync=true triggers auto-sync
             r1 = self.client.get(
                 "/api/history/analytics?range=30d&env=all",
-                headers={"x-user-id": self.test_uid},
+                headers=auth_headers,
             )
             self.assertEqual(r1.status_code, 200)
             self.assertTrue(r1.json()["synced_incremental"])
@@ -418,7 +437,7 @@ class TestRideHistoryTab(unittest.TestCase):
             # 2. Immediate second load (e.g., switching range pill) skips sync due to cooldown
             r2 = self.client.get(
                 "/api/history/analytics?range=7d&env=all",
-                headers={"x-user-id": self.test_uid},
+                headers=auth_headers,
             )
             self.assertEqual(r2.status_code, 200)
             self.assertFalse(r2.json()["synced_incremental"])
@@ -428,7 +447,7 @@ class TestRideHistoryTab(unittest.TestCase):
             # 3. Explicit sync=true bypasses cooldown
             r3 = self.client.get(
                 "/api/history/analytics?range=7d&env=all&sync=true",
-                headers={"x-user-id": self.test_uid},
+                headers=auth_headers,
             )
             self.assertEqual(r3.status_code, 200)
             self.assertTrue(r3.json()["synced_incremental"])

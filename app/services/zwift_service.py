@@ -390,8 +390,6 @@ def push_to_intervals_icu(athlete_id: str, api_key: str, workout_data: Dict[str,
         req_date = datetime.date.fromisoformat(target_date)
     except Exception:
         req_date = today
-
-    tomorrow_str = (req_date + datetime.timedelta(days=1)).isoformat()
     
     # Guarantee intervals are reconciled to match duration_minutes
     if "duration_minutes" in workout_data and workout_data["duration_minutes"]:
@@ -467,19 +465,6 @@ def push_to_intervals_icu(athlete_id: str, api_key: str, workout_data: Dict[str,
                     requests.delete(f"https://intervals.icu/api/v1/athlete/{athlete_id}/events/{extra_id}", auth=("API_KEY", api_key), timeout=5)
                 except Exception:
                     pass
-
-            # Clean up any lingering duplicate event from next day if created previously
-            try:
-                next_day_url = f"https://intervals.icu/api/v1/athlete/{athlete_id}/events?oldest={tomorrow_str}&newest={tomorrow_str}"
-                n_res = requests.get(next_day_url, auth=("API_KEY", api_key), timeout=5)
-                if n_res.status_code == 200:
-                    for ev in n_res.json():
-                        ev_name = ev.get("name", "")
-                        if ev_name.startswith("PowerSync:") or ev_name.startswith("AeroSync:"):
-                            dup_id = ev.get("id")
-                            requests.delete(f"https://intervals.icu/api/v1/athlete/{athlete_id}/events/{dup_id}", auth=("API_KEY", api_key), timeout=5)
-            except Exception as clean_err:
-                print("Notice: could not clean lingering next-day duplicate event:", clean_err)
 
             return {
                 "success": True,

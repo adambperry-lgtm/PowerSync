@@ -100,8 +100,6 @@ def _upsert_strava_activities(activities: List[Dict[str, Any]], uid: str) -> Lis
                     import zoneinfo
                     zoneinfo.ZoneInfo(tz_candidate)
                     set_setting("athlete_timezone", tz_candidate, user_id=uid)
-                    if uid == "usr_guest":
-                        set_setting("athlete_timezone", tz_candidate, user_id="usr_default")
                     break
                 except Exception:
                     pass

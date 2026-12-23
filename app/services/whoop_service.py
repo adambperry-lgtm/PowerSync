@@ -55,9 +55,7 @@ def exchange_whoop_code(code: str, redirect_uri: str, user_id: Optional[str] = N
         )
         if res.status_code == 200:
             token_info = res.json()
-            target_users = {DEFAULT_USER_ID, GUEST_USER_ID} if uid in (DEFAULT_USER_ID, GUEST_USER_ID) else {uid}
-            for u in target_users:
-                set_setting("whoop_tokens", token_info, user_id=u)
+            set_setting("whoop_tokens", token_info, user_id=uid)
             return {"success": True, "token_info": token_info}
         return {"success": False, "error": f"Whoop returned HTTP {res.status_code}: {res.text}"}
     except Exception as e:
@@ -65,9 +63,9 @@ def exchange_whoop_code(code: str, redirect_uri: str, user_id: Optional[str] = N
 
 def refresh_whoop_token(user_id: Optional[str] = None) -> Optional[str]:
     uid = user_id or get_current_user_id()
+    if uid == GUEST_USER_ID:
+        return None
     tokens = get_setting("whoop_tokens", {}, user_id=uid)
-    if not tokens and uid == GUEST_USER_ID:
-        tokens = get_setting("whoop_tokens", {}, user_id=DEFAULT_USER_ID)
     refresh_token = tokens.get("refresh_token") if isinstance(tokens, dict) else None
     if not refresh_token:
         print("Whoop token refresh failed: No refresh_token found in stored tokens.")
@@ -98,9 +96,7 @@ def refresh_whoop_token(user_id: Optional[str] = None) -> Optional[str]:
             new_tokens = res.json()
             if "refresh_token" not in new_tokens and refresh_token:
                 new_tokens["refresh_token"] = refresh_token
-            target_users = {DEFAULT_USER_ID, GUEST_USER_ID} if uid in (DEFAULT_USER_ID, GUEST_USER_ID) else {uid}
-            for u in target_users:
-                set_setting("whoop_tokens", new_tokens, user_id=u)
+            set_setting("whoop_tokens", new_tokens, user_id=uid)
             print("Successfully refreshed Whoop access token!")
             return new_tokens.get("access_token")
         else:
@@ -126,15 +122,6 @@ def get_trailing_whoop_stats(days: int = 7, user_id: Optional[str] = None) -> Di
         LIMIT ?
     """, (uid, days + 3))
     rows = c.fetchall()
-    if not rows and uid == GUEST_USER_ID:
-        c.execute("""
-            SELECT date, day_strain, recovery_score, hrv_rmssd
-            FROM whoop_metrics
-            WHERE user_id = ?
-            ORDER BY date DESC
-            LIMIT ?
-        """, (DEFAULT_USER_ID, days + 3))
-        rows = c.fetchall()
     conn.close()
 
     if not rows:
@@ -220,9 +207,9 @@ def parse_whoop_iso_date(iso_str: Optional[str], tz: Any) -> Optional[str]:
 
 def fetch_latest_whoop_metrics(user_id: Optional[str] = None) -> Dict[str, Any]:
     uid = user_id or get_current_user_id()
+    if uid == GUEST_USER_ID:
+        return {"error": "Whoop not connected", "auth_expired": False}
     tokens = get_setting("whoop_tokens", {}, user_id=uid)
-    if not tokens and uid == GUEST_USER_ID:
-        tokens = get_setting("whoop_tokens", {}, user_id=DEFAULT_USER_ID)
     access_token = tokens.get("access_token") if isinstance(tokens, dict) else None
     if not access_token:
         return {"error": "Whoop not connected", "auth_expired": True}
@@ -408,44 +395,41 @@ def fetch_latest_whoop_metrics(user_id: Optional[str] = None) -> Dict[str, Any]:
                 day_entry["sleep_duration_hours"] = round(s_milli / (1000.0 * 3600.0), 1)
 
     # Persist all assembled days to SQLite
-    target_users = {DEFAULT_USER_ID, GUEST_USER_ID} if uid in (DEFAULT_USER_ID, GUEST_USER_ID) else {uid}
     conn = get_db_connection()
     c = conn.cursor()
     for d_str, d_val in daily_records.items():
         if not d_str:
             continue
-        for u in target_users:
-            c.execute("""
-                INSERT INTO whoop_metrics (
-                    user_id, date, recovery_score, hrv_rmssd, resting_heart_rate,
-                    sleep_performance, sleep_duration_hours, day_strain, updated_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT(user_id, date) DO UPDATE SET
-                    recovery_score = COALESCE(excluded.recovery_score, whoop_metrics.recovery_score),
-                    hrv_rmssd = COALESCE(excluded.hrv_rmssd, whoop_metrics.hrv_rmssd),
-                    resting_heart_rate = COALESCE(excluded.resting_heart_rate, whoop_metrics.resting_heart_rate),
-                    sleep_performance = COALESCE(excluded.sleep_performance, whoop_metrics.sleep_performance),
-                    sleep_duration_hours = COALESCE(excluded.sleep_duration_hours, whoop_metrics.sleep_duration_hours),
-                    day_strain = COALESCE(excluded.day_strain, whoop_metrics.day_strain),
-                    updated_at = CURRENT_TIMESTAMP
-            """, (
-                u,
-                d_str,
-                d_val["recovery_score"],
-                d_val["hrv_rmssd"],
-                d_val["resting_heart_rate"],
-                d_val["sleep_performance"],
-                d_val["sleep_duration_hours"],
-                d_val["day_strain"]
-            ))
+        c.execute("""
+            INSERT INTO whoop_metrics (
+                user_id, date, recovery_score, hrv_rmssd, resting_heart_rate,
+                sleep_performance, sleep_duration_hours, day_strain, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(user_id, date) DO UPDATE SET
+                recovery_score = COALESCE(excluded.recovery_score, whoop_metrics.recovery_score),
+                hrv_rmssd = COALESCE(excluded.hrv_rmssd, whoop_metrics.hrv_rmssd),
+                resting_heart_rate = COALESCE(excluded.resting_heart_rate, whoop_metrics.resting_heart_rate),
+                sleep_performance = COALESCE(excluded.sleep_performance, whoop_metrics.sleep_performance),
+                sleep_duration_hours = COALESCE(excluded.sleep_duration_hours, whoop_metrics.sleep_duration_hours),
+                day_strain = COALESCE(excluded.day_strain, whoop_metrics.day_strain),
+                updated_at = CURRENT_TIMESTAMP
+        """, (
+            uid,
+            d_str,
+            d_val["recovery_score"],
+            d_val["hrv_rmssd"],
+            d_val["resting_heart_rate"],
+            d_val["sleep_performance"],
+            d_val["sleep_duration_hours"],
+            d_val["day_strain"]
+        ))
     conn.commit()
     conn.close()
 
     # Record sync timestamp
     now_ts = datetime.datetime.now().timestamp()
-    for u in target_users:
-        set_setting("last_whoop_sync_timestamp", now_ts, user_id=u)
+    set_setting("last_whoop_sync_timestamp", now_ts, user_id=uid)
 
     # Read back latest scored row (prioritizing today's scored record, falling back to latest scored record)
     conn = get_db_connection()
@@ -457,12 +441,6 @@ def fetch_latest_whoop_metrics(user_id: Optional[str] = None) -> Dict[str, Any]:
         latest_row = c.fetchone()
     if not latest_row:
         c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
-        latest_row = c.fetchone()
-    if not latest_row and uid == GUEST_USER_ID:
-        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND date = ? AND recovery_score IS NOT NULL", (DEFAULT_USER_ID, today_iso))
-        latest_row = c.fetchone()
-    if not latest_row and uid == GUEST_USER_ID:
-        c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (DEFAULT_USER_ID,))
         latest_row = c.fetchone()
 
     today_strain_row = None
@@ -500,10 +478,10 @@ def backfill_whoop_history(days: int = 90, user_id: Optional[str] = None) -> Dic
     Used by the Forecast Accuracy Backtest Analyzer to ensure sufficient historical coverage.
     """
     uid = user_id or get_current_user_id()
+    if uid == GUEST_USER_ID:
+        return {"success": False, "error": "Whoop not connected", "days_synced": 0}
     days = max(14, min(180, int(days or 90)))
     tokens = get_setting("whoop_tokens", {}, user_id=uid)
-    if not tokens and uid == GUEST_USER_ID:
-        tokens = get_setting("whoop_tokens", {}, user_id=DEFAULT_USER_ID)
     access_token = tokens.get("access_token") if isinstance(tokens, dict) else None
     if not access_token:
         return {"success": False, "error": "Whoop not connected", "days_synced": 0}
@@ -649,7 +627,6 @@ def backfill_whoop_history(days: int = 90, user_id: Optional[str] = None) -> Dic
         if day_entry["sleep_duration_hours"] is None and hrs is not None:
             day_entry["sleep_duration_hours"] = hrs
 
-    target_users = {DEFAULT_USER_ID, GUEST_USER_ID} if uid in (DEFAULT_USER_ID, GUEST_USER_ID) else {uid}
     conn = get_db_connection()
     c = conn.cursor()
     days_synced = 0
@@ -657,31 +634,30 @@ def backfill_whoop_history(days: int = 90, user_id: Optional[str] = None) -> Dic
         if not d_str:
             continue
         days_synced += 1
-        for u in target_users:
-            c.execute("""
-                INSERT INTO whoop_metrics (
-                    user_id, date, recovery_score, hrv_rmssd, resting_heart_rate,
-                    sleep_performance, sleep_duration_hours, day_strain, updated_at
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT(user_id, date) DO UPDATE SET
-                    recovery_score = COALESCE(excluded.recovery_score, whoop_metrics.recovery_score),
-                    hrv_rmssd = COALESCE(excluded.hrv_rmssd, whoop_metrics.hrv_rmssd),
-                    resting_heart_rate = COALESCE(excluded.resting_heart_rate, whoop_metrics.resting_heart_rate),
-                    sleep_performance = COALESCE(excluded.sleep_performance, whoop_metrics.sleep_performance),
-                    sleep_duration_hours = COALESCE(excluded.sleep_duration_hours, whoop_metrics.sleep_duration_hours),
-                    day_strain = COALESCE(excluded.day_strain, whoop_metrics.day_strain),
-                    updated_at = CURRENT_TIMESTAMP
-            """, (
-                u,
-                d_str,
-                d_val["recovery_score"],
-                d_val["hrv_rmssd"],
-                d_val["resting_heart_rate"],
-                d_val["sleep_performance"],
-                d_val["sleep_duration_hours"],
-                d_val["day_strain"],
-            ))
+        c.execute("""
+            INSERT INTO whoop_metrics (
+                user_id, date, recovery_score, hrv_rmssd, resting_heart_rate,
+                sleep_performance, sleep_duration_hours, day_strain, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(user_id, date) DO UPDATE SET
+                recovery_score = COALESCE(excluded.recovery_score, whoop_metrics.recovery_score),
+                hrv_rmssd = COALESCE(excluded.hrv_rmssd, whoop_metrics.hrv_rmssd),
+                resting_heart_rate = COALESCE(excluded.resting_heart_rate, whoop_metrics.resting_heart_rate),
+                sleep_performance = COALESCE(excluded.sleep_performance, whoop_metrics.sleep_performance),
+                sleep_duration_hours = COALESCE(excluded.sleep_duration_hours, whoop_metrics.sleep_duration_hours),
+                day_strain = COALESCE(excluded.day_strain, whoop_metrics.day_strain),
+                updated_at = CURRENT_TIMESTAMP
+        """, (
+            uid,
+            d_str,
+            d_val["recovery_score"],
+            d_val["hrv_rmssd"],
+            d_val["resting_heart_rate"],
+            d_val["sleep_performance"],
+            d_val["sleep_duration_hours"],
+            d_val["day_strain"],
+        ))
     conn.commit()
     conn.close()
 

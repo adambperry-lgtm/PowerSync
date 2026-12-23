@@ -343,9 +343,19 @@ class TestForecastBacktest(unittest.TestCase):
             d_iso = (today - datetime.timedelta(days=6 - idx)).isoformat()
             self._insert_whoop(self.user_a, d_iso, rec, strain=10.5)
 
+        from app.database import create_session, get_db_connection
+        conn = get_db_connection()
+        conn.execute(
+            "INSERT OR IGNORE INTO users (id, email, name, picture) VALUES (?, ?, ?, '')",
+            (self.user_a, f"{self.user_a}@powersync.test", "Backtest Rider"),
+        )
+        conn.commit()
+        conn.close()
+        auth_tok = create_session(self.user_a)
+
         auth_res = client.get(
             "/api/review/forecast-accuracy?days=30",
-            headers={"x-user-id": self.user_a},
+            headers={"Authorization": f"Bearer {auth_tok}"},
         )
         self.assertEqual(auth_res.status_code, 200)
         auth_data = auth_res.json()

@@ -104,10 +104,10 @@ def _get_phone_id(user_id: str) -> str:
 
 
 def login_wyze(
-    email: str,
-    password: str,
-    key_id: str,
-    api_key: str,
+    email: Optional[str] = None,
+    password: Optional[str] = None,
+    key_id: Optional[str] = None,
+    api_key: Optional[str] = None,
     totp_code: Optional[str] = None,
     totp_secret: Optional[str] = None,
     user_id: Optional[str] = None,
@@ -117,10 +117,12 @@ def login_wyze(
     Supports optional TOTP 2FA verification code or TOTP secret.
     """
     uid = user_id or get_current_user_id()
-    clean_email = (email or "").strip()
-    clean_password = (password or "").strip()
-    clean_key_id = (key_id or "").strip()
-    clean_api_key = (api_key or "").strip()
+    clean_email = (email if email is not None else (get_setting("wyze_email", "", user_id=uid) or "")).strip()
+    clean_password = (password if password is not None else (get_setting("wyze_password", "", user_id=uid) or "")).strip()
+    clean_key_id = (key_id if key_id is not None else (get_setting("wyze_key_id", "", user_id=uid) or "")).strip()
+    clean_api_key = (api_key if api_key is not None else (get_setting("wyze_api_key", "", user_id=uid) or "")).strip()
+    if totp_secret is None:
+        totp_secret = get_setting("wyze_totp_secret", "", user_id=uid) or None
 
     if not clean_email or not clean_password or not clean_key_id or not clean_api_key:
         return {

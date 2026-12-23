@@ -343,10 +343,10 @@ def apply_chat_action_endpoint(payload: ApplyChatActionPayload):
             uid = get_current_user_id()
             conn = get_db_connection()
             c = conn.cursor()
-            c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? ORDER BY date DESC LIMIT 1", (uid,))
+            c.execute("SELECT * FROM whoop_metrics WHERE user_id = ? AND recovery_score IS NOT NULL ORDER BY date DESC LIMIT 1", (uid,))
             whoop_row = c.fetchone()
             conn.close()
-            rec_score = int(whoop_row["recovery_score"]) if whoop_row else 50
+            rec_score = int(whoop_row["recovery_score"]) if (whoop_row and whoop_row["recovery_score"] is not None) else 50
             from app.services.whoop_service import get_trailing_whoop_stats
             whoop_trailing = get_trailing_whoop_stats(days=7)
             strava_trailing = get_strava_trailing_stats(days=7)

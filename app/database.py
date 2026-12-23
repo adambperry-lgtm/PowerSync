@@ -236,6 +236,8 @@ def get_db_connection() -> sqlite3.Connection:
     conn = sqlite3.connect(active_path, timeout=10.0)
     conn.row_factory = sqlite3.Row
     try:
+        conn.execute("PRAGMA journal_mode = WAL;")
+        conn.execute("PRAGMA synchronous = NORMAL;")
         conn.execute("PRAGMA busy_timeout = 5000;")
         conn.execute("PRAGMA foreign_keys = ON;")
     except Exception:
@@ -657,6 +659,20 @@ def init_db():
         except Exception:
             pass
 
+    # Composite indexes for hot per-user queries
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_strava_activities_user_start
+            ON strava_activities(user_id, start_date DESC);
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_workouts_user_date_status
+            ON workouts(user_id, date DESC, status);
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_target_plans_user_active_date
+            ON target_plans(user_id, is_active, target_date ASC);
+    """)
+
     # Ensure default user exists so legacy single-user data is preserved
     cursor.execute("""
         INSERT OR IGNORE INTO users (id, email, name, picture)
@@ -668,6 +684,14 @@ def init_db():
         INSERT OR IGNORE INTO users (id, email, name, picture)
         VALUES ('usr_guest', 'guest@powersync.local', 'Guest Athlete', '')
     """)
+
+    # Purge any historically mirrored tokens/biometrics from usr_guest and sweep expired auth rows
+    cursor.execute(
+        "DELETE FROM settings WHERE user_id = 'usr_guest' AND key IN ('whoop_tokens', 'strava_tokens', 'wyze_tokens', 'last_whoop_sync_timestamp')"
+    )
+    cursor.execute("DELETE FROM whoop_metrics WHERE user_id = 'usr_guest'")
+    cursor.execute("DELETE FROM sessions WHERE expires_at < ?", (datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).isoformat(),))
+    cursor.execute("DELETE FROM oauth_states WHERE created_at < datetime('now', '-1 hour')")
 
     # Auto-repair: If usr_default was accidentally renamed to Coach Alex in earlier dev switching,
     # restore its identity back to Primary Athlete so the owner's credentials remain clean.
@@ -798,6 +822,7 @@ def get_setting(key: str, default: Any = None, user_id: Optional[str] = None) ->
         # For sensitive personal credentials, guests NEVER inherit usr_default's credentials
         if key in (
             "intervals_icu_api_key", "intervals_athlete_id",
+            "gemini_api_key",
             "strava_tokens", "whoop_tokens",
             "wyze_tokens", "wyze_credentials", "wyze_email", "wyze_password", "wyze_key_id", "wyze_api_key", "wyze_totp_secret"
         ):
@@ -1568,22 +1593,34 @@ def save_oauth_state(state: str, user_id: Optional[str], provider: str):
     conn.commit()
     conn.close()
 
-def verify_and_consume_oauth_state(state: str, provider: str) -> Optional[str]:
-    """Verifies state exists for provider and deletes it. Returns attached user_id or None."""
-    if not state:
-        return None
+def consume_oauth_state_record(state: str, provider: str, max_age_minutes: int = 15):
+    """Verifies state exists and is within TTL for provider, consumes it, and returns (is_valid, user_id)."""
+    if not state or not str(state).strip():
+        return False, None
+    clean_state = str(state).strip()
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT user_id FROM oauth_states WHERE state = ? AND provider = ?", (state, provider))
+    cursor.execute(
+        """
+        SELECT user_id
+        FROM oauth_states
+        WHERE state = ? AND provider = ?
+          AND (created_at IS NULL OR created_at >= datetime('now', ?))
+        """,
+        (clean_state, provider, f"-{int(max_age_minutes)} minutes"),
+    )
     row = cursor.fetchone()
-    if not row:
-        conn.close()
-        return None
-    user_id = row["user_id"]
-    cursor.execute("DELETE FROM oauth_states WHERE state = ?", (state,))
+    cursor.execute("DELETE FROM oauth_states WHERE state = ?", (clean_state,))
     conn.commit()
     conn.close()
-    return user_id
+    if not row:
+        return False, None
+    return True, row["user_id"]
+
+def verify_and_consume_oauth_state(state: str, provider: str) -> Optional[str]:
+    """Verifies state exists for provider and deletes it. Returns attached user_id or None."""
+    valid, user_id = consume_oauth_state_record(state, provider)
+    return user_id if valid else None
 
 # ==========================================
 # User-Isolated Target Plans

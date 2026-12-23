@@ -3,6 +3,22 @@
 All notable changes to the PowerSync Adaptive Cycling Coach & Zwift Sync platform are documented in this file.
 From version 2.2.0 forward, this changelog and the in-app version endpoint (`/api/version`) are automatically updated with every meaningful release.
 
+## [3.3.4] - 2026-12-22
+### Fixed
+- **Authentication, OAuth CSRF & Multi-User Isolation Hardening**:
+  - Removed the unauthenticated `X-User-Id` / `X-Athlete-Id` header impersonation bypass in [`user_session_middleware()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/main.py#L65-L110).
+  - Hardened [`email_login()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/auth.py#L290-L355) so production requests cannot claim `usr_default` anonymously or bypass Google Sign-In on Google-linked / owner-locked accounts.
+  - Enforced 15-minute TTL OAuth CSRF `state` verification via [`consume_oauth_state_record()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/database.py#L1595-L1617) across Google, Strava, and Whoop callbacks, blocked unauthenticated guests from linking Strava/Whoop OAuth tokens, and moved redirect `session_token` handoff into URL hash fragments (`#session_token=`) scrubbed immediately on boot.
+  - Eliminated Whoop OAuth token and biometric mirroring from `usr_default` into `usr_guest` across [`whoop_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/whoop_service.py), blocked guest `gemini_api_key` inheritance in [`get_setting()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/database.py#L823-L828), and removed guest-to-default timezone overwrites in [`strava_service.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/strava_service.py#L100-L106).
+- **Critical Runtime Crashes & Zwift Data-Loss Fixes**:
+  - Fixed HTTP 500 `TypeError` on `GET /api/power/spiderweb/streams/status` and `POST /api/power/spiderweb/streams/sync` in [`power.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/power.py#L34-L62).
+  - Removed the destructive next-day workout deletion block in [`push_to_intervals_icu()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/zwift_service.py#L375-L483) so pushing today's session never deletes tomorrow's scheduled Zwift workout.
+  - Guarded all 6 workout, fueling, outdoor, and chat action queries in [`workouts.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/workouts.py) and [`chat.py`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/routers/chat.py) against `NULL` `recovery_score` / `hrv_rmssd` on pending Whoop rows.
+  - Defaulted [`login_wyze()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/services/wyze_service.py#L106-L128) credential arguments to stored per-user settings so saving Wyze credentials in Settings auto-connects cleanly.
+- **SQLite Concurrency, Evening Local Dates & DOM XSS Protection**:
+  - Enabled `PRAGMA journal_mode = WAL` and `PRAGMA synchronous = NORMAL` in [`get_db_connection()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/database.py#L230-L245), added composite indexes on `strava_activities`, `workouts`, and `target_plans`, swept expired sessions/OAuth states, and excluded `.env*` / SQLite WAL files from [`.dockerignore`](file:///home/antigravity/adambperry-lgtm/PowerSync/.dockerignore) and [`.gitignore`](file:///home/antigravity/adambperry-lgtm/PowerSync/.gitignore).
+  - Added [`getLocalDateIso()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L4-L7) and [`escapeHtml()`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js#L9-L17) in [`app.js`](file:///home/antigravity/adambperry-lgtm/PowerSync/app/static/js/app.js) (`?v=194`) to fix evening UTC date rollovers across Coach Chat, Target Plans, and Workout Library, escape external Strava/chat `innerHTML` sinks, and render user avatars safely via DOM APIs.
+
 ## [3.3.3] - 2026-12-22
 ### Fixed
 - **Ride Briefing Prefix Deduplication, Rest-Override Isolation & Coggan Target Pill Precision**:

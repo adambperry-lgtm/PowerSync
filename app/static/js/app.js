@@ -1,6 +1,21 @@
 // Standalone web app detection (PWA on iOS / Android)
 const clientTz = (typeof Intl !== "undefined" && Intl.DateTimeFormat) ? Intl.DateTimeFormat().resolvedOptions().timeZone : "America/New_York";
 
+function getLocalDateIso(d = new Date()) {
+  const dt = d instanceof Date ? d : new Date(d);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[ch]));
+}
+
 if (typeof window !== "undefined") {
   if ((window.navigator && window.navigator.standalone) || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)) {
     document.documentElement.classList.add("is-standalone-app");
@@ -6221,7 +6236,7 @@ if (btnSubmitUpcomingPlan) {
 
     const dist = parseFloat(distInp ? distInp.value : 50) || 50;
     const elev = parseFloat(elevInp ? elevInp.value : 2500) || 2500;
-    const targetDate = (dateInp && dateInp.value) ? dateInp.value : new Date(Date.now() + 6*86400000).toISOString().split('T')[0];
+    const targetDate = (dateInp && dateInp.value) ? dateInp.value : getLocalDateIso(new Date(Date.now() + 6 * 86400000));
     const intensity = intInp ? intInp.value : "Endurance";
 
     const payload = {
@@ -6277,20 +6292,23 @@ async function loadStravaCandidatesIntoSelect() {
     const data = await res.json();
     if (data.success && data.candidates) {
       sel.innerHTML = '<option value="">-- Choose a Strava Route --</option>' + data.candidates.map(c => `
-        <option value="${c.id}" data-title="${c.title}" data-dist="${c.distance_miles}" data-elev="${c.elevation_gain_ft}" data-polyline="${c.summary_polyline}" data-svg="${c.svg_path}">
-          ${c.title} (${c.distance_miles} mi • ${c.elevation_gain_ft} ft)
+        <option value="${escapeHtml(c.id)}" data-title="${escapeHtml(c.title)}" data-dist="${escapeHtml(c.distance_miles)}" data-elev="${escapeHtml(c.elevation_gain_ft)}" data-polyline="${escapeHtml(c.summary_polyline)}" data-svg="${escapeHtml(c.svg_path)}">
+          ${escapeHtml(c.title)} (${escapeHtml(c.distance_miles)} mi • ${escapeHtml(c.elevation_gain_ft)} ft)
         </option>
       `).join("");
 
-      sel.addEventListener("change", () => {
-        const opt = sel.selectedOptions[0];
-        if (opt && opt.value) {
-          const distInp = document.getElementById("inputPlanDistance");
-          const elevInp = document.getElementById("inputPlanElevation");
-          if (distInp) distInp.value = opt.dataset.dist;
-          if (elevInp) elevInp.value = opt.dataset.elev;
-        }
-      });
+      if (!sel.dataset.changeWired) {
+        sel.dataset.changeWired = "1";
+        sel.addEventListener("change", () => {
+          const opt = sel.selectedOptions[0];
+          if (opt && opt.value) {
+            const distInp = document.getElementById("inputPlanDistance");
+            const elevInp = document.getElementById("inputPlanElevation");
+            if (distInp) distInp.value = opt.dataset.dist;
+            if (elevInp) elevInp.value = opt.dataset.elev;
+          }
+        });
+      }
     }
   } catch (e) {
     console.error(e);
@@ -7391,9 +7409,9 @@ function appendCoachChatMessage(role, text, actionData = null, executedTools = n
           ${executedTools.map(t => {
             const summary = t.summary || 'Checked Strava ride data';
             return `
-              <div class="chat-tool-pill" title="Gemini Function Call: ${t.name || 'tool'}">
+              <div class="chat-tool-pill" title="Gemini Function Call: ${escapeHtml(t.name || 'tool')}">
                 <span class="chat-tool-icon">⚡</span>
-                <span class="chat-tool-label">${summary}</span>
+                <span class="chat-tool-label">${escapeHtml(summary)}</span>
               </div>
             `;
           }).join("")}
@@ -7444,19 +7462,19 @@ function appendCoachChatMessage(role, text, actionData = null, executedTools = n
 
     actionCard.innerHTML = `
       <div class="chat-action-header">
-        <span class="chat-action-badge">${badgeLabel}</span>
-        <span class="chat-action-focus">${focusStr}</span>
+        <span class="chat-action-badge">${escapeHtml(badgeLabel)}</span>
+        <span class="chat-action-focus">${escapeHtml(focusStr)}</span>
       </div>
-      <div class="chat-action-title">${actionData.title || (isClear ? 'Cancel Upcoming Plan' : 'Custom Session')}</div>
+      <div class="chat-action-title">${escapeHtml(actionData.title || (isClear ? 'Cancel Upcoming Plan' : 'Custom Session'))}</div>
       <div class="chat-action-meta">
-        ${durStr ? `<span>⏱️ ${durStr}</span>` : ''}
-        ${distStr ? `<span>📍 ${distStr}</span>` : ''}
-        ${elevStr ? `<span>⛰️ ${elevStr}</span>` : ''}
-        ${tssStr ? `<span>⚡ ${tssStr}</span>` : ''}
-        <span>🎯 ${focusStr}</span>
+        ${durStr ? `<span>⏱️ ${escapeHtml(durStr)}</span>` : ''}
+        ${distStr ? `<span>📍 ${escapeHtml(distStr)}</span>` : ''}
+        ${elevStr ? `<span>⛰️ ${escapeHtml(elevStr)}</span>` : ''}
+        ${tssStr ? `<span>⚡ ${escapeHtml(tssStr)}</span>` : ''}
+        <span>🎯 ${escapeHtml(focusStr)}</span>
       </div>
       <button class="btn btn-primary btn-chat-apply-action" type="button">
-        ${btnLabel}
+        ${escapeHtml(btnLabel)}
       </button>
     `;
 
@@ -7496,7 +7514,7 @@ function appendCoachChatMessage(role, text, actionData = null, executedTools = n
           showToast(resData.message || `Activated ${actionData.title || 'Plan'}`);
 
           state.activeCoachView = "prescribed";
-          const todayIso = new Date().toISOString().slice(0, 10);
+          const todayIso = getLocalDateIso();
           const isForToday = isToday || (isScheduleWorkout && (resData.is_for_today || resData.target_date === todayIso || actionData.target_date === todayIso));
 
           if (isClear) {
@@ -10476,8 +10494,12 @@ function renderUserNavPill(user) {
     if (nameEl) nameEl.textContent = "Sign In";
   } else {
     if (avatarEl) {
-      if (user.picture) {
-        avatarEl.innerHTML = `<img src="${user.picture}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
+      if (user.picture && /^https?:\/\//i.test(String(user.picture).trim())) {
+        const img = document.createElement("img");
+        img.src = String(user.picture).trim();
+        img.alt = "";
+        img.style.cssText = "width:100%;height:100%;border-radius:50%;object-fit:cover;";
+        avatarEl.replaceChildren(img);
       } else {
         const initials = (user.name || user.email || "U").substring(0, 2).toUpperCase();
         avatarEl.textContent = initials;
@@ -10534,8 +10556,12 @@ function renderAuthModalContent(user) {
       }
     }
     if (avatarEl) {
-      if (user.picture) {
-        avatarEl.innerHTML = `<img src="${user.picture}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
+      if (user.picture && /^https?:\/\//i.test(String(user.picture).trim())) {
+        const img = document.createElement("img");
+        img.src = String(user.picture).trim();
+        img.alt = "";
+        img.style.cssText = "width:100%;height:100%;border-radius:50%;object-fit:cover;";
+        avatarEl.replaceChildren(img);
       } else {
         const initials = (user.name || user.email || "U").substring(0, 2).toUpperCase();
         avatarEl.textContent = initials;
@@ -10817,9 +10843,13 @@ async function bootApp() {
       window.history.replaceState({}, document.title, window.location.pathname);
     } catch (_) {}
   }
-  const sessionTokenParam = urlParams.get("session_token");
+  const hashParams = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
+  const sessionTokenParam = hashParams.get("session_token") || urlParams.get("session_token");
   if (sessionTokenParam) {
     localStorage.setItem("powersync_token", sessionTokenParam);
+    try {
+      window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+    } catch (_) {}
   }
   if (urlParams.get("login_success")) {
     showToast("🎉 Signed in successfully! Welcome to PowerSync.");
@@ -11407,7 +11437,7 @@ function openArchiveEditor(workout, opts = {}) {
 
   if (titleInput) titleInput.value = clone.title || "Custom Workout";
   if (dateInput) {
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = getLocalDateIso();
     dateInput.value = (clone.date && clone.date.length >= 10) ? clone.date.slice(0, 10) : todayIso;
   }
   if (notesInput) notesInput.value = clone.ai_rationale || clone.description || "";
@@ -11894,7 +11924,7 @@ async function saveArchiveEditorWorkout() {
     description: (notesInput?.value || w.description || "").trim(),
     focus_area: w.focus_area || "Custom",
     ai_rationale: (notesInput?.value || w.ai_rationale || "").trim(),
-    date: dateInput?.value || new Date().toISOString().slice(0, 10),
+    date: dateInput?.value || getLocalDateIso(),
     status: "archived",
     intervals: w.intervals || []
   };
@@ -11925,7 +11955,7 @@ async function saveArchiveEditorWorkout() {
 
 async function pushArchiveWorkoutToZwift(payload) {
   const dateInput = document.getElementById("archiveEditDate");
-  const targetDate = payload.target_date || dateInput?.value || new Date().toISOString().slice(0, 10);
+  const targetDate = payload.target_date || dateInput?.value || getLocalDateIso();
   try {
     const res = await fetch("/api/workouts/archive/push-zwift", {
       method: "POST",

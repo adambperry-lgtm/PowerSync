@@ -91,23 +91,6 @@ async def user_session_middleware(request, call_next):
         if user:
             break
 
-    x_uid = request.headers.get("x-user-id") or request.headers.get("x-athlete-id")
-    if not user and x_uid and x_uid.strip():
-        resolved_u = get_user_by_id(x_uid.strip())
-        if resolved_u:
-            user = dict(resolved_u)
-            user["is_guest"] = False
-        else:
-            user = {
-                "id": x_uid.strip(),
-                "email": f"{x_uid.strip()}@powersync.local",
-                "name": "Athlete",
-                "picture": "",
-                "google_id": None,
-                "is_guest": False,
-                "created_at": None
-            }
-
     if not user:
         user = get_guest_user()
 
@@ -171,8 +154,8 @@ def reset_program_block_api(payload: Optional[dict] = None):
 @app.get("/api/version")
 def version_info():
     return {
-        "version": "3.3.3",
-        "release_name": "Ride Briefing Hardening & Coggan Zone Precision",
+        "version": "3.3.4",
+        "release_name": "Pre-Production Security, Crash & Concurrency Hardening",
         "build_date": "2026-12-22",
         "services": {
             "whoop": "v2 REST API",
@@ -184,6 +167,16 @@ def version_info():
             "cloud": "Railway 24/7 + Persistent Volume"
         },
         "changelog": [
+            {
+                "version": "v3.3.4",
+                "date": "2026-12-22",
+                "title": "Pre-Production Security, Crash & Concurrency Hardening",
+                "items": [
+                    "Auth, OAuth CSRF & Multi-User Isolation: Removed unauthenticated X-User-Id header impersonation, protected Google-linked and owner-locked accounts in production email-login, enforced TTL-validated OAuth state across Google/Strava/Whoop callbacks with URL-fragment token handoff, and stopped Whoop tokens/biometrics from mirroring into usr_guest.",
+                    "Runtime Crash & Zwift Data-Loss Fixes: Fixed HTTP 500 TypeError on Spiderweb stream status/sync endpoints, stopped pushing today's workout to Intervals.icu from deleting tomorrow's scheduled Zwift workout, guarded all workout/fueling/chat queries against NULL pending Whoop recovery scores, and fixed Wyze auto-connect on Settings save.",
+                    "SQLite WAL, Indexes & Frontend Hardening: Enabled SQLite WAL mode with composite hot-query indexes, fixed evening UTC date rollovers via getLocalDateIso() (app.js?v=194), and escaped external Strava/chat/avatar DOM sinks."
+                ]
+            },
             {
                 "version": "v3.3.3",
                 "date": "2026-12-22",

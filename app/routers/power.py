@@ -32,9 +32,9 @@ def get_spiderweb_endpoint(timeframe: Optional[str] = Query("30d")):
 
 
 @router.get("/spiderweb/streams/status")
-def get_spiderweb_streams_status_endpoint(request: Request):
+def get_spiderweb_streams_status_endpoint():
     """Returns per-user progress for 1-Hz Strava power stream fetching and MMP peak caching."""
-    uid = get_current_user_id(request)
+    uid = get_current_user_id()
     if uid == "usr_guest":
         return {
             "total_eligible": 0,
@@ -52,9 +52,9 @@ def get_spiderweb_streams_status_endpoint(request: Request):
 
 
 @router.post("/spiderweb/streams/sync")
-def trigger_spiderweb_streams_sync_endpoint(request: Request):
+def trigger_spiderweb_streams_sync_endpoint():
     """Manually triggers rate-limit-safe background 1-Hz Strava power stream fetching."""
-    uid = get_current_user_id(request)
+    uid = get_current_user_id()
     if uid == "usr_guest":
         return {"started": False, "reason": "Guest session"}
     from app.services.strava_service import trigger_power_stream_backfill_async
